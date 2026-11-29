@@ -167,7 +167,8 @@ class SearchTests(QuickTestCase):
         results = self.search("ada")
 
         self.assertEqual([r["name"] for r in results], ["Ada Obi"])
-        self.assertEqual(results[0]["owed"], "50000")
+        # As a number: Postgres sends "50000.00", SQLite "50000".
+        self.assertEqual(D(results[0]["owed"]), D("50000"))
         self.assertEqual(results[0]["owed_text"], "₦50,000")
 
     def test_finds_by_admission_number(self):

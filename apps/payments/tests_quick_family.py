@@ -164,7 +164,8 @@ class ScreenTests(FamilyTabTestCase):
         names = [c["name"] for c in results[0]["children"]]
         self.assertNotIn("Sade Obi", names)
         self.assertTrue(results[0]["elsewhere"])
-        self.assertEqual(results[0]["owed"], "150000")
+        # As a number: Postgres sends "150000.00", SQLite "150000".
+        self.assertEqual(D(results[0]["owed"]), D("150000"))
 
     def test_searching_without_scripting_lists_families(self):
         response = self.client.get(reverse("payments:quick_family"), {"q": "obi"})
