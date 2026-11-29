@@ -211,6 +211,27 @@ SEARCH_LIMIT = 20
 SEARCH_MIN_LENGTH = 2
 
 
+def matching_students(query: str | None = None):
+    """Active students the caller can see, narrowed by what was typed. Tenant-scoped.
+
+    Every word has to appear in the name or the admission number. Uncapped:
+    each caller slices it, so a search never sends back a whole roster.
+    """
+    students = Student.objects.filter(status=StudentStatus.ACTIVE).select_related(
+        "school_class", "branch__school"
+    )
+    if query is None:
+        return students
+    for word in query.split():
+        students = students.filter(
+            Q(admission_number__icontains=word)
+            | Q(first_name__icontains=word)
+            | Q(last_name__icontains=word)
+            | Q(other_names__icontains=word)
+        )
+    return students
+
+
 def picker_options(query: str | None = None) -> list[str]:
     """The students the caller may record a payment against, as picker options.
 
@@ -220,20 +241,11 @@ def picker_options(query: str | None = None) -> list[str]:
     worked out against everyone the caller can see, not just these matches, so an
     option always names it when the number is shared.
     """
-    students = Student.objects.filter(status=StudentStatus.ACTIVE).select_related(
-        "school_class", "branch__school"
-    )
+    students = matching_students(query)
+    if query is not None:
+        students = students[:SEARCH_LIMIT]
     numbers = Student.objects.values_list("admission_number", flat=True)
     uses = Counter(number.upper() for number in numbers)
-    if query is not None:
-        for word in query.split():
-            students = students.filter(
-                Q(admission_number__icontains=word)
-                | Q(first_name__icontains=word)
-                | Q(last_name__icontains=word)
-                | Q(other_names__icontains=word)
-            )
-        students = students[:SEARCH_LIMIT]
     return [
         picker_label(student, with_campus=uses[student.admission_number.upper()] > 1)
         for student in students
@@ -523,4 +535,108 @@ class PaymentFilterForm(forms.Form):
         since, until = cleaned.get("since"), cleaned.get("until")
         if since and until and since > until:
             self.add_error("until", "The end date is before the start date.")
+        return cleaned
+
+
+#: The three ways money arrives at the window. "Other" and the rest of the
+#: detail stay on the full form, one link away.
+QUICK_METHODS = (PaymentMethod.TRANSFER, PaymentMethod.CASH, PaymentMethod.POS)
+
+_NOT_AMOUNT = re.compile(r"[₦,\s]")
+_AMOUNT = re.compile(r"\d+(?:\.\d{1,2})?")
+
+
+def parse_naira(value) -> Decimal | None:
+    """ "₦45,000" or "45000.50" as a Decimal; None if it is not a sum of money."""
+    text = _NOT_AMOUNT.sub("", str(value or ""))
+    # Plain digits and at most kobo: no signs, exponents, "NaN" or "Infinity".
+    if not _AMOUNT.fullmatch(text):
+        return None
+    return Decimal(text)
+
+
+class QuickPaymentForm(PaymentForm):
+    """One confirmed payment for one child, today, in as few taps as it can take.
+
+    Everything that keeps money safe on the full form still runs here -- the term
+    is resolved the same way and the row saves through ``PaymentForm.save`` -- but
+    the parts a bursar rarely needs at the window are gone: the date is today, the
+    label is school fees, and a slip to check or a pending receipt goes through the
+    full form, so nothing confirms money on the strength of an unread picture.
+
+    The child is named by id, not by the picker's text: the page only ever offers
+    children found through the tenant-scoped search, so there is no admission
+    number to mistype or to share with another campus.
+
+    Paying more than the child owes needs ``keep_as_credit`` ticked. Without it
+    the extra would quietly become credit, which the owner decided must always be
+    an explicit choice.
+    """
+
+    REMOVED = ("date_paid", "label", "reference", "note", "receipt",
+               "confirm_now", "receipt_checked")
+
+    student = forms.ModelChoiceField(
+        queryset=Student.objects.none(),
+        error_messages={
+            "required": "Choose the student this payment is for.",
+            "invalid_choice": "That student is not one you can record a payment for.",
+        },
+    )
+    amount = forms.CharField(
+        label="Amount paid",
+        error_messages={"required": "Type the amount paid."},
+    )
+    keep_as_credit = forms.BooleanField(
+        required=False,
+        label="Keep the extra as credit",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self.REMOVED:
+            del self.fields[name]
+        # Built here, per request, so the tenant scoping applies to whoever asks.
+        self.fields["student"].queryset = Student.objects.filter(
+            status=StudentStatus.ACTIVE
+        ).select_related("school_class", "branch")
+        self.fields["method"].choices = [(m.value, m.label) for m in QUICK_METHODS]
+        self.fields["method"].initial = PaymentMethod.TRANSFER
+        self.fields["method"].widget = forms.RadioSelect(
+            choices=self.fields["method"].choices
+        )
+        self.instance.date_paid = timezone.localdate()
+        self.position = None
+
+    def clean_amount(self) -> Decimal:
+        amount = parse_naira(self.cleaned_data.get("amount"))
+        if amount is None:
+            raise ValidationError("Type the amount in naira, like 45,000.")
+        if amount <= 0:
+            raise ValidationError("A payment has to be more than nothing.")
+        if amount >= Decimal("10000000000"):
+            raise ValidationError("That amount is too large to be one payment.")
+        return amount
+
+    def clean(self):
+        # Read by PaymentForm.save: quick payments are always confirmed.
+        self.cleaned_data["confirm_now"] = True
+        cleaned = super().clean()
+        student, amount = cleaned.get("student"), cleaned.get("amount")
+        if student is None or amount is None:
+            return cleaned
+
+        from apps.students import fees
+
+        self.position = fees.position_for(student)
+        owed = self.position.total_owed
+        if amount > owed and not cleaned.get("keep_as_credit"):
+            extra = amount - owed
+            from apps.core.templatetags.money import naira
+
+            self.add_error(
+                "keep_as_credit",
+                f"That is {naira(extra)} more than {student.first_name} owes. "
+                f"Tick the box to keep the extra as credit, or lower the amount.",
+            )
         return cleaned

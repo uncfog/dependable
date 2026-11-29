@@ -305,7 +305,8 @@ class RecordPaymentCardTests(SetupFixtures):
                 response = self.client.get(reverse(url_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'data-tour="record-payment"')
-                self.assertContains(response, reverse("payments:record"))
+                # The quick screen, which links on to the full form.
+                self.assertContains(response, reverse("payments:quick"))
 
     def test_it_points_at_receipts_waiting_to_be_checked(self):
         Payment.all_objects.create(

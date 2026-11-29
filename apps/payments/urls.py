@@ -1,12 +1,20 @@
 from django.urls import path
 
-from . import shared_views, views
+from . import quick_views, shared_views, views
 
 app_name = "payments"
 
 urlpatterns = [
     path("", views.PaymentListView.as_view(), name="index"),
     path("record/", views.PaymentCreateView.as_view(), name="record"),
+    path("quick/", quick_views.QuickPaymentView.as_view(), name="quick"),
+    path("quick/search/", quick_views.QuickStudentSearchView.as_view(), name="quick_search"),
+    path("quick/family/", quick_views.QuickFamilyView.as_view(), name="quick_family"),
+    path(
+        "quick/family/search/",
+        quick_views.QuickFamilySearchView.as_view(),
+        name="quick_family_search",
+    ),
     # Before the <int:pk> patterns, so these words are never read as ids.
     path("pending/", views.PendingQueueView.as_view(), name="pending"),
     path("position/", views.StudentPositionView.as_view(), name="student_position"),
