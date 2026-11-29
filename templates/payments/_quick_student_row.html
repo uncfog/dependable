@@ -1,0 +1,16 @@
+{% comment %}
+One child on the quick payment screen: a search result or a recent student. A link,
+so it works without the script; the script reads the data attributes and selects
+the child without a page load.
+{% endcomment %}
+<a href="?student={{ s.id }}" class="qp-row" data-qp-pick
+   data-id="{{ s.id }}" data-name="{{ s.name }}" data-first="{{ s.first_name }}"
+   data-initials="{{ s.initials }}" data-detail="{{ s.detail }}"
+   data-owed="{{ s.owed|stringformat:'s' }}" data-owed-text="{{ s.owed_text }}">
+  <span class="qp-avatar" aria-hidden="true">{{ s.initials }}</span>
+  <span class="flex min-w-0 flex-1 flex-col">
+    <span class="qp-row-name">{{ s.name }}</span>
+    <span class="qp-row-detail">{{ s.detail }}</span>
+  </span>
+  <span class="qp-owed{% if s.paid_up %} qp-owed-clear{% endif %}">{{ s.owed_text }}</span>
+</a>

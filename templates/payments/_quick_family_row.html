@@ -1,0 +1,13 @@
+{% comment %}
+One family on the quick payment Family tab. A link, so it works without the script;
+the script reads data-card (the family and its children, as JSON) and selects it in
+place.
+{% endcomment %}
+<a href="?family={{ f.id }}" class="qp-row" data-qp-pick data-card="{{ f.json }}">
+  <span class="qp-avatar" aria-hidden="true">{{ f.initials }}</span>
+  <span class="flex min-w-0 flex-1 flex-col">
+    <span class="qp-row-name">{{ f.name }}</span>
+    <span class="qp-row-detail">{{ f.sub }}</span>
+  </span>
+  <span class="qp-owed{% if f.paid_up %} qp-owed-clear{% endif %}">{{ f.owed_text }}</span>
+</a>

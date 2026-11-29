@@ -1,0 +1,198 @@
+{% load money %}
+{% comment %}
+The Family tab of quick payment: one sum from a parent, shared between their children.
+
+Saved through QuickFamilyForm, which receives and shares through the same allocation
+rules as the family payment pages. Money not given to a child is kept as unallocated,
+and shown; a child paid more than they owe needs the credit box ticked.
+
+Works without the script: searching is a GET, a family is a link, and the split is
+filled in on the server. js/quick-payment.js does it in place.
+{% endcomment %}
+<div class="qp" data-quick-family
+     data-search-url="{{ search_url }}" data-min-length="{{ min_length }}"
+     data-selected-card="{{ family_json }}">
+
+  {% if done_family %}
+    <div class="qp-toast" role="status" data-qp-toast>
+      <span class="qp-toast-tick" aria-hidden="true">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="qp-toast-title">
+          {{ done_family.amount|naira }} recorded from {{ done_family.family.name }}
+        </span>
+        <span class="qp-toast-body">
+          Shared between {{ done_children }} child{{ done_children|pluralize:"ren" }}.
+          {% if done_family.unallocated %}
+            {{ done_family.unallocated|naira }} is not shared yet.
+          {% else %}
+            Ready for the next one.
+          {% endif %}
+        </span>
+      </span>
+      {% if done_family.unallocated %}
+        <a href="{{ done_family.get_absolute_url }}" class="qp-toast-link">Share the rest</a>
+      {% else %}
+        <a href="{% url 'payments:shared_receipt' done_family.pk %}" class="qp-toast-link">Receipt</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {# ===== Find the family ================================================== #}
+  <form method="get" action="{% url 'payments:quick_family' %}" role="search"
+        class="qp-find" data-qp-find {% if family %}hidden{% endif %}>
+    <label class="qp-search">
+      <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+      </svg>
+      <span class="sr-only">Find family</span>
+      <input type="search" name="q" value="{{ query }}" autocomplete="off"
+             placeholder="Parent's or any child's name" data-qp-query
+             {% if not family and not done_family %}autofocus{% endif %}>
+      <button type="submit" class="qp-search-go" data-qp-go>Search</button>
+    </label>
+
+    <div class="qp-list" data-qp-results {% if not searched %}hidden{% endif %}>
+      <div data-qp-result-rows>
+        {% for f in family_results %}
+          {% include "payments/_quick_family_row.html" %}
+        {% endfor %}
+      </div>
+      <p class="qp-empty" data-qp-none {% if family_results or not searched %}hidden{% endif %}>
+        No family matches that name.
+      </p>
+    </div>
+
+    <div class="qp-recent" data-qp-recent {% if searched %}hidden{% endif %}>
+      {% if recent_families %}
+        <h2 class="qp-heading">Recent</h2>
+        <div class="qp-list">
+          {% for f in recent_families %}
+            {% include "payments/_quick_family_row.html" %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      <p class="qp-hint">
+        Search by the parent or any of their children. The total fills in with what
+        the family owes.
+      </p>
+    </div>
+  </form>
+
+  {# ===== The payment ====================================================== #}
+  <form method="post" action="{% url 'payments:quick_family' %}" class="qp-pay" data-qp-pay
+        {% if not family %}hidden{% endif %} novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="family" value="{{ family.id|default:'' }}" data-qp-family>
+
+    {% if form.non_field_errors or form.family.errors %}
+      <div class="qp-error" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        {% for error in form.family.errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="qp-chosen">
+      <span class="qp-chosen-avatar" data-qp-sel-initials>{{ family.initials }}</span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="qp-chosen-name" data-qp-sel-name>{{ family.name }}</span>
+        <span class="qp-chosen-detail" data-qp-sel-detail>
+          {% if family %}{{ family.children|length }} child{{ family.children|length|pluralize:"ren" }} here &middot; {% if family.paid_up %}paid up{% else %}owe {{ family.owed_text }}{% endif %}{% endif %}
+        </span>
+      </span>
+      <a href="{% url 'payments:quick_family' %}" class="qp-chosen-change" data-qp-change>Change</a>
+    </div>
+
+    <p class="qp-note" data-qp-elsewhere {% if not family.elsewhere %}hidden{% endif %}>
+      This family also has children at another campus. Money for them is shared
+      there, or by the school owner.
+    </p>
+
+    <div class="qp-card">
+      <label for="qp-total" class="qp-heading">Total received</label>
+      <div class="qp-amount">
+        <span aria-hidden="true">₦</span>
+        <input id="qp-total" name="total" type="text" inputmode="decimal"
+               autocomplete="off" value="{{ total_value }}" data-qp-amount
+               {% if form.total.errors %}aria-invalid="true" aria-describedby="qp-total-error"{% endif %}>
+      </div>
+      {% for error in form.total.errors %}
+        <p class="field-error" id="qp-total-error">{{ error }}</p>
+      {% endfor %}
+      <div class="qp-chips" data-qp-chips hidden>
+        <button type="button" class="qp-chip" data-qp-full>Everything owed</button>
+        <button type="button" class="qp-chip" data-qp-resplit>Split again</button>
+      </div>
+    </div>
+
+    <section class="qp-split" aria-labelledby="qp-split-heading">
+      <h2 class="qp-heading" id="qp-split-heading">Split between children</h2>
+      <p class="qp-hint">
+        Filled in with earlier terms' debts first, then this term, eldest class first.
+        Change any amount.
+      </p>
+      <div class="qp-list" data-qp-kids>
+        {% for c in family.children %}
+          <div class="qp-kid" data-qp-kid data-id="{{ c.id }}" data-first="{{ c.first_name }}"
+               data-owed="{{ c.owed|stringformat:'s' }}">
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="qp-row-name">{{ c.name }}</span>
+              <span class="qp-row-detail">{{ c.detail }} &middot; owes {{ c.owed_text }}</span>
+              <span class="qp-kid-after" data-qp-kid-after></span>
+              {% for error in c.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </span>
+            <label class="qp-kid-amount">
+              <span class="sr-only">Amount for {{ c.name }}</span>
+              <span aria-hidden="true">₦</span>
+              <input type="text" inputmode="decimal" autocomplete="off"
+                     name="{{ c.field }}" value="{{ c.value }}" data-qp-kid-input>
+            </label>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="qp-split-status" aria-live="polite" data-qp-split-status hidden></p>
+    </section>
+
+    <div class="qp-credit" data-qp-credit
+         {% if not form.allow_credit.errors and not form.allow_credit.value %}hidden{% endif %}>
+      <label class="qp-credit-row">
+        <input type="checkbox" name="allow_credit" data-qp-credit-box
+               {% if form.allow_credit.value %}checked{% endif %}>
+        <span>Keep anything above what a child owes as their credit.</span>
+      </label>
+      {% for error in form.allow_credit.errors %}
+        <p class="field-error">{{ error }}</p>
+      {% endfor %}
+    </div>
+
+    <fieldset class="qp-methods">
+      <legend class="qp-heading">Paid by</legend>
+      <div class="qp-method-grid">
+        {% for choice in form.method %}
+          <label class="qp-method">
+            <input type="radio" name="method" value="{{ choice.data.value }}"
+                   {% if choice.data.value == method_value %}checked{% endif %}>
+            <span>{% if choice.data.value == "transfer" %}Transfer{% else %}{{ choice.choice_label }}{% endif %}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% for error in form.method.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <p class="qp-more">
+      A bank slip to attach, a reference, or another date?
+      <a href="{% url 'payments:shared_record' %}{% if family %}?family={{ family.id }}{% endif %}"
+         data-qp-full-form>Use the full family form</a>.
+    </p>
+
+    <div class="qp-savebar">
+      <button type="submit" class="qp-save" data-qp-save>Save family payment</button>
+      <span class="qp-savenote">One receipt showing each child is ready to print or share once you save.</span>
+    </div>
+  </form>
+</div>

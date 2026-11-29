@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% load money static %}
+{% comment %}
+Quick payment, as drawn in the owner's "SCHOOLCORD Quick Payment" design: find the
+child, the amount fills in with what they owe, pick how it was paid, save, and the
+screen is ready for the next parent.
+
+Everything here works without the script. Searching is a GET of this page, a
+result is a link that selects the child, and saving is an ordinary POST. The
+script (js/quick-payment.js) does the same steps without a page load.
+{% endcomment %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">
+    Today &middot; {% if term %}{{ term.name }}{% else %}No current term{% endif %}
+  </p>
+{% endblock %}
+
+{% block page_actions %}
+  <span class="qp-count" data-qp-count>{{ count_today }} today</span>
+{% endblock %}
+
+{% block extra_head %}
+  <script src="{% static 'js/quick-payment.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+{% if can_family %}
+  <nav class="qp-tabs" aria-label="Payment type">
+    <a href="{% url 'payments:quick' %}" class="qp-tab"
+       {% if mode == "single" %}aria-current="page"{% endif %}>One student</a>
+    <a href="{% url 'payments:quick_family' %}" class="qp-tab"
+       {% if mode == "family" %}aria-current="page"{% endif %}>Family</a>
+  </nav>
+{% endif %}
+{% if mode == "family" %}
+  {% include "payments/_quick_family.html" %}
+{% else %}
+<div class="qp" data-quick-payment
+     data-search-url="{{ search_url }}" data-min-length="{{ min_length }}"
+     data-selected-owed="{{ selected.owed|stringformat:'s' }}">
+
+  {% if done %}
+    <div class="qp-toast" role="status" data-qp-toast>
+      <span class="qp-toast-tick" aria-hidden="true">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span class="qp-toast-title">{{ done.amount|naira }} recorded for {{ done.student.first_name }}</span>
+        <span class="qp-toast-body">
+          {% if done_owed %}{{ done.student.first_name }} now owes {{ done_owed|naira }}.{% else %}{{ done.student.first_name }} is paid up.{% endif %}
+          Ready for the next one.
+        </span>
+      </span>
+      <a href="{% url 'payments:receipt' done.pk %}" class="qp-toast-link">Receipt</a>
+    </div>
+  {% endif %}
+
+  {# ===== Find the child ================================================== #}
+  <form method="get" action="{% url 'payments:quick' %}" role="search"
+        class="qp-find" data-qp-find {% if selected %}hidden{% endif %}>
+    <label class="qp-search">
+      <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+      </svg>
+      <span class="sr-only">Find student</span>
+      <input type="search" name="q" value="{{ query }}" autocomplete="off"
+             placeholder="Type a student's name" data-qp-query
+             {% if not selected and not done %}autofocus{% endif %}>
+      <button type="submit" class="qp-search-go" data-qp-go>Search</button>
+    </label>
+
+    <div class="qp-list" data-qp-results {% if not searched %}hidden{% endif %}>
+      <div data-qp-result-rows>
+        {% for s in results %}
+          {% include "payments/_quick_student_row.html" %}
+        {% endfor %}
+      </div>
+      <p class="qp-empty" data-qp-none {% if results or not searched %}hidden{% endif %}>
+        No student matches that name.
+      </p>
+    </div>
+
+    <div class="qp-recent" data-qp-recent {% if searched %}hidden{% endif %}>
+      {% if recent %}
+        <h2 class="qp-heading">Recent</h2>
+        <div class="qp-list">
+          {% for s in recent %}
+            {% include "payments/_quick_student_row.html" %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      <p class="qp-hint">
+        Search by name or admission number{% if recent %}, or tap a recent student{% endif %}.
+        The amount fills in with what they still owe.
+      </p>
+    </div>
+  </form>
+
+  {# ===== The payment ====================================================== #}
+  <form method="post" action="{% url 'payments:quick' %}" class="qp-pay" data-qp-pay
+        {% if not selected %}hidden{% endif %} novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="student" value="{{ selected.id|default:'' }}" data-qp-student>
+
+    {% if form.non_field_errors or form.student.errors %}
+      <div class="qp-error" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        {% for error in form.student.errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="qp-chosen">
+      <span class="qp-chosen-avatar" data-qp-sel-initials>{{ selected.initials }}</span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="qp-chosen-name" data-qp-sel-name>{{ selected.name }}</span>
+        <span class="qp-chosen-detail">
+          <span data-qp-sel-detail>{{ selected.detail }}</span>
+          &middot; <span data-qp-sel-owes>{% if selected.paid_up %}paid up{% else %}owes {{ selected.owed_text }}{% endif %}</span>
+        </span>
+      </span>
+      <a href="{% url 'payments:quick' %}" class="qp-chosen-change" data-qp-change>Change</a>
+    </div>
+
+    <div class="qp-card">
+      <label for="qp-amount" class="qp-heading">Amount paid</label>
+      <div class="qp-amount">
+        <span aria-hidden="true">₦</span>
+        <input id="qp-amount" name="amount" type="text" inputmode="decimal"
+               autocomplete="off" value="{{ amount_value }}" data-qp-amount
+               {% if form.amount.errors %}aria-invalid="true" aria-describedby="qp-amount-error"{% endif %}>
+      </div>
+      {% for error in form.amount.errors %}
+        <p class="field-error" id="qp-amount-error">{{ error }}</p>
+      {% endfor %}
+      <div class="qp-chips" data-qp-chips hidden>
+        <button type="button" class="qp-chip" data-qp-full>Full balance</button>
+        <button type="button" class="qp-chip" data-qp-half>Half</button>
+      </div>
+      <p class="qp-after" aria-live="polite" data-qp-after></p>
+
+      <div class="qp-credit" data-qp-credit
+           {% if not form.keep_as_credit.errors and not form.keep_as_credit.value %}hidden{% endif %}>
+        <label class="qp-credit-row">
+          <input type="checkbox" name="keep_as_credit" data-qp-credit-box
+                 {% if form.keep_as_credit.value %}checked{% endif %}>
+          <span>
+            Keep the extra as credit for <span data-qp-sel-first>{{ selected.first_name }}</span>.
+            It counts toward what they owe next.
+          </span>
+        </label>
+        {% for error in form.keep_as_credit.errors %}
+          <p class="field-error">{{ error }}</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <fieldset class="qp-methods">
+      <legend class="qp-heading">Paid by</legend>
+      <div class="qp-method-grid">
+        {% for choice in form.method %}
+          <label class="qp-method">
+            <input type="radio" name="method" value="{{ choice.data.value }}"
+                   {% if choice.data.value == method_value %}checked{% endif %}>
+            <span>{% if choice.data.value == "transfer" %}Transfer{% else %}{{ choice.choice_label }}{% endif %}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% for error in form.method.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <p class="qp-more">
+      A bank slip to attach, a reference, or another date?
+      <a href="{% url 'payments:record' %}{% if selected %}?student={{ selected.id }}{% endif %}"
+         data-qp-full-form>Use the full form</a>.
+    </p>
+
+    <div class="qp-savebar">
+      <button type="submit" class="qp-save" data-qp-save>Save and record next</button>
+      <span class="qp-savenote">The receipt is ready to print or share once you save.</span>
+    </div>
+  </form>
+
+  {% if not selected %}
+    <p class="qp-more" data-qp-foot>
+      Need a slip, a reference or another date?
+      <a href="{% url 'payments:record' %}">Use the full form</a>.
+      {% if can_family %}
+        Paying for several children at once?
+        <a href="{% url 'payments:quick_family' %}">Use the Family tab</a>.
+      {% endif %}
+    </p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
