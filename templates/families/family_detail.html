@@ -114,15 +114,40 @@
   {% endif %}
 
   {% if "manage_families" in capabilities %}
-    <form method="post" action="{% url 'families:add_child' family.pk %}" class="card flex flex-wrap items-end gap-3 p-4 sm:p-5">
+    {% load static %}
+    {% comment %}
+    Add a child by searching their name or admission number (js/family-builder.js).
+    Without the script, the plain admission-number box below is used instead.
+    {% endcomment %}
+    <section class="card space-y-3 p-4 sm:p-5" aria-labelledby="add-child-heading"
+             data-child-adder
+             data-search-url="{% url 'families:student_search' %}"
+             data-add-url="{% url 'families:add_child' family.pk %}"
+             data-min-length="2"
+             data-show-campus="{% if show_campus %}yes{% else %}no{% endif %}">
+      <h2 id="add-child-heading" class="text-sm font-semibold text-ink-900">Add a child</h2>
       {% csrf_token %}
-      <div class="min-w-48 flex-1">
-        <label for="add-child" class="field-label">Add a child</label>
-        <input id="add-child" type="text" name="student" class="field-input" required
-               autocomplete="off" placeholder="Admission number">
-        <p class="field-hint">Their record and payments stay exactly as they are.</p>
+      <div data-live hidden>
+        <form class="flex items-end gap-2" role="search" data-search-form>
+          <div class="min-w-0 flex-1">
+            <label for="add-child-search" class="field-label">Student name or admission number</label>
+            <input id="add-child-search" type="search" class="field-input" autocomplete="off"
+                   placeholder="e.g. Okonkwo or FA/2025/014" data-search-input>
+          </div>
+        </form>
+        <ul class="divide-y divide-ink-200" data-results aria-live="polite"></ul>
       </div>
-      <button type="submit" class="btn btn-secondary text-sm">Add</button>
-    </form>
+      <form method="post" action="{% url 'families:add_child' family.pk %}" class="flex flex-wrap items-end gap-3" data-fallback>
+        {% csrf_token %}
+        <div class="min-w-48 flex-1">
+          <label for="add-child" class="field-label">Admission number</label>
+          <input id="add-child" type="text" name="student" class="field-input" required
+                 autocomplete="off" placeholder="Admission number">
+        </div>
+        <button type="submit" class="btn btn-secondary text-sm">Add</button>
+      </form>
+      <p class="field-hint">Their record and payments stay exactly as they are.</p>
+    </section>
+    <script src="{% static 'js/family-builder.js' %}" defer></script>
   {% endif %}
 {% endblock %}

@@ -199,10 +199,17 @@ class ScreenTests(FamilyTestCase):
         self.assertNotContains(self.client.get(url, {"q": "nobody"}), "The Obis")
 
     def test_the_owner_and_principal_can_create_one(self):
-        for user, name in ((self.owner, "Family A"), (self.principal, "Family B")):
+        second = Student.all_objects.create(
+            branch=self.stranger.branch, school_class=self.stranger.school_class,
+            admission_number="A8", first_name="Second", last_name="Child",
+            sex=self.stranger.sex, parent_name="P", parent_phone="08030000000",
+        )
+        for user, name, child in ((self.owner, "Family A", self.stranger),
+                                  (self.principal, "Family B", second)):
             self.client.force_login(user)
             response = self.client.post(
-                reverse("families:create"), {"name": name, "family_code": ""}
+                reverse("families:create"),
+                {"name": name, "family_code": "", "child": [child.pk]},
             )
             self.assertEqual(response.status_code, 302)
             self.assertEqual(Family.all_objects.get(name=name).school, self.school)
@@ -211,7 +218,8 @@ class ScreenTests(FamilyTestCase):
         self.client.force_login(self.owner)
 
         response = self.client.post(
-            reverse("families:create"), {"name": "Copy", "family_code": "f-1"}
+            reverse("families:create"),
+            {"name": "Copy", "family_code": "f-1", "child": [self.stranger.pk]},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -334,3 +342,108 @@ class CapabilityTests(TestCase):
             held = capabilities_for(role)
             self.assertEqual(Capability.VIEW_FAMILIES in held, view, role)
             self.assertEqual(Capability.MANAGE_FAMILIES in held, manage, role)
+
+
+class FamilyBySearchTests(FamilyTestCase):
+    """New family: find the children by name, add them, then create."""
+
+    def kid(self, number, first, last, branch_tag="n", phone="08039990000"):
+        klass = getattr(self, f"{branch_tag}_class")
+        return Student.all_objects.create(
+            branch=klass.branch, school_class=klass, admission_number=number,
+            first_name=first, last_name=last, sex=self.ada.sex,
+            parent_name=f"Mrs {last}", parent_phone=phone,
+            parent_email=f"{last.lower()}@example.test",
+        )
+
+    def setUp(self):
+        self.tobi = self.kid("N10", "Tobi", "Okonkwo")
+        self.tola = self.kid("N11", "Tola", "Okonkwo")
+        self.south_kid = self.kid("S10", "Sola", "Okonkwo", branch_tag="s")
+        self.search_url = reverse("families:student_search")
+
+    def test_search_finds_by_name_and_says_who_is_taken(self):
+        self.client.force_login(self.owner)
+        results = self.client.get(self.search_url, {"q": "okonkwo"}).json()["results"]
+        self.assertEqual({r["name"] for r in results},
+                         {"Tobi Okonkwo", "Tola Okonkwo", "Sola Okonkwo"})
+        self.assertTrue(all(r["campus"] for r in results))
+        ada = self.client.get(self.search_url, {"q": "ada obi"}).json()["results"][0]
+        self.assertEqual(ada["family"]["name"], "The Obis")
+
+    def test_a_principal_only_finds_their_own_campus(self):
+        self.client.force_login(self.principal)
+        results = self.client.get(self.search_url, {"q": "okonkwo"}).json()["results"]
+        self.assertEqual({r["name"] for r in results}, {"Tobi Okonkwo", "Tola Okonkwo"})
+        self.assertFalse(any(r["campus"] for r in results))
+
+    def test_search_needs_two_letters_and_family_rights(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.search_url, {"q": "o"}).json()["results"], [])
+        self.client.force_login(self.bursar)
+        self.assertEqual(self.client.get(self.search_url, {"q": "okonkwo"}).status_code, 403)
+
+    def test_creating_with_several_children_links_them_all(self):
+        self.client.force_login(self.principal)
+        response = self.client.post(reverse("families:create"), {
+            "name": "The Okonkwo family", "contact_phone": "08039990000",
+            "child": [self.tobi.pk, self.tola.pk],
+        })
+        family = Family.all_objects.get(name="The Okonkwo family")
+        self.assertRedirects(response, family.get_absolute_url(), fetch_redirect_response=False)
+        self.assertEqual(
+            set(FamilyMembership.all_objects.filter(family=family, ended_at__isnull=True)
+                .values_list("student_id", flat=True)),
+            {self.tobi.pk, self.tola.pk},
+        )
+
+    def test_no_children_means_no_family(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("families:create"), {"name": "Empty"})
+        self.assertContains(response, "Add at least one child")
+        self.assertFalse(Family.all_objects.filter(name="Empty").exists())
+
+    def test_a_child_already_in_a_family_stops_the_whole_thing(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("families:create"), {
+            "name": "Mixed", "child": [self.tobi.pk, self.ada.pk],
+        })
+        self.assertContains(response, "Ada Obi is already in The Obis")
+        self.assertFalse(Family.all_objects.filter(name="Mixed").exists())
+        self.assertFalse(FamilyMembership.all_objects.filter(student=self.tobi).exists())
+
+    def test_a_principal_cannot_add_another_campus_by_id(self):
+        self.client.force_login(self.principal)
+        self.client.post(reverse("families:create"), {
+            "name": "Reach", "child": [self.tobi.pk, self.south_kid.pk],
+        })
+        family = Family.all_objects.get(name="Reach")
+        self.assertEqual(
+            list(FamilyMembership.all_objects.filter(family=family).values_list("student_id", flat=True)),
+            [self.tobi.pk],
+        )
+
+    def test_without_javascript_adding_fills_the_details_from_the_first_child(self):
+        self.client.force_login(self.principal)
+        page = self.client.get(reverse("families:create"), {"q": "tobi", "add": self.tobi.pk})
+        self.assertContains(page, 'name="child" value="%d"' % self.tobi.pk)
+        self.assertEqual(page.context["form"].initial["name"], "The Okonkwo family")
+        self.assertEqual(page.context["form"].initial["contact_phone"], "08039990000")
+        removed = self.client.get(reverse("families:create"),
+                                  {"child": [self.tobi.pk], "remove": self.tobi.pk})
+        self.assertEqual(removed.context["chosen"], [])
+
+    def test_the_family_page_adds_a_child_found_by_search(self):
+        self.client.force_login(self.principal)
+        detail = self.client.get(reverse("families:detail", args=[self.family.pk]))
+        self.assertContains(detail, "data-child-adder")
+        self.client.post(reverse("families:add_child", args=[self.family.pk]),
+                         {"child": self.tobi.pk})
+        self.assertTrue(FamilyMembership.all_objects.filter(
+            family=self.family, student=self.tobi, ended_at__isnull=True).exists())
+
+    def test_the_family_page_cannot_reach_another_campus_by_id(self):
+        self.client.force_login(self.principal)
+        self.client.post(reverse("families:add_child", args=[self.family.pk]),
+                         {"child": self.south_kid.pk})
+        self.assertFalse(FamilyMembership.all_objects.filter(student=self.south_kid).exists())

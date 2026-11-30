@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+A new family, starting from its children (families.views.FamilyCreateView).
+Left: search for each sibling and add them. Right: the children chosen so far,
+the family's details (filled in from the first child) and Create.
+
+Without JavaScript the search and the Add / Remove buttons are GET requests that
+carry the chosen children (`child`) along. js/family-builder.js does the same in
+place as the person types, and fills the details from the first child added.
+{% endcomment %}
+
+{% block shell_class %}band-overlap no-bottom-nav{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">Find the children, then create the family</p>
+{% endblock %}
+
+{% block page_actions %}
+  <a href="{% url 'families:list' %}" class="btn btn-ghost text-sm">Cancel</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+     data-family-builder
+     data-search-url="{% url 'families:student_search' %}"
+     data-min-length="{{ min_length }}"
+     data-show-campus="{% if show_campus %}yes{% else %}no{% endif %}">
+
+  {# ===== Find the children ============================================== #}
+  <section class="card card-pad space-y-3" aria-labelledby="find-heading">
+    <h2 id="find-heading" class="card-heading">1. Find the children</h2>
+    <form method="get" class="flex items-end gap-2" role="search" data-search-form>
+      {% for found in chosen %}<input type="hidden" name="child" value="{{ found.student.pk }}">{% endfor %}
+      <div class="min-w-0 flex-1">
+        <label for="family-search" class="field-label">Student name or admission number</label>
+        <input id="family-search" type="search" name="q" value="{{ query }}" class="field-input"
+               autocomplete="off" placeholder="e.g. Okonkwo or FA/2025/014" data-search-input>
+      </div>
+      <button type="submit" class="btn btn-secondary text-sm" data-search-button>Search</button>
+    </form>
+    <p class="field-hint" data-search-hint>
+      Type at least {{ min_length }} letters. Check the parent's name and phone, so you add siblings and not namesakes.
+    </p>
+
+    <ul class="divide-y divide-ink-200" data-results aria-live="polite">
+      {% for found in results %}
+        <li class="flex items-start justify-between gap-3 py-3">
+          <div class="min-w-0 text-sm">
+            <p class="font-semibold text-ink-900">{{ found.student.full_name }}</p>
+            <p class="text-ink-600">
+              {{ found.student.school_class.display_name }} &middot; {{ found.student.admission_number }}{% if show_campus %} &middot; {{ found.student.branch.name }}{% endif %}
+            </p>
+            <p class="text-xs text-ink-500">Parent: {{ found.student.parent_name|default:"not recorded" }}{% if found.student.parent_phone %} &middot; {{ found.student.parent_phone }}{% endif %}</p>
+            {% if found.family %}
+              <p class="mt-1 text-xs font-medium text-partial-strong">Already in <a href="{{ found.family.get_absolute_url }}" class="underline">{{ found.family.name }}</a></p>
+            {% endif %}
+          </div>
+          {% if not found.family %}
+            <form method="get" class="shrink-0">
+              {% for c in chosen %}<input type="hidden" name="child" value="{{ c.student.pk }}">{% endfor %}
+              <input type="hidden" name="q" value="{{ query }}">
+              <button type="submit" name="add" value="{{ found.student.pk }}" class="btn btn-lime btn-sm">Add</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}
+        {% if searched %}<li class="py-3 text-sm text-ink-500">No active student matches "{{ query }}".</li>{% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+
+  {# ===== The family ======================================================= #}
+  <form method="post" class="card card-pad space-y-4" data-create-form novalidate>
+    {% csrf_token %}
+    <h2 class="card-heading">2. The family</h2>
+
+    {% if form.non_field_errors %}
+      <div class="rounded-md border border-overdue/30 bg-overdue-soft px-3 py-2.5 text-sm text-overdue-strong" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div>
+      <p class="field-label">Children in this family</p>
+      <ul class="space-y-2" data-chosen>
+        {% for found in chosen %}
+          <li class="flex items-center justify-between gap-3 rounded-md bg-ink-50 px-3 py-2 text-sm" data-chosen-id="{{ found.student.pk }}">
+            <input type="hidden" name="child" value="{{ found.student.pk }}">
+            <span class="min-w-0">
+              <span class="block font-semibold text-ink-900">{{ found.student.full_name }}</span>
+              <span class="block text-xs text-ink-600">{{ found.student.school_class.display_name }} &middot; {{ found.student.admission_number }}</span>
+            </span>
+            <a href="?{% for c in chosen %}child={{ c.student.pk }}&amp;{% endfor %}remove={{ found.student.pk }}&amp;q={{ query|urlencode }}"
+               class="btn btn-ghost btn-sm" data-remove="{{ found.student.pk }}">Remove</a>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="mt-1 text-sm text-ink-500" data-chosen-empty{% if chosen %} hidden{% endif %}>
+        No children yet. Search for them and press Add.
+      </p>
+    </div>
+
+    {% include "partials/_field.html" with field=form.name %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "partials/_field.html" with field=form.contact_name %}
+      {% include "partials/_field.html" with field=form.contact_phone %}
+    </div>
+    {% include "partials/_field.html" with field=form.contact_email %}
+
+    <details class="rounded-md border border-ink-200 px-3 py-2"{% if form.family_code.errors or form.note.errors %} open{% endif %}>
+      <summary class="cursor-pointer text-sm font-medium text-ink-800">More details (optional)</summary>
+      <div class="mt-3 space-y-4">
+        {% include "partials/_field.html" with field=form.family_code %}
+        {% include "partials/_field.html" with field=form.note %}
+      </div>
+    </details>
+
+    <p class="text-xs text-ink-500">Each child keeps their own record, fees and payments. A family only groups them.</p>
+    <button type="submit" class="btn btn-lime btn-full">Create family</button>
+  </form>
+</div>
+
+<script src="{% static 'js/family-builder.js' %}" defer></script>
+{% endblock %}

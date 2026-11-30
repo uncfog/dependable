@@ -34,6 +34,14 @@ class FamilyForm(StyledFormMixin, forms.ModelForm):
         return code
 
 
+class FamilyDetailsForm(FamilyForm):
+    """The family's own details on the New family screen. Only the name is needed."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].help_text = "Filled in from the first child's surname. Change it if you like."
+
+
 class AddChildForm(StyledFormMixin, forms.Form):
     """Which child. Only children the account can see can be named, through the picker."""
 
