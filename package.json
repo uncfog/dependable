@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.4",
-    "driver.js": "^1.10.2",
+    "driver.js": "^1.14.0",
     "tailwindcss": "^4.1.0"
   }
 }
