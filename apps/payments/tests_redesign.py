@@ -224,6 +224,7 @@ class PhoneHomeTests(PaymentsTestCase):
         self.assertNotIn("Record", labels)
         services = [tile["label"] for tile in response.context["phone_services"]]
         self.assertNotIn("Family payments", services)
+        self.assertNotIn("Daily payments", services)
         # Outstanding is in the action row, so it is not repeated in the grid.
         self.assertIn("Outstanding", labels)
         self.assertNotIn("Outstanding", services)
