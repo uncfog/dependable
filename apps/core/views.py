@@ -934,7 +934,6 @@ PHONE_ACTIONS = (
 )
 PHONE_SERVICES = (
     ("Fees by Class", "reports:by_class", "M3 4h18v16H3zM3 10h18M9 10v10"),
-    ("Outstanding", "payments:outstanding", "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"),
     ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
     ("Daily payments", "payments:daily", "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"),
     ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
