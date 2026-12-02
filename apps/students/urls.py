@@ -20,6 +20,8 @@ urlpatterns = [
         name="student_import_review",
     ),
     path("find/", views.StudentFindView.as_view(), name="find"),
+    path("promote/", views.PromoteClassView.as_view(), name="promote"),
+    path("promote/<int:pk>/undo/", views.PromotionUndoView.as_view(), name="promote_undo"),
     path("<int:pk>/", views.StudentDetailView.as_view(), name="student_detail"),
     path("<int:pk>/edit/", views.StudentUpdateView.as_view(), name="student_update"),
     path("<int:pk>/remove/", views.StudentRemoveView.as_view(), name="student_remove"),

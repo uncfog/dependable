@@ -22,15 +22,16 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import (
-    TemplateView,
     CreateView,
     DetailView,
     ListView,
+    TemplateView,
     UpdateView,
+    View,
 )
 
 from apps.academics.models import Class
@@ -47,7 +48,7 @@ from apps.schools.models import Branch
 
 from . import fees, importer, workbook
 from .forms import StudentFilterForm, StudentForm
-from .models import Student, StudentStatus
+from .models import ClassPromotion, Student, StudentStatus
 
 
 class ReadStudentsMixin(CapabilityRequiredMixin):
@@ -162,6 +163,120 @@ class StudentListView(ReadStudentsMixin, ListView):
             context["hub_tab"] = tab if tab in {"recent", "owing", "families"} else "recent"
         context["page_title"] = "Students"
         return context
+
+
+class PromoteClassView(ManageStudentsMixin, TemplateView):
+    """Promote a class: everyone in it, less anyone kept back, up to the next class.
+
+    The rules live in :mod:`apps.students.promotion`; this screen shows a plan and
+    posts it back. Classes and students come through the scoped managers, so a
+    principal can only promote at their own campus.
+    """
+
+    template_name = "students/promote.html"
+
+    def classes(self):
+        return list(
+            Class.objects.filter(is_active=True)
+            .select_related("branch")
+            .annotate(roll=Count("students", filter=Q(students__status=StudentStatus.ACTIVE)))
+            .order_by("branch__name", "level", "year_in_level", "stream", "name")
+        )
+
+    def get_context_data(self, **kwargs):
+        from . import promotion
+
+        context = super().get_context_data(**kwargs)
+        classes = self.classes()
+        with_students = [k for k in classes if k.roll]
+        wanted = str(self.request.GET.get("from", ""))
+        chosen = next((k for k in with_students if str(k.pk) == wanted), None)
+        if chosen is None and with_students:
+            chosen = with_students[0]
+        plan = promotion.plan_for(chosen) if chosen else None
+        recent = []
+        if plan and plan.term:
+            recent = list(
+                ClassPromotion.objects.filter(term=plan.term, undone_at__isnull=True)
+                .select_related("from_class", "to_class", "promoted_by")[:10]
+            )
+        rows = []
+        if plan:
+            schedule = fees.load([c.student for c in plan.candidates])
+            rows = [
+                {"candidate": c, "carried": schedule.position_for(c.student).arrears_outstanding}
+                for c in plan.candidates
+            ]
+        context.update({
+            "rows": rows,
+            "moving_count": sum(1 for row in rows if not row["candidate"].moved_already),
+            "from_classes": with_students,
+            "many_branches": len({k.branch_id for k in classes}) > 1,
+            "plan": plan,
+            "recent": recent,
+            "page_title": "Promote a class",
+        })
+        return context
+
+    def post(self, request, *args, **kwargs):
+        from . import promotion
+
+        from_class = Class.objects.filter(pk=request.POST.get("from") or 0, is_active=True).first()
+        if from_class is None:
+            messages.error(request, "Choose the class to promote.")
+            return HttpResponseRedirect(reverse("students:promote"))
+        back = reverse("students:promote") + f"?from={from_class.pk}"
+        target = request.POST.get("to", "")
+        if target == "graduate":
+            to_class = None
+        else:
+            to_class = Class.objects.filter(pk=target or 0).first()
+            if to_class is None:
+                messages.error(request, "Choose where they are moving to.")
+                return HttpResponseRedirect(back)
+        ids = [value for value in request.POST.getlist("students") if value.isdigit()]
+        try:
+            done = promotion.promote(
+                from_class=from_class, to_class=to_class, student_ids=ids, user=request.user
+            )
+        except promotion.PromotionError as error:
+            messages.error(request, str(error))
+            return HttpResponseRedirect(back)
+        if to_class is None:
+            text = f"{done.moved_count} student{'s' if done.moved_count != 1 else ''} from {from_class.display_name} graduated."
+        else:
+            text = (
+                f"{done.moved_count} student{'s' if done.moved_count != 1 else ''} moved "
+                f"from {from_class.display_name} to {to_class.display_name} for "
+                f"{done.term.name}. Anything unpaid from last session carries over."
+            )
+        if done.kept_back_count:
+            text += f" {done.kept_back_count} kept back in {from_class.display_name}."
+        messages.success(request, text)
+        return HttpResponseRedirect(back)
+
+
+class PromotionUndoView(ManageStudentsMixin, View):
+    """Put a promotion back, while its term is current and nobody in it has changed."""
+
+    def post(self, request, pk):
+        from . import promotion
+
+        done = ClassPromotion.objects.filter(pk=pk).select_related("from_class", "term").first()
+        if done is None:
+            messages.error(request, "That promotion was not found.")
+            return HttpResponseRedirect(reverse("students:promote"))
+        try:
+            count = promotion.undo(done, user=request.user)
+        except promotion.PromotionError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(
+                request,
+                f"Undone: {count} student{'s' if count != 1 else ''} back in "
+                f"{done.from_class.display_name}.",
+            )
+        return HttpResponseRedirect(reverse("students:promote") + f"?from={done.from_class_id}")
 
 
 class StudentFindView(ReadStudentsMixin, TemplateView):

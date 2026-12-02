@@ -15,6 +15,7 @@
     <a href="{% url 'students:student_import' %}" class="btn btn-secondary text-sm max-sm:hidden">Import from Excel</a>
     <a href="{% url 'students:student_create' %}{% if filter_form.school_class.value %}?school_class={{ filter_form.school_class.value }}{% endif %}"
        class="btn btn-primary text-sm{% if show_hub %} max-lg:hidden{% endif %}">Add student</a>
+    <a href="{% url 'students:promote' %}" class="btn btn-secondary text-sm max-lg:hidden">Promote a class</a>
   {% endif %}
   {% include "admissions/_walk_in_button.html" with walk_in_class="btn-secondary" %}
 {% endblock %}

@@ -92,6 +92,13 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
 - **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
 - **Record a payment form:** a "Paying for" card when a student is chosen, the reference label follows the method, and confirming reads "Record ₦X".
+- **Promote a class** (`students:promote`, `manage_students`): pick a class, check the suggested next class (or Graduated), untick anyone repeating, confirm. The rules are in `apps/students/promotion.py`; don't bypass them:
+  - It runs only when the campus's **1st Term is current**. Class-per-term records follow a student's class for the current term only, so promoting earlier would re-price the term that is ending.
+  - Each child moves at most once per term (`PromotionMove` is unique per student and term).
+  - The destination must be at the same campus. The whole promotion is all-or-nothing and audit-logged.
+  - Graduating marks students Graduated and removes their new-term enrolment. Anyone with a payment or adjustment in that term is refused.
+  - Unpaid fees carry over automatically as arrears.
+  - Undo (`students:promote_undo`) works while the term is current and nobody in the promotion has changed since.
 - **No parent-reminder buttons** on these screens (the owner's decision). The personal "Remind me" stays.
 
 ## 6. What exists and what does not
@@ -101,7 +108,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SCHOOLCORD; the owner dropped it for now.
 - Bank-statement bulk import, payment plans (instalments), WAEC result-checker PINs, the fee recovery calculator, and plan upgrade from the phone.
-- Promote a class, the bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
+- The bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
 - Attendance, grades, exams, assignments, library, gallery, events, notices, a calendar, and profile photos.
 
 **Nav entry with no app:** Plans & Billing (`billing:index`) for the platform owner shows as disabled. Leave it until billing exists.
