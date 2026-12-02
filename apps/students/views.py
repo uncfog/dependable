@@ -26,6 +26,7 @@ from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import (
+    TemplateView,
     CreateView,
     DetailView,
     ListView,
@@ -144,7 +145,73 @@ class StudentListView(ReadStudentsMixin, ListView):
         # roster is empty or their search was too narrow.
         if not page:
             context["total_count"] = Student.objects.count()
+        # The phone hub, on the plain roster only: a search, a filter, a page
+        # number or "View all" (?all=1) shows the full table on a phone too.
+        context["show_hub"] = not any(
+            self.request.GET.get(name)
+            for name in ("q", "school_class", "status", "balance", "page", "all")
+        )
+        if context["show_hub"]:
+            from .overview import student_overview
+
+            from apps.core.permissions import capabilities_of
+
+            caps = {c.value for c in capabilities_of(self.request.user)}
+            context["hub"] = student_overview(include_families="view_families" in caps)
+            tab = self.request.GET.get("tab", "recent")
+            context["hub_tab"] = tab if tab in {"recent", "owing", "families"} else "recent"
         context["page_title"] = "Students"
+        return context
+
+
+class StudentFindView(ReadStudentsMixin, TemplateView):
+    """Find a student: pick a class and see who in it owes, or search by name.
+
+    The phone flow from the Students hub (Find a student, or Select class then
+    Next). Searches the student's names, admission number and the parent's name.
+    One fee lookup for whichever students are shown.
+    """
+
+    template_name = "students/find.html"
+
+    def get_context_data(self, **kwargs):
+        from .overview import classes_with_counts, rows_for
+
+        context = super().get_context_data(**kwargs)
+        groups = classes_with_counts()
+        classes = [klass for group in groups for klass in group["classes"]]
+        query = " ".join(self.request.GET.get("q", "").split())
+        chosen = None
+        students = Student.objects.filter(status=StudentStatus.ACTIVE).select_related(
+            "school_class", "branch"
+        )
+        if query:
+            for word in query.split():
+                students = students.filter(
+                    Q(first_name__icontains=word)
+                    | Q(last_name__icontains=word)
+                    | Q(other_names__icontains=word)
+                    | Q(admission_number__icontains=word)
+                    | Q(parent_name__icontains=word)
+                )
+            students = students.order_by("last_name", "first_name")[:50]
+        else:
+            wanted = self.request.GET.get("class", "")
+            by_pk = {str(klass.pk): klass for klass in classes}
+            chosen = by_pk.get(wanted) or next((k for k in classes if k.roll), None)
+            students = (
+                students.filter(school_class=chosen).order_by("last_name", "first_name")
+                if chosen else students.none()
+            )
+        rows = rows_for(students)
+        context.update({
+            "class_groups": groups,
+            "chosen": chosen,
+            "query": query,
+            "rows": rows,
+            "owing_count": sum(1 for row in rows if row.owes),
+            "page_title": "Find a student",
+        })
         return context
 
 
@@ -218,7 +285,7 @@ def payment_history(student, request) -> dict:
 
     from apps.payments.models import Payment, PaymentStatus
 
-    rows = Payment.objects.filter(student=student).select_related("term")
+    rows = Payment.objects.filter(student=student).select_related("term", "recorded_by")
     context["payment_count"] = rows.count()
     context["payments"] = list(rows[:DETAIL_PAYMENTS])
     context["more_payments"] = context["payment_count"] > DETAIL_PAYMENTS

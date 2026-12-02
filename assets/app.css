@@ -4828,3 +4828,65 @@ h2.auth-title {
 @media (max-width: 1023.98px) {
   body:has(.no-bottom-nav) .toast-region { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 }
+
+/* --- Find a student: the class picker ------------------------------------ */
+.class-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  border: 1.5px solid var(--color-ink-200);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+  color: var(--color-ink-900);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.class-chip:hover { border-color: var(--color-ink-300); }
+.class-chip-count { font-size: 0.75rem; font-weight: 600; color: var(--color-ink-600); }
+.class-chip[aria-current="true"] { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
+.class-chip[aria-current="true"] .class-chip-count { color: inherit; opacity: 0.8; }
+.avatar.avatar-lg { width: 3.5rem; height: 3.5rem; font-size: 1.125rem; }
+.avatar.avatar-sm { width: 2.5rem; height: 2.5rem; font-size: 0.8125rem; }
+
+/* --- Families on a phone ---------------------------------------------------- */
+.family-card { border: 1px solid var(--color-ink-200); border-radius: 22px; background-color: var(--color-surface); }
+.family-card > summary { list-style: none; }
+.family-card > summary::-webkit-details-marker { display: none; }
+.family-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 12px;
+  background-color: var(--color-ink-50);
+  color: var(--color-ink-900);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* --- Notifications: a tinted tile per kind; cards on the list page's phone view --- */
+.notice-link { display: flex; align-items: flex-start; gap: 0.75rem; }
+.notice-icon { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 12px; }
+.notice-icon.tone-amber { background-color: var(--color-partial-soft); color: var(--color-partial-strong); }
+.notice-icon.tone-green { background-color: var(--color-mint-soft); color: var(--color-mint-ink); }
+.notice-icon.tone-red { background-color: var(--color-overdue-soft); color: var(--color-overdue-strong); }
+.notice-icon.tone-blue { background-color: var(--color-acc-indigo-soft); color: var(--color-acc-indigo); }
+.notice-when { flex: none; margin-top: 0; white-space: nowrap; }
+.notice-dot { display: none; }
+@media (max-width: 1023.98px) {
+  .notice-page .notice-list { display: flex; flex-direction: column; gap: 0.625rem; border: 0; }
+  .notice-page .notice-list > .notice { border: 1px solid var(--color-ink-200); border-radius: 20px; background-color: var(--color-surface); overflow: hidden; }
+  .notice-page .notice-list > .notice-unread { background-color: var(--color-mint-soft); }
+  .notice-page .notice-list .notice-link { padding: 1rem; }
+  .notice-page .notice-list-card { border: 0; background: transparent; box-shadow: none; }
+}
+@media (max-width: 1023.98px) {
+  .app-header .header-link-btn { border-color: transparent; background: transparent; color: var(--color-mint-ink); font-weight: 700; padding-inline: 0.25rem; }
+}
+.paying-for { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem; border: 1px solid var(--color-ink-200); border-radius: 18px; background-color: var(--color-ink-50); }
+@media (min-width: 1024px) { .paying-for { display: none; } }
+.family-card .btn-full { min-height: 3rem; font-size: 0.875rem; }

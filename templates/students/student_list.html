@@ -14,12 +14,14 @@
   {% if "manage_students" in capabilities %}
     <a href="{% url 'students:student_import' %}" class="btn btn-secondary text-sm max-sm:hidden">Import from Excel</a>
     <a href="{% url 'students:student_create' %}{% if filter_form.school_class.value %}?school_class={{ filter_form.school_class.value }}{% endif %}"
-       class="btn btn-primary text-sm">Add student</a>
+       class="btn btn-primary text-sm{% if show_hub %} max-lg:hidden{% endif %}">Add student</a>
   {% endif %}
   {% include "admissions/_walk_in_button.html" with walk_in_class="btn-secondary" %}
 {% endblock %}
 
 {% block content %}
+  {% if show_hub %}{% include "students/_hub.html" %}{% endif %}
+  <div class="{% if show_hub %}max-lg:hidden{% endif %}">
   {% url 'reports:index' as reports_url %}
   {% if reports_url in nav_hrefs %}
     <a href="{% url 'reports:by_class' %}" class="method-row mb-4">
@@ -208,4 +210,5 @@
       {% endif %}
     </div>
   {% endif %}
+  </div>
 {% endblock %}
