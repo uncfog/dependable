@@ -13,7 +13,7 @@ from __future__ import annotations
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.academics.curriculum import CLASSES, SUBJECTS, classes_for
+from apps.academics.curriculum import SUBJECTS, classes_for, create_classes
 from apps.academics.models import Class, Subject
 from apps.schools.models import Branch, Plan, School, SchoolStatus
 
@@ -93,27 +93,8 @@ class Command(BaseCommand):
     # -- classes ----------------------------------------------------------
 
     def _seed_classes(self, school, branch) -> list[Class]:
-        created = updated = 0
-        result: list[Class] = []
-
-        for spec in CLASSES:
-            # A spec with no streams is one class; with streams, one per arm.
-            for stream in spec.streams or ("",):
-                klass, made = Class.all_objects.update_or_create(
-                    branch=branch,
-                    name=spec.name,
-                    stream=stream,
-                    defaults={
-                        "school": school,
-                        "level": spec.level,
-                        "year_in_level": spec.year_in_level,
-                        "is_active": True,
-                    },
-                )
-                result.append(klass)
-                created += made
-                updated += not made
-
+        result, created = create_classes(school, branch)
+        updated = len(result) - created
         self.stdout.write(f"  classes:  {created} created, {updated} already present")
         return result
 

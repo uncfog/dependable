@@ -11,7 +11,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.text import slugify
 
-from apps.schools.models import Branch, School
+from apps.academics.models import Level
+from apps.schools.models import COMMON_BANKS, Branch, School, StudentBand
 
 
 class StyledFormMixin:
@@ -113,6 +114,37 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
         ),
         help_text="You will sign in with this.",
     )
+    town = forms.CharField(
+        label="Town and state",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Warri, Delta State"}),
+    )
+    #: The bands a school runs. Each one picked creates that band's classes at
+    #: the first campus, from the ladder in apps.academics.curriculum.
+    sections = forms.TypedMultipleChoiceField(
+        label="Sections you run (pick all that apply)",
+        choices=[
+            (Level.NURSERY, "Nursery"),
+            (Level.PRIMARY, "Primary"),
+            (Level.JUNIOR_SECONDARY, "Junior secondary"),
+            (Level.SENIOR_SECONDARY, "Senior secondary"),
+        ],
+        coerce=int,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text="We'll create the classes for you, e.g. Primary 1–6 and JSS 1–SSS 3.",
+    )
+    student_band = forms.ChoiceField(
+        label="About how many students?",
+        choices=StudentBand.choices,
+        required=False,
+        widget=forms.RadioSelect,
+    )
+    accept_terms = forms.BooleanField(
+        label="I agree to the terms and privacy policy",
+        error_messages={"required": "Tick the box to agree before you continue."},
+    )
     password = forms.CharField(
         label="Password",
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
@@ -199,10 +231,19 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
         school = School.all_objects.create(
             name=self.cleaned_data["school_name"],
             contact_email=self.cleaned_data["email"],
+            town=" ".join(self.cleaned_data.get("town", "").split()),
+            student_band=self.cleaned_data.get("student_band", ""),
         )
         branch = Branch.all_objects.create(
             school=school, name=self.DEFAULT_BRANCH_NAME
         )
+        sections = self.cleaned_data.get("sections") or []
+        if sections:
+            from apps.academics.curriculum import create_classes
+
+            # One class per rung: a school that has not told us its arms gets
+            # "SSS 1", not a guess at "SSS 1 Arts" and "SSS 1 Science".
+            create_classes(school, branch, sections, streams=False)
         owner = User.objects.create_user(
             username=self.username(),
             email=self.cleaned_data["email"],
@@ -252,7 +293,10 @@ class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = School
-        fields = ["name", "logo", "contact_email", "contact_phone"]
+        fields = [
+            "name", "logo", "contact_email", "contact_phone", "town",
+            "bank_name", "bank_account_number", "bank_account_name",
+        ]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Bright Future Academy"}),
             "logo": forms.FileInput(
@@ -270,6 +314,12 @@ class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
             "contact_phone": forms.TextInput(
                 attrs={"placeholder": "0803 123 4567", "inputmode": "tel"}
             ),
+            "town": forms.TextInput(attrs={"placeholder": "Warri, Delta State"}),
+            "bank_name": forms.TextInput(attrs={"placeholder": "e.g. Wema"}),
+            "bank_account_number": forms.TextInput(
+                attrs={"inputmode": "numeric", "maxlength": "10", "autocomplete": "off"}
+            ),
+            "bank_account_name": forms.TextInput(attrs={"autocomplete": "off"}),
         }
 
     def __init__(self, *args, can_manage_logo: bool = True, **kwargs):
@@ -305,4 +355,85 @@ class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
             school.logo = None
         if commit:
             school.save()
+        return school
+
+
+class PaymentAccountForm(StyledFormMixin, forms.ModelForm):
+    """Where parents pay: the school's own bank account, as the owner types it.
+
+    Nothing looks the account up -- the name is whatever the owner writes, which is
+    why the screen asks for it exactly as the bank shows it. ``bank_choice`` is the
+    row of common banks; "Other" lets them type one.
+    """
+
+    OTHER = "Other"
+
+    bank_choice = forms.ChoiceField(
+        label="Bank",
+        choices=[(name, name) for name in COMMON_BANKS] + [(OTHER, OTHER)],
+        widget=forms.RadioSelect,
+    )
+    other_bank = forms.CharField(
+        label="Bank name", max_length=60, required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. UBA, Fidelity, Opay"}),
+    )
+
+    class Meta:
+        model = School
+        fields = ["bank_account_number", "bank_account_name"]
+        widgets = {
+            "bank_account_number": forms.TextInput(
+                attrs={"inputmode": "numeric", "autocomplete": "off",
+                       "maxlength": "10", "pattern": "[0-9]{10}",
+                       "placeholder": "0123456789"}
+            ),
+            "bank_account_name": forms.TextInput(
+                attrs={"placeholder": "As the bank shows it", "autocomplete": "off"}
+            ),
+        }
+        labels = {
+            "bank_account_number": "Account number (10 digits)",
+            "bank_account_name": "Account name",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("bank_account_number", "bank_account_name"):
+            self.fields[name].required = True
+        current = self.instance.bank_name if self.instance else ""
+        if current:
+            if current in COMMON_BANKS:
+                self.initial.setdefault("bank_choice", current)
+            else:
+                self.initial.setdefault("bank_choice", self.OTHER)
+                self.initial.setdefault("other_bank", current)
+
+    def clean_bank_account_number(self):
+        number = "".join(self.cleaned_data["bank_account_number"].split())
+        if not (number.isdigit() and len(number) == 10):
+            raise ValidationError("An account number is 10 digits.")
+        return number
+
+    def clean_bank_account_name(self):
+        return " ".join(self.cleaned_data["bank_account_name"].split()).upper()
+
+    def clean(self):
+        cleaned = super().clean()
+        choice = cleaned.get("bank_choice")
+        if choice == self.OTHER:
+            other = " ".join(cleaned.get("other_bank", "").split())
+            if not other:
+                self.add_error("other_bank", "Type the bank's name.")
+            cleaned["bank_name"] = other
+        else:
+            cleaned["bank_name"] = choice or ""
+        return cleaned
+
+    def save(self, commit=True):
+        school = super().save(commit=False)
+        school.bank_name = self.cleaned_data["bank_name"]
+        if commit:
+            school.save(update_fields=[
+                "bank_name", "bank_account_number", "bank_account_name", "updated_at",
+            ])
         return school

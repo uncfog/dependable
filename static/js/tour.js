@@ -278,7 +278,11 @@
       });
     }
 
-    if (settings.autoStart && !hasSeen(settings.userId)) {
+    // A sign-up step marks itself `data-tour-hold`: a tour of the sidebar over a
+    // form the owner is still filling in is in the way. Not remembered as seen,
+    // so it starts on the next page instead.
+    var held = !!document.querySelector('[data-tour-hold]');
+    if (settings.autoStart && !held && !hasSeen(settings.userId)) {
       remember(settings.userId);
       // A beat after paint. The dashboard's own reveal animations are still
       // arriving, and cutting a hole around an element mid-slide measures it

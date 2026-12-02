@@ -20,6 +20,19 @@
 {% endblock %}
 
 {% block content %}
+  {% url 'reports:index' as reports_url %}
+  {% if reports_url in nav_hrefs %}
+    <a href="{% url 'reports:by_class' %}" class="method-row mb-4">
+      <span class="tile-icon">
+        <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="row-title">Fee collection by class</span>
+        <span class="row-meta">See which classes are furthest behind this term</span>
+      </span>
+      {% include "partials/_chevron.html" %}
+    </a>
+  {% endif %}
 
   <div class="filter-panel card card-pad mb-4">
     <form method="get">

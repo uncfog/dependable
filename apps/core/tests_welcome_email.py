@@ -24,6 +24,8 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from apps.core.tests_auth import after_signup
+
 from apps.core.branding import CONTACT_EMAIL, PRODUCT_NAME
 from apps.core.emails import WELCOME_STEPS, send_welcome_email
 from apps.schools.models import Branch, School
@@ -38,6 +40,7 @@ SIGNUP = {
     "email": "chidi@example.com",
     "password": "correct-horse-battery-staple-42",
     "password_confirm": "correct-horse-battery-staple-42",
+    "accept_terms": "on",
 }
 
 
@@ -65,7 +68,7 @@ class WelcomeEmailTests(TestCase):
     def test_signing_up_sends_it(self):
         response = self.sign_up()
         # Sign-up opens Plans & billing first; onboarding follows from there.
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
         message = self.sent()
         self.assertEqual(message.to, ["chidi@example.com"])
         self.assertEqual(message.subject, f"Welcome to {PRODUCT_NAME}")
@@ -176,7 +179,7 @@ class WelcomeEmailTests(TestCase):
         """No confirmation link, nothing to click first."""
         response = self.sign_up(follow=False)
         # Sign-up opens Plans & billing first; onboarding follows from there.
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
         owner = User.objects.get(email="chidi@example.com")
         self.assertTrue(owner.is_active)
         # Signed in already -- the onboarding screen is behind a login.
@@ -201,7 +204,7 @@ class WelcomeEmailTests(TestCase):
             with self.assertLogs("apps.core.emails", level="ERROR"):
                 response = self.sign_up()
         # Sign-up opens Plans & billing first; onboarding follows from there.
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
         self.assertTrue(School.all_objects.filter(name="Brand New Academy").exists())
 
     @override_settings(PUBLIC_BASE_URL="")
@@ -211,7 +214,7 @@ class WelcomeEmailTests(TestCase):
         with self.assertLogs("apps.core.emails", level="WARNING"):
             response = self.sign_up()
         # Sign-up opens Plans & billing first; onboarding follows from there.
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
         self.assertEqual(mail.outbox, [])
         self.assertTrue(School.all_objects.filter(name="Brand New Academy").exists())
 

@@ -260,35 +260,17 @@ def build(scope: ReportScope, *, prepared_for: str = "") -> Report:
     nobody should act on.
     """
     branch_ids = scope.branch_ids
-    terms = {
-        term.branch_id: term
-        for term in Term.objects.filter(is_current=True, branch_id__in=branch_ids)
-    }
-
-    students = list(
-        Student.objects.filter(
-            status=StudentStatus.ACTIVE, branch_id__in=branch_ids
-        ).select_related("school_class", "branch", "branch__school")
+    data = _prepare(scope)
+    terms, students, schedule, positions = (
+        data["terms"], data["students"], data["schedule"], data["positions"],
     )
-    schedule = student_fees.load(students)
-    positions = {student.pk: schedule.position_for(student) for student in students}
-
-    expected_total = sum(
-        (p.expected for p in positions.values() if p.is_priced), ZERO
+    expected_total, summary, ledger = (
+        data["expected_total"], data["summary"], data["ledger"],
     )
-    summary = with_outstanding(collection_summary(terms.values()), expected_total)
-    ledger = _ledger(branch_ids, terms.values())
 
     by_branch = _group_branches(scope, students, positions, ledger)
     by_school = _group_schools(scope, by_branch)
-    by_class = _grouped(
-        students, positions,
-        key_of=lambda s: s.school_class_id,
-        label_of=lambda s: s.school_class.display_name,
-        sublabel_of=(lambda s: s.branch.name) if scope.covers_many_branches else None,
-    )
-    for class_id, group in by_class.items():
-        group.collected = ledger["by_class"].get(class_id, ZERO)
+    by_class = _class_groups(scope, students, positions, ledger)
 
     states = tally_states(students, schedule)
 
@@ -306,6 +288,89 @@ def build(scope: ReportScope, *, prepared_for: str = "") -> Report:
         tables=_tables(scope, by_school, by_branch, by_class, terms, ledger, students),
         notes=_notes(scope, terms, students, positions, summary, expected_total),
     )
+
+
+def _prepare(scope: ReportScope) -> dict:
+    """Everything the report and its by-class view both start from.
+
+    Every campus is measured against its own current term (see :func:`build`).
+    """
+    branch_ids = scope.branch_ids
+    terms = {
+        term.branch_id: term
+        for term in Term.objects.filter(is_current=True, branch_id__in=branch_ids)
+    }
+    students = list(
+        Student.objects.filter(
+            status=StudentStatus.ACTIVE, branch_id__in=branch_ids
+        ).select_related("school_class", "branch", "branch__school")
+    )
+    schedule = student_fees.load(students)
+    positions = {student.pk: schedule.position_for(student) for student in students}
+    expected_total = sum(
+        (p.expected for p in positions.values() if p.is_priced), ZERO
+    )
+    return {
+        "terms": terms,
+        "students": students,
+        "schedule": schedule,
+        "positions": positions,
+        "expected_total": expected_total,
+        "summary": with_outstanding(collection_summary(terms.values()), expected_total),
+        "ledger": _ledger(branch_ids, terms.values()),
+    }
+
+
+def _class_groups(scope, students, positions, ledger) -> dict:
+    """One :class:`Group` per class, with the till figure filled in."""
+    by_class = _grouped(
+        students, positions,
+        key_of=lambda s: s.school_class_id,
+        label_of=lambda s: s.school_class.display_name,
+        sublabel_of=(lambda s: s.branch.name) if scope.covers_many_branches else None,
+    )
+    for class_id, group in by_class.items():
+        group.collected = ledger["by_class"].get(class_id, ZERO)
+    return by_class
+
+
+def collection_by_class(scope: ReportScope) -> dict:
+    """Fee collection class by class: the report's class table, on its own.
+
+    The same groups :func:`build` puts in its "By class" table, so the phone's
+    "Fees by class" screen and the report can never disagree. Each row carries the
+    share collected (collected against expected, capped at 100) and how many of
+    its priced students still owe. Classes come in roster order, first seen first.
+    """
+    data = _prepare(scope)
+    groups = _class_groups(scope, data["students"], data["positions"], data["ledger"])
+    rows = []
+    for class_id, group in groups.items():
+        percent = (
+            min(int(group.collected * 100 / group.expected), 100) if group.expected else 0
+        )
+        owing = group.priced - group.counts.get("paid", 0)
+        rows.append({
+            "class_id": class_id,
+            "label": group.label,
+            "sublabel": group.sublabel,
+            "students": group.students,
+            "priced": group.priced,
+            "owing": owing,
+            "expected": group.expected,
+            "collected": group.collected,
+            "percent": percent,
+            "tone": "paid" if percent >= 80 else ("partial" if percent >= 65 else "overdue"),
+        })
+    collected = data["summary"]["collected_total"]
+    expected = data["expected_total"]
+    return {
+        "rows": rows,
+        "has_current_term": bool(data["terms"]),
+        "expected_total": expected,
+        "collected_total": collected,
+        "percent": min(int(collected * 100 / expected), 100) if expected else 0,
+    }
 
 
 def _group_branches(scope, students, positions, ledger) -> dict:

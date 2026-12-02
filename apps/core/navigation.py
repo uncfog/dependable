@@ -54,6 +54,10 @@ def home_url_for(user) -> str:
 
 #: Heroicons-style outline paths, drawn on a 24x24 viewbox.
 ICONS: dict[str, list[str]] = {
+    "person": [
+        "M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1"
+        " 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z",
+    ],
     "home": [
         "m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125"
         "c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25"
@@ -454,41 +458,90 @@ def nav_for(
     return sections
 
 
-#: What goes in the bar at the bottom of a phone screen, per role, in order. The
-#: screens that role opens every day; everything else is under More.
+#: Sentinel url_name for the bar's last item: the account's own page ("Me"),
+#: which every signed-in role has and the sidebar does not list.
+ME = "__me__"
+
+#: URL names that light up "Me" in the bar: the page itself and All services,
+#: which is reached from it and from the home grid's More tile.
+ME_URL_NAMES = ("core:me", "core:services")
+
+#: What goes in the bar at the bottom of a phone screen, per role, in order: the
+#: screens that role opens every day, and Me last. Everything else is a tile in
+#: All services and a row in the sidebar.
 #:
-#: Whoever records payments gets Record a payment as a lime "+" in the middle of the
-#: bar. Reports and Outstanding stay under More and in the sidebar.
+#: Record a payment is not in the bar: it is the one action on the home screen's
+#: hero card, as the redesign draws it.
 BOTTOM_NAV: dict[str, tuple[str, ...]] = {
     Role.PLATFORM_OWNER: (
-        HOME, "core:platform_schools", "staff:list", "students:student_list",
+        HOME, "core:platform_schools", "staff:list", "students:student_list", ME,
     ),
-    Role.SCHOOL_OWNER: (HOME, "students:student_list", "payments:index"),
-    Role.PRINCIPAL: (HOME, "students:student_list", "payments:index"),
-    Role.BURSAR: (HOME, "students:student_list", "payments:index"),
+    Role.SCHOOL_OWNER: (
+        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+    ),
+    Role.PRINCIPAL: (
+        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+    ),
+    Role.BURSAR: (
+        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+    ),
 }
 
-#: Roles whose bar carries the "+" for Record a payment.
-BOTTOM_RECORD_ROLES = (Role.SCHOOL_OWNER, Role.PRINCIPAL, Role.BURSAR)
+#: The bar's short names, keyed by URL name. The sidebar's labels are written
+#: for a wide column; the bar has a fifth of a phone for each.
+BOTTOM_LABELS: dict[str, str] = {
+    "students:student_list": "Students",
+    "fees:structure_list": "Fees",
+    "reports:index": "Reports",
+    "core:platform_schools": "Schools",
+}
 
 
-def bottom_nav_for(role: str | None, sections: list[ResolvedSection]) -> list[ResolvedItem]:
+def _me_item(current_path: str) -> ResolvedItem | None:
+    try:
+        href = reverse("core:me")
+        others = [reverse(name) for name in ME_URL_NAMES]
+    except NoReverseMatch:
+        return None
+    return ResolvedItem(
+        label="Me",
+        href=href,
+        icon_paths=ICONS["person"],
+        active=any(current_path.startswith(h) for h in others),
+    )
+
+
+def bottom_nav_for(
+    role: str | None, sections: list[ResolvedSection], current_path: str = ""
+) -> list[ResolvedItem]:
     """The phone bar's entries, taken from what :func:`nav_for` already allowed.
 
     Looked up in the resolved menu rather than resolved again, so a shortcut passes
     the same role, capability and module gates and keeps the sidebar's highlighting.
-    An entry this account did not get is simply left out.
+    An entry this account did not get is simply left out. The first entry is always
+    called Home, and Me is added for every role.
     """
+    if not role:
+        return []
     by_href = {item.href: item for section in sections for item in section.items}
+    me = _me_item(current_path)
     found = []
     for url_name in BOTTOM_NAV.get(role, ()):
+        if url_name == ME:
+            if me is not None:
+                found.append(me)
+            continue
         name = home_url_name(role) if url_name == HOME else url_name
         try:
             item = by_href.get(reverse(name))
         except NoReverseMatch:
             item = None
-        if item is not None:
-            found.append(item)
+        if item is None:
+            continue
+        label = "Home" if url_name == HOME else BOTTOM_LABELS.get(url_name, item.label)
+        if me is not None and me.active and item.active:
+            item = dataclasses.replace(item, active=False)
+        found.append(dataclasses.replace(item, label=label))
     return found
 
 

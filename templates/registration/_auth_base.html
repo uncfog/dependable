@@ -103,14 +103,14 @@ Pages fill:
        data-auth-form>
     <div class="w-full {% block auth_width %}max-w-sm{% endblock %}">
 
-      {# The banner the visual panel collapses into on a phone. #}
-      <a href="{% url 'core:landing' %}"
-         class="mb-8 flex items-center justify-center gap-2.5 lg:hidden">
-        {% include "partials/_brand_mark.html" with size="size-10" %}
-        <span class="sc-auth-brand text-xl">
-          {{ product_name }}
-        </span>
-      </a>
+      {# On a phone the brand sits on the page above the form, with the tagline. #}
+      <div class="mb-6 pt-4 lg:hidden">
+        <a href="{% url 'core:landing' %}" class="auth-brand mb-1">
+          {% include "partials/_brand_mark.html" with size="size-10" %}
+          <span>{{ product_name }}</span>
+        </a>
+        <p class="auth-sub">{{ product_tagline }}</p>
+      </div>
 
       <div class="sc-auth-card">
       <p class="text-sm font-semibold text-brand-600">

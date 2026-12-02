@@ -245,9 +245,23 @@ class InstalledAppTests(BrowserTestCase):
         self.assertFalse(page.locator("[data-install-prompt]").is_visible())
 
 
-class BlueHeaderTests(BrowserTestCase):
-    def test_the_page_title_is_white_on_the_blue_band_in_both_themes(self):
+class HeaderTests(BrowserTestCase):
+    def test_the_phone_header_is_a_light_bar_with_readable_ink_in_both_themes(self):
+        """On a phone the header is the redesign's white bar: ink on surface."""
         page = self.page_for(PHONE)
+        self.sign_in(page, "bursar")
+        self.go(page, "/students/")
+        for theme in ("light", "dark"):
+            page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme)
+            colours = page.evaluate(
+                "() => { const h = document.querySelector('.app-header');"
+                " return [getComputedStyle(h.querySelector('h1')).color,"
+                " getComputedStyle(h).backgroundColor]; }"
+            )
+            self.assertNotEqual(colours[0], colours[1], theme)
+
+    def test_the_title_is_white_on_the_navy_band_at_a_desk(self):
+        page = self.page_for(DESKTOP)
         self.sign_in(page, "bursar")
         for theme in ("light", "dark"):
             page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme)
@@ -345,9 +359,10 @@ class PhoneLayoutTests(BrowserTestCase):
                 self.assertLess(self.go(self.page, path).status, 400)
                 self.assertLessEqual(self.overflow(), 0)
                 # The title used to be squeezed away to nothing by the buttons. The
-                # overviews hide theirs on a phone on purpose: the figures lead there.
+                # overviews hide theirs on a phone on purpose: the greeting and the
+                # figures lead there.
                 title = self.page.locator("header h1")
-                if "max-sm:sr-only" not in (title.get_attribute("class") or ""):
+                if "max-lg:sr-only" not in (title.get_attribute("class") or ""):
                     self.assertGreater(title.bounding_box()["width"], 100)
 
     def test_nothing_overflows_for_the_platform(self):
@@ -482,4 +497,36 @@ class FontTests(BrowserTestCase):
         page.wait_for_load_state("networkidle")
 
         self.assertEqual(set(hosts), {self.live_server_url.split("/")[2]})
-        self.assertTrue(page.evaluate("document.fonts.check('16px \"Public Sans\"')"))
+        self.assertTrue(page.evaluate("document.fonts.check('16px \"Plus Jakarta Sans\"')"))
+
+
+class SignupStepperTests(BrowserTestCase):
+    def test_a_new_school_walks_the_steps_to_the_bank_and_on_to_plans(self):
+        page = self.page_for(PHONE)
+        self.go(page, "/signup/")
+        form = page.locator("[data-signup-form]")
+
+        # Step 1 will not move on without the terms box.
+        form.locator('[name="email"]').fill("stepper@school.example")
+        page.locator('[data-signup-step="1"] [data-signup-next]').click()
+        self.assertTrue(page.locator('[data-signup-step="1"]').is_visible())
+        form.locator('[name="accept_terms"]').check()
+        page.locator('[data-signup-step="1"] [data-signup-next]').click()
+
+        self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
+        form.locator('[name="school_name"]').fill("Stepper Academy")
+        form.locator('[name="full_name"]').fill("Ada Stepper")
+        page.locator('label.choice-chip-fill:has-text("Primary")').click()
+        page.locator('[data-signup-step="2"] [data-signup-next]').click()
+
+        form.locator('[name="password"]').fill("a-long-and-unusual-passphrase-42")
+        form.locator('[name="password_confirm"]').fill("a-long-and-unusual-passphrase-42")
+        page.locator('[data-signup-step="3"] button[type="submit"]').click()
+        page.wait_for_url("**/welcome/bank/**")
+        self.assertLessEqual(page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        ), 0)
+
+        page.get_by_role("link", name="Skip", exact=True).click()
+        page.wait_for_url("**/plan/**")
+        self.assertEqual(page.script_errors, [])

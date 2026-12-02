@@ -1,0 +1,121 @@
+{% load money %}
+{% comment %}
+The home screen on a phone, as the redesign draws it: the navy card with the money,
+the day's four actions, the rest of the school as round tiles, and today's to-dos.
+Hidden from lg up, where the band, the status tiles and Quick access do this job.
+
+Tiles come from core.views.phone_home, which offers each only where the sidebar
+would. The eye hides the figures, remembered on this device by ui.js
+(`data-amount-toggle`).
+{% endcomment %}
+<div class="space-y-3.5 lg:hidden" data-amounts>
+  {% if has_current_term %}
+    <section class="hero-card" aria-label="Collected this term">
+      <div class="hero-card-body">
+        <div class="hero-top">
+          <p class="hero-label">
+            <svg class="size-[15px]" fill="none" viewBox="0 0 24 24" stroke="var(--color-mint)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            Collected this term
+            <button type="button" class="hero-eye" data-amount-toggle aria-pressed="false" aria-label="Hide amounts">
+              <svg class="size-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </p>
+          {% if record_hub_href %}
+            <a href="{{ record_hub_href }}" class="hero-pill">
+              <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Record Payment
+            </a>
+          {% endif %}
+        </div>
+        <a href="{% url 'payments:index' %}?status=confirmed" class="hero-figure flex items-center gap-1.5">
+          <span class="amount-real numeric">{{ collected_total|naira }}</span><span class="amount-mask">&#8358; ****</span>
+          <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="var(--color-panel-muted)" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+        <p class="hero-sub">Outstanding <b><span class="amount-real numeric">{{ outstanding_total|naira }}</span><span class="amount-mask">****</span></b></p>
+        <span class="progress" role="img" aria-label="{{ collected_percent }}% of expected fees collected"><i style="width: {{ collected_percent }}%"></i></span>
+        <p class="hero-note">{{ collected_percent }}% collected{% if pending_count %} &middot; {{ pending_count }} receipt{{ pending_count|pluralize }} to check{% endif %}</p>
+      </div>
+      {% if "view_payments" in capabilities %}
+        <div class="hero-foot">
+          <div class="hero-foot-head">
+            <span>Last transactions</span>
+            <a href="{% url 'payments:index' %}">See all
+              <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+          {% for payment in recent_payments|slice:":2" %}
+            <a href="{{ payment.get_absolute_url }}" class="hero-txn">
+              <span class="hero-txn-icon {% if payment.status == 'confirmed' %}hero-txn-ok{% else %}hero-txn-wait{% endif %}">
+                <svg class="size-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if payment.status == 'confirmed' %}<path d="M8 12l3 3 5-6"/>{% else %}<path d="M12 7v5l3 2"/>{% endif %}</svg>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-bold">{{ payment.student.full_name }}</span>
+                <span class="hero-txn-meta">{{ payment.get_method_display }} &middot; {{ payment.date_paid|date:"j M" }}</span>
+              </span>
+              <span class="shrink-0 text-right">
+                <span class="block text-sm font-extrabold"><span class="amount-real numeric">+{{ payment.amount|naira }}</span><span class="amount-mask">+&#8358; ****</span></span>
+                <span class="block text-[11px] font-semibold {% if payment.status == 'confirmed' %}hero-txn-ok{% else %}hero-txn-wait{% endif %}">{{ payment.status_label }}</span>
+              </span>
+            </a>
+          {% empty %}
+            <p class="hero-txn text-sm text-panel-muted">No payments recorded yet this term.</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if phone_actions %}
+    <nav class="action-card" aria-label="Actions">
+      {% for tile in phone_actions %}
+        <a href="{{ tile.href }}" class="action-tile">
+          <span class="action-icon">
+            <svg class="size-[26px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ tile.icon }}"/></svg>
+          </span>
+          <span class="truncate">{{ tile.label }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  <nav class="service-card" aria-label="Services">
+    {% for tile in phone_services %}
+      <a href="{{ tile.href }}" class="service-tile">
+        <span class="service-icon">
+          <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ tile.icon }}"/></svg>
+        </span>
+        <span>{{ tile.label }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  {% if receipts_waiting or remind_href %}
+    <section class="todo-card" aria-labelledby="todo-heading">
+      <h2 id="todo-heading" class="todo-title">Today's to-dos</h2>
+      {% if receipts_waiting %}
+        <div class="todo-row">
+          <span class="tile-icon">
+            <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="row-title">Check {{ receipts_waiting }} receipt{{ receipts_waiting|pluralize }}</span>
+            <span class="row-meta">Handed in and waiting before they count.</span>
+          </span>
+          <a href="{% url 'payments:pending' %}" class="pill-btn">Check</a>
+        </div>
+      {% endif %}
+      {% if remind_href %}
+        <div class="todo-row">
+          <span class="tile-icon">
+            <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18l1.2-3.6A8 8 0 1 1 9 18.8L4 20z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="row-title">Remind {{ owing_count }} famil{{ owing_count|pluralize:"y,ies" }}</span>
+            <span class="row-meta">Parents of students who still owe this term.</span>
+          </span>
+          <a href="{{ remind_href }}" class="pill-btn">Send</a>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>

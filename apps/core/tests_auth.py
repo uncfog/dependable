@@ -38,9 +38,17 @@ def signup_post(**overrides) -> dict:
         "email": "ngozi@brightstar.example",
         "password": "correct-horse-battery",
         "password_confirm": "correct-horse-battery",
+        "accept_terms": "on",
     }
     data.update(overrides)
     return data
+
+
+def after_signup(next_url: str) -> str:
+    """Where a new owner is sent: the bank step, which then goes on to ``next_url``."""
+    from urllib.parse import urlencode
+
+    return reverse("core:payment_account") + "?" + urlencode({"next": next_url, "welcome": "1"})
 
 
 class PublicPagesTests(TestCase):
@@ -88,7 +96,7 @@ class SignupTests(TestCase):
     def test_it_creates_the_school_its_first_branch_and_the_owner(self):
         response = self.client.post(self.url, signup_post())
         # Plans & billing first, then onboarding.
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
 
         school = School.all_objects.get(name="Bright Star Academy")
         self.assertEqual(school.contact_email, "ngozi@brightstar.example")
@@ -111,7 +119,11 @@ class SignupTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["user"].is_authenticated)
         self.assertEqual(response.context["user"].role, Role.SCHOOL_OWNER)
-        self.assertContains(response, "Continue to set up your school")
+        # Step 4 first: where parents pay, with a Skip on to the plans.
+        self.assertContains(response, "Where parents pay")
+        self.assertContains(response, "Step 4 of 4")
+        plans = self.client.get(reverse("billing:checkout") + "?welcome=1")
+        self.assertContains(plans, "Continue to set up your school")
         self.assertContains(self.client.get(reverse("core:onboarding")), "Academic setup")
 
     def test_a_one_word_name_does_not_crash(self):
@@ -127,7 +139,7 @@ class SignupTests(TestCase):
     def test_a_clashing_username_is_given_a_suffix_not_an_error(self):
         User.objects.create_user("ngozi", password="pw", role=Role.PLATFORM_OWNER)
         response = self.client.post(self.url, signup_post())
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
         self.assertTrue(
             User.objects.filter(email="ngozi@brightstar.example",
                                 username="ngozi-2").exists()
@@ -520,7 +532,7 @@ class PlanBeforeOnboardingTests(TestCase):
 
     def test_sign_up_opens_plans_with_the_pick_marked(self):
         response = self.client.post(self.url, signup_post(plan="growth"))
-        self.assertRedirects(response, reverse("billing:checkout") + "?welcome=1&plan=growth")
+        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1&plan=growth"))
         page = self.client.get(reverse("billing:checkout") + "?welcome=1&plan=growth")
         self.assertContains(page, "Welcome to SCHOOLCORD.")
         self.assertContains(page, "Your pick")

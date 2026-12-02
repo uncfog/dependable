@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+Fee collection by class: how much of each class's expected fees has come in this
+term, lowest first so the class furthest behind is at the top. The figures are the
+report's own class table (reports.reporting.collection_by_class). Each row opens the
+student list filtered to that class.
+
+A bar's colour is the collection state it shows: paid from 80%, part paid from 65%,
+overdue below that. The percentage is written beside it, so colour is never the only
+signal.
+{% endcomment %}
+
+{% block back_href %}{% url 'reports:index' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if not has_current_term %}
+    <div class="card card-pad text-sm text-ink-700">
+      No current term is set, so nothing can be measured yet.
+      {% if "manage_fees" in capabilities %}<a href="{% url 'fees:term_list' %}" class="font-semibold text-brand-700 underline">Set a term</a>{% endif %}
+    </div>
+  {% else %}
+    <section class="page-hero" aria-label="Collected this term">
+      <p class="page-hero-label">Current term &middot; {{ scope.label }}</p>
+      <p class="mt-1 flex items-baseline gap-2">
+        <span class="page-hero-figure">{{ percent }}%</span>
+        <span class="text-sm text-panel-muted">collected &middot; {{ collected_total|naira }} of {{ expected_total|naira }}</span>
+      </p>
+      <span class="progress" role="img" aria-label="{{ percent }}% of expected fees collected">
+        <i style="width: {{ percent }}%"></i>
+      </span>
+    </section>
+
+    <nav class="pill-tabs" aria-label="Sort classes">
+      {% for link in sort_links %}
+        <a href="{{ link.href }}" class="pill-tab"{% if link.key == sort %} aria-current="true"{% endif %}>{{ link.label }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if rows %}
+      <div class="list-card">
+        {% for row in rows %}
+          <a href="{% url 'students:student_list' %}?school_class={{ row.class_id }}" class="list-row block">
+            <span class="block w-full">
+              <span class="flex items-baseline justify-between gap-3">
+                <span class="row-title text-[15px]">{{ row.label }}{% if row.sublabel %} <span class="font-medium text-ink-600">&middot; {{ row.sublabel }}</span>{% endif %}</span>
+                <span class="numeric text-sm font-extrabold tone-text-{{ row.tone }}">{{ row.percent }}%</span>
+              </span>
+              <span class="bar-track"><i class="tone-bg-{{ row.tone }}" style="width: {{ row.percent }}%"></i></span>
+              <span class="row-meta mt-1.5">
+                {% if row.priced %}{{ row.owing }} of {{ row.priced }} owing &middot; {{ row.collected|naira }} of {{ row.expected|naira }}{% else %}No fee structure for this class yet{% endif %}
+              </span>
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="card card-pad text-sm text-ink-600">No active students in any class yet.</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

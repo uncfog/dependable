@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% comment %}
+All services: every page this account may open, as tiles grouped the way the
+sidebar groups them. Built from the resolved sidebar in core.account_views, so a
+module the school has not enabled is not here, and a page that is not built yet
+shows as "soon" exactly as it does in the sidebar.
+{% endcomment %}
+
+{% block back_href %}{% url 'core:me' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-4">
+  {% for group in groups %}
+    <section aria-labelledby="svc-{{ forloop.counter }}" class="space-y-2">
+      <h2 id="svc-{{ forloop.counter }}" class="section-label">{{ group.name }}</h2>
+      <div class="service-card service-card-wide">
+        {% for tile in group.tiles %}
+          {% if tile.available %}
+            <a href="{{ tile.href }}" class="service-tile">
+              <span class="service-icon">{% include "partials/_icon.html" with paths=tile.icon_paths %}</span>
+              <span>{{ tile.label }}</span>
+            </a>
+          {% else %}
+            <span class="service-tile is-soon" aria-disabled="true"
+                  title="Coming soon">
+              <span class="service-icon">{% include "partials/_icon.html" with paths=tile.icon_paths %}</span>
+              <span>{{ tile.label }} <span class="block text-[11px] font-semibold">soon</span></span>
+            </span>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -48,6 +48,13 @@
             {% include "partials/_field.html" with field=form.contact_email %}
             {% include "partials/_field.html" with field=form.contact_phone %}
           </div>
+          {% include "partials/_field.html" with field=form.town %}
+          <p class="section-label px-0 pt-2">Where parents pay</p>
+          <div class="grid gap-4 sm:grid-cols-3">
+            {% include "partials/_field.html" with field=form.bank_name %}
+            {% include "partials/_field.html" with field=form.bank_account_number %}
+            {% include "partials/_field.html" with field=form.bank_account_name %}
+          </div>
         </div>
       {% else %}
         {% comment %}
@@ -67,6 +74,14 @@
           <div>
             <dt class="text-xs font-semibold text-ink-500">Contact phone</dt>
             <dd class="numeric mt-0.5 text-sm text-ink-900">{{ object.contact_phone|default:"—" }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-ink-500">Town and state</dt>
+            <dd class="mt-0.5 text-sm text-ink-900">{{ object.town|default:"—" }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-ink-500">Where parents pay</dt>
+            <dd class="mt-0.5 text-sm text-ink-900">{% if object.has_bank_account %}{{ object.bank_name }} &middot; <span class="numeric">{{ object.bank_account_number }}</span> &middot; {{ object.bank_account_name }}{% else %}—{% endif %}</dd>
           </div>
         </dl>
       {% endif %}

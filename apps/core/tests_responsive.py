@@ -75,28 +75,31 @@ class BottomNavTests(ResponsiveTestCase):
         return [item.label for item in bottom_nav_for(role, sections)]
 
     def test_each_role_gets_the_screens_it_lives_on(self):
-        self.assertEqual(
-            self.labels(Role.BURSAR), ["Dashboard", "Students", "Payments"]
-        )
-        self.assertEqual(
-            self.labels(Role.SCHOOL_OWNER), ["Dashboard", "Students", "Payments"]
-        )
-        self.assertEqual(
-            self.labels(Role.PRINCIPAL), ["Dashboard", "Students", "Payments"]
-        )
+        for role in (Role.BURSAR, Role.SCHOOL_OWNER, Role.PRINCIPAL):
+            with self.subTest(role=role):
+                self.assertEqual(
+                    self.labels(role), ["Home", "Students", "Fees", "Reports", "Me"]
+                )
 
     def test_a_platform_account_gets_its_own_screens(self):
         labels = self.labels(Role.PLATFORM_OWNER, capabilities={"view_staff"})
 
-        self.assertEqual(labels, ["Dashboard", "Schools", "Users", "Students"])
+        self.assertEqual(labels, ["Home", "Schools", "Users", "Students", "Me"])
 
     def test_it_never_offers_what_the_sidebar_does_not(self):
-        """A shortcut has to pass the same gates, or it is a door that slams."""
+        """A shortcut has to pass the same gates, or it is a door that slams.
+
+        Me is the one exception: every signed-in account has its own page."""
+        me = reverse("core:me")
         for role in Role.values:
             sections = nav_for(role, "", frozenset(), frozenset())
             hrefs = {item.href for section in sections for item in section.items}
             for item in bottom_nav_for(role, sections):
-                self.assertIn(item.href, hrefs)
+                if item.href != me:
+                    self.assertIn(item.href, hrefs)
+
+    def test_no_role_no_bar(self):
+        self.assertEqual(bottom_nav_for(None, []), [])
 
     def test_it_is_on_the_page_with_the_way_to_everything_else(self):
         self.client.force_login(self.bursar)
@@ -108,10 +111,18 @@ class BottomNavTests(ResponsiveTestCase):
 
     def test_the_current_screen_is_marked(self):
         self.client.force_login(self.bursar)
-        response = self.client.get(reverse("payments:index"))
+        response = self.client.get(reverse("students:student_list"))
 
         active = [i.label for i in response.context["bottom_nav"] if i.active]
-        self.assertEqual(active, ["Payments"])
+        self.assertEqual(active, ["Students"])
+
+    def test_me_is_marked_on_me_and_all_services(self):
+        self.client.force_login(self.bursar)
+        for name in ("core:me", "core:services"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                active = [i.label for i in response.context["bottom_nav"] if i.active]
+                self.assertEqual(active, ["Me"])
 
     def test_signed_out_pages_do_not_have_it(self):
         self.assertNotContains(self.client.get(reverse("login")), 'class="bottom-nav')
