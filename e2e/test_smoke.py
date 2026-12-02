@@ -572,3 +572,80 @@ class StudentFlowTests(BrowserTestCase):
             "document.documentElement.scrollWidth - document.documentElement.clientWidth"
         ), 0)
         self.assertEqual(page.script_errors, [])
+
+
+def _vapid():
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    out = StringIO()
+    call_command("vapid_keys", stdout=out)
+    pairs = dict(line.split("=", 1) for line in out.getvalue().splitlines() if "=" in line)
+    return {
+        "WEBPUSH_VAPID_PUBLIC_KEY": pairs["VAPID_PUBLIC_KEY"],
+        "WEBPUSH_VAPID_PRIVATE_KEY": pairs["VAPID_PRIVATE_KEY"],
+        "WEBPUSH_VAPID_SUBJECT": "mailto:e2e@example.test",
+        "PWA_ENABLED": True,
+    }
+
+
+class LiveNotificationTests(BrowserTestCase):
+    """A new notice drops down as a banner without anyone turning anything on."""
+
+    def test_a_new_notice_drops_down_as_a_banner(self):
+        from apps.notifications.models import Kind, Notification
+
+        page = self.page_for(PHONE)
+        self.sign_in(page, "bursar")
+        bursar = self.users["bursar"]
+        Notification.objects.create(
+            recipient=bursar, school_id=bursar.school_id, branch_id=bursar.branch_id,
+            kind=Kind.PAYMENT_WAITING, title="Payment waiting for a check",
+            body="₦20,000 for Ada", url="/payments/",
+        )
+        banner = page.locator(".live-banner")
+        banner.wait_for(state="visible", timeout=20000)
+        self.assertIn("Payment waiting for a check", banner.inner_text())
+        self.assertIn("/notifications/", banner.locator("a").get_attribute("href"))
+        self.assertEqual(page.locator(".bell-count").first.inner_text(), "1")
+
+        banner.locator(".live-banner-close").click()
+        banner.wait_for(state="detached", timeout=3000)
+        self.assertEqual(page.script_errors, [])
+
+
+class PhoneAlertsTests(BrowserTestCase):
+    """Phone alerts ask once, from any page, and never from a settings switch."""
+
+    def test_the_allow_sheet_shows_once_and_not_now_rests_it(self):
+        with override_settings(**_vapid()):
+            page = self.page_for(PHONE)
+            # Headless Chromium answers "denied" before anyone is asked; a phone
+            # that has never been asked says "default".
+            page.add_init_script(
+                "Object.defineProperty(Notification, 'permission', {get: () => 'default'});"
+            )
+            self.sign_in(page, "bursar")
+            sheet = page.locator("[data-alerts-sheet]")
+            sheet.wait_for(state="visible", timeout=10000)
+            self.assertIn("Allow alerts", sheet.inner_text())
+
+            page.click("[data-alerts-later]")
+            sheet.wait_for(state="detached", timeout=3000)
+            self.go(page, "/students/")
+            page.wait_for_timeout(2500)
+            self.assertEqual(page.locator("[data-alerts-sheet]").count(), 0)
+            self.assertEqual(page.script_errors, [])
+
+    def test_already_allowed_asks_nothing(self):
+        with override_settings(**_vapid()):
+            context = self.browser.new_context(viewport=PHONE)
+            self.addCleanup(context.close)
+            context.grant_permissions(["notifications"], origin=self.live_server_url)
+            page = context.new_page()
+            page.script_errors = []
+            page.on("pageerror", lambda error: page.script_errors.append(str(error)))
+            self.sign_in(page, "bursar")
+            page.wait_for_timeout(2500)
+            self.assertEqual(page.locator("[data-alerts-sheet]").count(), 0)

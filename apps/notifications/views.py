@@ -20,11 +20,8 @@ from django.views import View
 from django.views.generic import ListView
 
 from .models import (
-    ALWAYS_ON,
     REMINDER_KINDS,
-    Kind,
     Notification,
-    NotificationPreference,
     Reminder,
     ReminderTarget,
 )
@@ -144,39 +141,17 @@ class MarkAllReadView(LoginRequiredMixin, View):
         return HttpResponseRedirect(_back(request, reverse("notifications:index")))
 
 
-#: The kinds a person may turn off, in the order the settings page lists them.
-MUTABLE_KINDS = [kind for kind in Kind if kind not in ALWAYS_ON]
-
-
 class SettingsView(LoginRequiredMixin, View):
-    template_name = "notifications/settings.html"
+    """Gone: every notification is on, on every device, without a switch.
+
+    Phones are signed up from any page (js/push.js), so an old link or bookmark
+    lands on the notifications themselves.
+    """
 
     def get(self, request):
-        pref = NotificationPreference.objects.filter(user=request.user).first()
-        muted = set(pref.muted if pref else [])
-        rows = [{"kind": kind, "label": kind.label, "on": kind not in muted}
-                for kind in MUTABLE_KINDS]
-        always = [kind.label for kind in Kind if kind in ALWAYS_ON]
-        from django.conf import settings as django_settings
+        return HttpResponseRedirect(reverse("notifications:index"))
 
-        from . import push
-        from .models import PushSubscription
-
-        return render(request, self.template_name, {
-            "page_title": "Notification settings", "rows": rows, "always": always,
-            "push_ready": push.configured() and django_settings.PWA_ENABLED,
-            "vapid_public_key": django_settings.WEBPUSH_VAPID_PUBLIC_KEY,
-            "device_count": PushSubscription.objects.filter(user=request.user).count(),
-        })
-
-    def post(self, request):
-        wanted_on = set(request.POST.getlist("on"))
-        muted = [kind.value for kind in MUTABLE_KINDS if kind.value not in wanted_on]
-        NotificationPreference.objects.update_or_create(
-            user=request.user, defaults={"muted": muted}
-        )
-        messages.success(request, "Notification settings saved.")
-        return HttpResponseRedirect(reverse("notifications:settings"))
+    post = get
 
 
 class RemindForm(forms.Form):

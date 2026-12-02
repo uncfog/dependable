@@ -70,21 +70,28 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
-  // An open SCHOOLCORD page is told too, so it pops the notice up in the app and
-  // moves the bell straight away (js/ui.js, initLiveNotifications). The system
-  // notification is still shown: phones expect one for every push.
-  const tellOpenPages = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    .then((windows) => windows.forEach((client) => client.postMessage({ type: 'schoolcord:notification' })));
-  event.waitUntil(Promise.all([
-    self.registration.showNotification(data.title || 'SCHOOLCORD', {
-      body: data.body || '',
-      tag: data.tag || undefined,
-      icon: ICON,
-      badge: ICON,
-      data: { url: data.url || '/notifications/' },
-    }),
-    tellOpenPages,
-  ]));
+  // An open SCHOOLCORD page is told too, so it pops the notice up as a banner in
+  // the app and moves the bell straight away (js/ui.js, initLiveNotifications).
+  // While someone is looking at SCHOOLCORD the banner is enough, so the tray copy
+  // is skipped -- except on Apple devices, which stop delivering to a site whose
+  // pushes show nothing.
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent);
+  const tray = () => self.registration.showNotification(data.title || 'SCHOOLCORD', {
+    body: data.body || '',
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    vibrate: [80, 40, 80],
+    icon: ICON,
+    badge: ICON,
+    data: { url: data.url || '/notifications/' },
+  });
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      windows.forEach((client) => client.postMessage({ type: 'schoolcord:notification' }));
+      const watching = windows.some((client) => client.focused && client.visibilityState === 'visible');
+      return watching && !apple ? null : tray();
+    })
+  );
 });
 
 // A tap opens the page it is about, in an open SCHOOLCORD window if there is one.
@@ -168,7 +175,16 @@ class ManifestView(View):
 
 
 def pwa_context(request) -> dict:
-    return {"pwa_enabled": settings.PWA_ENABLED}
+    """Whether the app installs, and whether this signed-in person's devices can be
+    signed up for phone notifications (js/push.js, loaded on every signed-in page)."""
+    context = {"pwa_enabled": settings.PWA_ENABLED}
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated and settings.PWA_ENABLED:
+        from apps.notifications import push
+
+        if push.configured():
+            context["push_public_key"] = settings.WEBPUSH_VAPID_PUBLIC_KEY
+    return context
 
 
 class PrivatePagesMiddleware:

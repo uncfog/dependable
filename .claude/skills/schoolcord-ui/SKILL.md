@@ -115,6 +115,14 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
   - The top of the page shows Collected / Outstanding, Collected by month, How parents paid, and the downloads. Their figures come from `Report.extras`.
   - The full report sits in a `<details>` below: open at a desk, folded on a phone.
   - The PDFs: `reports:pdf`, `debtors_pdf`, `ledger_pdf` and `classes_pdf`, all built with `pdf.render(Report)`. The filename uses the report key.
+- **Notifications are on for everyone, with no settings page** (the owner's decision):
+  - A new notice drops down as a banner from the top of the app (`liveBanner` in `js/ui.js`, `.live-banner` in app.css). Tap it to open, × or swipe up to dismiss, or leave it and it goes after 6 s. It needs no permission. It is found by the 10-second `notifications:live` poll or by a service-worker nudge.
+  - Phone tray push: `js/push.js` loads on every signed-in page when VAPID keys are set (`<meta name="schoolcord-push">`).
+    - If the browser has already allowed SCHOOLCORD, the device is signed up quietly.
+    - If it hasn't been asked, an `.alerts-sheet` offers "Allow alerts" once the tour or any dialog is closed. "Not now" hides it for 3 days. Browsers require that one tap.
+    - On an iPhone outside the Home Screen app, the sheet explains how to add it.
+  - The service worker skips the tray copy while the app is in front, except on Apple devices.
+  - `notifications:settings` redirects to the list. Saved mutes are ignored. Don't add per-kind tick boxes or a device switch back.
 - **No parent-reminder buttons** on these screens (the owner's decision). The personal "Remind me" stays.
 
 ## 6. What exists and what does not
