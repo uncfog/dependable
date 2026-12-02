@@ -114,6 +114,7 @@ class SigningInAndOutTests(FeedbackTestCase):
                 "email": "ngozi@brightstar.example",
                 "password": "correct-horse-battery",
                 "password_confirm": "correct-horse-battery",
+                "accept_terms": "on",
             },
             follow=True,
         )

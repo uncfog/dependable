@@ -93,6 +93,7 @@ const PAIRS = [
   ['on-lime', 'lime', 4.5, 'lime action label and active sidebar row'],
   ['on-mint', 'mint', 4.5, 'label on a mint fill'],
   ['mint-ink', 'surface', 4.5, 'mint text or glyph on a card'],
+  ['mint-ink', 'ink-50', 4.5, 'mint link on the page ground (sign-in)'],
   ['mint-ink', 'mint-soft', 4.5, 'mint glyph on its soft tile'],
   ['mint', 'panel', 3.0, 'mint progress on the navy hero (non-text)'],
   ['lime', 'panel', 3.0, 'lime rail and accent on the blue band (non-text)'],

@@ -6,6 +6,7 @@ import hashlib
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.urls import reverse
 from django.utils.text import slugify
@@ -78,6 +79,19 @@ class SchoolUnscopedManager(UnscopedManager.from_queryset(SchoolQuerySet)):
     """Every school, regardless of caller. Used by admin FK dropdowns and jobs."""
 
 
+class StudentBand(models.TextChoices):
+    """Roughly how many students a school has, as it said at sign-up."""
+
+    UNDER_100 = "lt100", "Under 100"
+    UP_TO_300 = "100-300", "100–300"
+    UP_TO_600 = "300-600", "300–600"
+    OVER_600 = "600+", "600+"
+
+
+#: The banks a school picks from at sign-up; anything else is typed under Other.
+COMMON_BANKS = ("Wema", "GTBank", "Access", "Zenith", "First Bank")
+
+
 class School(TimeStampedModel):
     """A tenant.  Every other row on the platform ultimately belongs to one."""
 
@@ -89,6 +103,21 @@ class School(TimeStampedModel):
     )
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=32, blank=True)
+    #: Where the school is, as the owner wrote it ("Warri, Delta State"). Printed
+    #: under the school's name on receipts.
+    town = models.CharField("town and state", max_length=120, blank=True)
+    student_band = models.CharField(
+        "about how many students", max_length=10, blank=True,
+        choices=StudentBand.choices,
+    )
+    #: Where parents pay: the school's own account, typed by the owner and shared
+    #: with parents. Nothing checks it against the bank.
+    bank_name = models.CharField("bank", max_length=60, blank=True)
+    bank_account_number = models.CharField(
+        "account number", max_length=10, blank=True,
+        validators=[RegexValidator(r"^\d{10}$", "An account number is 10 digits.")],
+    )
+    bank_account_name = models.CharField("account name", max_length=120, blank=True)
     logo = models.FileField(
         upload_to=logo_upload_to,
         validators=[validate_logo],
@@ -126,6 +155,10 @@ class School(TimeStampedModel):
             return ""
         version = hashlib.sha256(self.logo.name.encode()).hexdigest()[:12]
         return f"{reverse('core:school_logo', args=[self.slug])}?v={version}"
+
+    @property
+    def has_bank_account(self) -> bool:
+        return bool(self.bank_name and self.bank_account_number)
 
     @property
     def initial(self) -> str:

@@ -28,6 +28,7 @@ EXTRA_ICONS = {
         "M6 8.25a6 6 0 1 1 12 0c0 6.75 3 7.5 3 7.5H3s3-.75 3-7.5Z",
         "M9.75 19.5a2.25 2.25 0 0 0 4.5 0",
     ],
+    "bank": ["M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 21h18"],
     "apps": [
         "M4.5 4.5h5.25v5.25H4.5zM14.25 4.5h5.25v5.25h-5.25zM4.5 14.25h5.25v5.25H4.5z"
         "M14.25 14.25h5.25v5.25h-5.25z",
@@ -112,12 +113,23 @@ class MeView(LoginRequiredMixin, TemplateView):
         allowed = _available_by_href(_sidebar(self.request))
         school = getattr(user, "school", None)
 
+        from .context_processors import _capability_strings
+
+        bank_row = None
+        if school is not None and "manage_school_profile" in _capability_strings(user):
+            sub = (
+                f"{school.bank_name} · ••••{school.bank_account_number[-4:]}"
+                if school.has_bank_account else "Where parents pay — not set yet"
+            )
+            bank_row = _extra("School account", "core:payment_account", "bank", sub)
+
         groups = [
             (
                 "School",
                 [
                     _from_sidebar(allowed, "core:school_settings",
                                   "Name, logo and office contacts"),
+                    bank_row,
                     _from_sidebar(allowed, "schools:branch_list", "Campuses"),
                     _from_sidebar(allowed, "fees:term_list", "Sessions and terms",
                                   label="Session & terms"),

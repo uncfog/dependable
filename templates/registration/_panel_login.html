@@ -14,15 +14,25 @@ The form posts to its own URL explicitly rather than to whatever page it
 happens to be rendered on. Without that, signing in from the sign-up URL would
 POST the credentials at the signup view.
 {% endcomment %}
-<p class="text-sm font-semibold text-brand-600">
-  Welcome back
-</p>
-<h1 class="mt-2 text-2xl font-bold tracking-tight text-ink-900 sm:text-3xl">
-  Sign in to your school
-</h1>
-<p class="mt-3 text-sm text-ink-600">
-  Use the credentials issued by your school.
-</p>
+<div class="auth-top">
+  <a href="{% url 'core:landing' %}" class="header-icon-btn -ml-2" aria-label="Back to the home page">
+    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
+  </a>
+  <span></span>
+  <span class="auth-top-end">
+    {% include "partials/_theme_toggle.html" %}
+    <a href="{% url 'core:about' %}" class="auth-link px-1 py-3 text-sm">Help</a>
+  </span>
+</div>
+
+<div class="auth-welcome">
+  <a href="{% url 'core:landing' %}" class="auth-brand justify-center">
+    {% include "partials/_brand_mark.html" with size="size-10" %}
+    <span>{{ product_name }}</span>
+  </a>
+  <h1 class="auth-title text-center">Welcome back</h1>
+  <p class="auth-sub text-center">{{ product_tagline }}</p>
+</div>
 
 {% comment %} Django puts a bad username/password on the form as a non-field error, and
    a disabled account as its own message. Rendering them rather than a fixed
@@ -34,7 +44,7 @@ POST the credentials at the signup view.
   </div>
 {% endif %}
 
-<form method="post" action="{% url 'login' %}" class="mt-7 space-y-5" novalidate>
+<form method="post" action="{% url 'login' %}" class="mt-7 space-y-4" novalidate>
   {% csrf_token %}
 
   <div>
@@ -48,43 +58,32 @@ POST the credentials at the signup view.
   </div>
 
   <div>
-    <div class="flex items-baseline justify-between">
-      <label for="{{ form.password.id_for_label }}" class="field-label">Password</label>
-      <a href="{% url 'password_reset' %}"
-         class="mb-1.5 inline-flex min-h-11 items-center text-xs font-medium text-brand-700 hover:underline">
-        Forgot it?
-      </a>
-    </div>
+    <label for="{{ form.password.id_for_label }}" class="field-label">Password</label>
     <input type="password" name="password" id="{{ form.password.id_for_label }}"
            class="field-input" autocomplete="current-password" required>
     {% for error in form.password.errors %}
       <p class="field-error">{{ error }}</p>
     {% endfor %}
+    <p class="mt-1 text-right">
+      <a href="{% url 'password_reset' %}" class="auth-link inline-flex min-h-11 items-center text-sm">Forgot password?</a>
+    </p>
   </div>
 
   {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-  <button type="submit" class="btn btn-primary w-full">
-    Sign in
-    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
-         stroke="currentColor" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round"
-            d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-    </svg>
-  </button>
+  <button type="submit" class="btn btn-primary btn-full">Sign in</button>
 </form>
 
-<p class="mt-7 text-sm text-ink-600">
+<p class="mt-6 text-center text-sm text-ink-600">
   New school?
   {% comment %}
   A real link to a real URL. js/ui.js intercepts the click and swaps the
   panels in place; with the script blocked it is an ordinary navigation and
   the sign-up page loads as it always did.
   {% endcomment %}
-  <a href="{% url 'core:signup' %}" class="font-semibold text-brand-700 hover:underline"
-     data-auth-switch="signup">
-    Set up a new school
+  <a href="{% url 'core:signup' %}" class="auth-link" data-auth-switch="signup">
+    Register your school
   </a>
 </p>
-<p class="mt-2 text-xs text-ink-500">
+<p class="auth-foot">
   Staff accounts are issued by your school — ask your principal or proprietor.
 </p>

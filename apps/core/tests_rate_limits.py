@@ -186,6 +186,7 @@ class SignupLimitTests(RateLimitTestCase):
                 "email": f"owner{number}@example.test",
                 "password": PASSWORD,
                 "password_confirm": PASSWORD,
+                "accept_terms": "on",
             },
         )
 

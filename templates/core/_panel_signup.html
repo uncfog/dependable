@@ -1,58 +1,120 @@
 {% comment %}
-The sign-up panel. The sibling of registration/_panel_login.html -- see that
-file for why both live on both auth URLs.
+The sign-up panel, as the redesign draws it: one form in three steps, then the bank
+step (core:payment_account) once the account exists.
 
-Takes `form`. On /accounts/login/ the page's `form` is the sign-in form, so
-this is included with `form=signup_form` instead.
+Takes `form`. On /accounts/login/ the page's `form` is the sign-in form, so this is
+included with `form=signup_form` instead.
+
+One POST, so the rate limit, the password policy and the all-or-nothing creation
+in SchoolSignupForm.save are exactly what they were. The steps are fieldsets that
+js/ui.js (`initSignupSteps`) shows one at a time, checking each step's fields
+before moving on. Without script every step shows, one under another, and the last
+button submits. After a failed POST the page opens on the first step with an error
+(`signup_start_step`, from SignupView).
 {% endcomment %}
-<p class="text-sm font-semibold text-brand-600">
-  New school
-</p>
-<h1 class="mt-2 text-2xl font-bold tracking-tight text-ink-900 sm:text-3xl">
-  Create your school account
-</h1>
-<p class="mt-3 text-sm text-ink-600">
-  Let&rsquo;s get your school started. No card needed.
-</p>
-
-{% if form.non_field_errors %}
-  <div class="mt-5 rounded-md border border-overdue/30 bg-overdue-soft px-4 py-3
-              text-sm text-overdue-strong" role="alert">
-    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+<div class="signup" data-signup data-start-step="{{ signup_start_step|default:1 }}" data-step-total="4">
+  <div class="auth-top">
+    <a href="{% url 'core:landing' %}" class="header-icon-btn -ml-2" data-signup-back aria-label="Back">
+      <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
+    </a>
+    <p class="auth-step" data-signup-label aria-live="polite">Step 1 of 4</p>
+    <span class="auth-top-end">{% include "partials/_theme_toggle.html" %}</span>
   </div>
-{% endif %}
+  <div class="stepper" aria-hidden="true">
+    <i class="is-done" data-stepper-part="1"></i><i data-stepper-part="2"></i><i data-stepper-part="3"></i><i data-stepper-part="4"></i>
+  </div>
 
-<form method="post" action="{% url 'core:signup' %}" class="mt-7 space-y-5" novalidate>
-  {% csrf_token %}
-  {% if chosen_plan %}<input type="hidden" name="plan" value="{{ chosen_plan }}">{% endif %}
+  {% if form.non_field_errors %}
+    <div class="mt-5 rounded-md border border-overdue/30 bg-overdue-soft px-4 py-3 text-sm text-overdue-strong" role="alert">
+      {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
 
-  {% include "partials/_field.html" with field=form.school_name %}
-  {% include "partials/_field.html" with field=form.full_name %}
-  {% include "partials/_field.html" with field=form.email %}
-  {% include "partials/_field.html" with field=form.password %}
-  {% include "partials/_field.html" with field=form.password_confirm %}
+  <form method="post" action="{% url 'core:signup' %}" class="mt-6" novalidate data-signup-form>
+    {% csrf_token %}
+    {% if chosen_plan %}<input type="hidden" name="plan" value="{{ chosen_plan }}">{% endif %}
 
-  <button type="submit" class="btn btn-primary w-full">
-    Create account and continue
-    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
-         stroke="currentColor" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round"
-            d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-    </svg>
-  </button>
-</form>
+    {# --- Step 1: who you are ------------------------------------------------ #}
+    <fieldset class="signup-step" data-signup-step="1">
+      <legend class="sr-only">Step 1 of 4: register your school</legend>
+      <a href="{% url 'core:landing' %}" class="auth-brand">
+        {% include "partials/_brand_mark.html" with size="size-10" %}
+        <span>{{ product_name }}</span>
+      </a>
+      <h1 class="auth-title">Register your school</h1>
+      <p class="auth-sub">{{ product_tagline }} Takes about 3 minutes.</p>
 
-<p class="mt-5 text-xs text-ink-500">
-  You will be signed in as the school owner, able to see every campus you add.
-  Creating an account means you accept our
-  <a href="{% url 'core:privacy' %}" class="font-medium text-brand-700 hover:underline">
-    privacy policy</a>, which sets out how your school's data is handled.
-</p>
+      <div class="mt-6">
+        {% include "partials/_field.html" with field=form.email %}
+      </div>
 
-<p class="mt-7 text-sm text-ink-600">
-  Already have an account?
-  <a href="{% url 'login' %}" class="font-semibold text-brand-700 hover:underline"
-     data-auth-switch="login">
-    Welcome back — log in
-  </a>
-</p>
+      <label class="auth-check mt-5">
+        {{ form.accept_terms }}
+        <span>I agree to {{ product_name }}&rsquo;s <a href="{% url 'core:privacy' %}" target="_blank" rel="noopener">Terms and Privacy Policy</a></span>
+      </label>
+      {% for error in form.accept_terms.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+
+      <button type="button" class="btn btn-primary btn-full mt-6" data-signup-next>Continue</button>
+
+      <p class="mt-5 text-center text-sm text-ink-600">
+        Already registered?
+        <a href="{% url 'login' %}" class="auth-link" data-auth-switch="login">Sign in</a>
+      </p>
+      <p class="auth-foot">A bursar joining an existing school? Ask your proprietor to invite you.</p>
+    </fieldset>
+
+    {# --- Step 2: the school -------------------------------------------------- #}
+    <fieldset class="signup-step" data-signup-step="2">
+      <legend class="sr-only">Step 2 of 4: about your school</legend>
+      <h1 class="auth-title">About your school</h1>
+      <p class="auth-sub">This appears on receipts and reminders to parents.</p>
+
+      <div class="mt-6 space-y-4">
+        {% include "partials/_field.html" with field=form.school_name %}
+        {% include "partials/_field.html" with field=form.full_name %}
+        {% include "partials/_field.html" with field=form.town %}
+
+        <div role="group" aria-labelledby="sections-label">
+          <p id="sections-label" class="field-label">{{ form.sections.label }}</p>
+          <div class="choice-row">
+            {% for box in form.sections %}
+              <label class="choice-chip choice-chip-fill">{{ box.tag }}<span>{{ box.choice_label }}</span></label>
+            {% endfor %}
+          </div>
+          <p class="field-hint">{{ form.sections.help_text }}</p>
+          {% for error in form.sections.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div role="radiogroup" aria-labelledby="band-label">
+          <p id="band-label" class="field-label">{{ form.student_band.label }}</p>
+          <div class="choice-row choice-grid-4">
+            {% for radio in form.student_band %}
+              <label class="choice-chip">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+            {% endfor %}
+          </div>
+          {% for error in form.student_band.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-full mt-6" data-signup-next>Continue</button>
+    </fieldset>
+
+    {# --- Step 3: the password ------------------------------------------------ #}
+    <fieldset class="signup-step" data-signup-step="3">
+      <legend class="sr-only">Step 3 of 4: create a password</legend>
+      <h1 class="auth-title">Create a password</h1>
+      <p class="auth-sub">You&rsquo;ll use it with your email to sign in.</p>
+
+      <div class="mt-6 space-y-4">
+        {% include "partials/_field.html" with field=form.password %}
+        {% include "partials/_field.html" with field=form.password_confirm %}
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full mt-6">Create account</button>
+      <p class="auth-foot">
+        You will be signed in as the school owner, able to see every campus you add.
+        Next: where parents pay.
+      </p>
+    </fieldset>
+  </form>
+</div>

@@ -4718,3 +4718,113 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 .sc-auth-card .btn-primary { border-radius: 999px; }
 .sc-auth .theme-toggle { border-color: var(--sc-line); background: color-mix(in srgb, var(--sc-surface) 80%, transparent); }
 .sc-auth .theme-toggle-option { color: var(--sc-muted); }
+
+/* =========================================================================
+   Sign in and sign up as the redesign draws them: on a phone, the pale ground
+   with no shader and no card, a 64px top row (back, step, theme or Skip), a
+   green stepper, a big heading, and full-width navy pills. From lg up the split
+   panel stays, with the form in its card. Last in the file so it wins over the
+   `.sc-auth` look above.
+   ========================================================================= */
+.auth-form-side .btn-primary { background-color: var(--color-accent); color: var(--color-on-accent); }
+.auth-form-side .btn-primary:hover:not(:disabled) { background-color: var(--color-accent-hover); }
+
+.auth-top {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr auto;
+  align-items: center;
+  min-height: 4rem;
+  margin-top: -0.5rem;
+}
+.auth-step { margin: 0; text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--color-ink-600); }
+.auth-top-end { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 2.75rem; }
+.auth-top .theme-toggle { padding: 0; border: 0; background: transparent; }
+.auth-top .theme-toggle-option { width: 2.75rem; height: 2.75rem; border-radius: 999px; background: transparent; color: var(--color-ink-900); }
+:root[data-theme="light"] .auth-top .theme-toggle-option[data-theme-set="light"],
+:root[data-theme="dark"] .auth-top .theme-toggle-option[data-theme-set="dark"] { display: none; }
+.auth-top .theme-toggle-option svg { width: 1.375rem; height: 1.375rem; }
+
+.stepper { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.375rem; }
+.stepper > i { display: block; height: 4px; border-radius: 2px; background-color: var(--color-ink-200); }
+.stepper > i.is-done { background-color: var(--color-mint-ink); }
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 1.25rem;
+  color: var(--color-ink-900);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.auth-title,
+.sc-auth-card h1.auth-title,
+h2.auth-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-ink-900);
+}
+.auth-sub { margin-top: 0.375rem; font-size: 0.875rem; color: var(--color-ink-600); }
+.auth-link { color: var(--color-mint-ink); font-weight: 700; }
+.auth-link:hover { text-decoration: underline; }
+.auth-foot { margin-top: 2rem; text-align: center; font-size: 0.75rem; line-height: 1.5; color: var(--color-ink-600); }
+.auth-welcome { margin-top: 1.5rem; }
+.auth-check { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.875rem; color: var(--color-ink-700); }
+.auth-check input { flex: none; width: 1.5rem; height: 1.5rem; margin-top: 0.0625rem; accent-color: var(--color-accent); }
+.auth-check a { color: var(--color-mint-ink); font-weight: 700; }
+
+.signup-step { min-width: 0; margin: 0; padding: 0; border: 0; }
+.signup-step[hidden] { display: none; }
+.signup:not(.is-stepped) .signup-step + .signup-step { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--color-ink-200); }
+
+.choice-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choice-grid-3, .choice-grid-4 { display: grid; }
+.choice-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.choice-chip { position: relative; cursor: pointer; }
+.choice-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.choice-chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  border: 1.5px solid var(--color-ink-300);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+  color: var(--color-ink-900);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.choice-chip input:checked + span { border: 2px solid var(--color-mint-ink); }
+.choice-chip-fill span { border-radius: 999px; }
+.choice-chip-fill input:checked + span { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
+.choice-chip input:focus-visible + span { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+
+.sc-auth .field-input:focus,
+.account-number-field .field-input:focus { border-color: var(--color-mint-ink); box-shadow: 0 0 0 1px var(--color-mint-ink); }
+.account-number-field .field-input { min-height: 3.5rem; font-size: 1.375rem; font-weight: 800; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1023.98px) {
+  html:has(> body .sc-auth), html:has(> body .sc-auth) body,
+  .sc-auth { background-color: var(--color-ink-50); }
+  .sc-auth > .sc-wash, .sc-auth > .sc-veil { display: none; }
+  .sc-auth .auth-form-side { align-items: flex-start; padding: 0.5rem 1rem 2rem; }
+  .sc-auth .auth-form-side > div { max-width: 28rem; }
+  .sc-auth-card,
+  .sc-auth .sc-auth-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .sc-auth-card .field-input { min-height: 3.25rem; border-radius: 14px; background-color: var(--color-surface); }
+}
+
+/* A page with a pinned button and no bottom bar (`no-bottom-nav`): its toasts
+   sit above the button rather than over it. */
+@media (max-width: 1023.98px) {
+  body:has(.no-bottom-nav) .toast-region { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+}

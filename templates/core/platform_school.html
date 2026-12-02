@@ -63,6 +63,7 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span class="chip">{{ school.get_plan_display }}</span>
+        {% if school.student_band %}<span class="chip">{{ school.get_student_band_display }} students</span>{% endif %}
         <span class="status-pill
                      {% if school.is_active %}status-paid{% else %}status-overdue{% endif %}">
           {{ school.get_status_display }}
@@ -82,6 +83,12 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
       <div class="grid gap-5 sm:grid-cols-2">
         {% include "partials/_field.html" with field=profile_form.contact_email %}
         {% include "partials/_field.html" with field=profile_form.contact_phone %}
+      </div>
+      {% include "partials/_field.html" with field=profile_form.town %}
+      <div class="grid gap-5 sm:grid-cols-3">
+        {% include "partials/_field.html" with field=profile_form.bank_name %}
+        {% include "partials/_field.html" with field=profile_form.bank_account_number %}
+        {% include "partials/_field.html" with field=profile_form.bank_account_name %}
       </div>
       <div class="border-t border-ink-200 pt-5">
         {% include "core/_logo_field.html" with school=school field=profile_form.logo remove_field=profile_form.remove_logo %}

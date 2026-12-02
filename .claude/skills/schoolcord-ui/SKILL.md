@@ -82,19 +82,38 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 
 ## 6. What exists and what does not
 
-**Built** (link where the role gets them): Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Outstanding, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
+**Built** (link where the role gets them): Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Outstanding, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
 
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SCHOOLCORD; the owner dropped it for now.
 - Bank-statement bulk import, payment plans (instalments), WAEC result-checker PINs, the fee recovery calculator, and plan upgrade from the phone.
-- Promote a class, the school bank-account card, WhatsApp support, SMS/WhatsApp share channels, and an app PIN or fingerprint.
+- Promote a class, the bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
 - Attendance, grades, exams, assignments, library, gallery, events, notices, a calendar, and profile photos.
 
 **Nav entry with no app:** Plans & Billing (`billing:index`) for the platform owner shows as disabled. Leave it until billing exists.
 
-## 7. Sign-in
+## 7. Sign-in and sign-up
 
-Phone and desktop show the same sign-in design, with the same copy, fields, primary button and sign-in/sign-up switch; only the arrangement changes. The visual panel uses the navy `panel` colour and the primary button is mint (`.auth-form-side .btn-primary`). Known gap: `.auth-visual` is still `hidden lg:flex`, so a phone shows no headline band. To close it, show `aside.auth-visual` below `lg` as a short top band with the headline (`product_tagline`) and subhead (`product_subhead`), using responsive classes in `_auth_switch.html` and `_auth_base.html` rather than a second template, and then drop the phone-only logo link in `_auth_switch.html`. Keep both panels in the DOM and keep the `data-auth-*` hooks that `ui.js` (`initAuthSwitch`) uses. Tests to keep green: `apps/core/tests_auth.py` and `apps/core/tests_responsive.py`. The sign-in page must not render the bottom bar.
+On a phone, sign-in and sign-up sit on the pale ground with no navy band, no shader and no card, as the redesign draws them. Each starts with `.auth-top`: a back arrow, the step label and a single sun/moon button (or Help, or Skip). The brand mark and the tagline sit on the page. From `lg` up the split panel stays (navy shader, form in its card), with the same form inside.
+
+- **Sign-in** (`registration/_panel_login.html`): "Welcome back", then "Email or username", "Password" with a "Forgot password?" link, a full-width "Sign in" pill, and "New school? Register your school". It stays email/username plus password. There is no SMS code, no PIN, no keypad and no fingerprint: the owner chose to keep passwords.
+- **Sign-up** (`core/_panel_signup.html`) is one form and one POST, split into fieldsets that `initSignupSteps` in `ui.js` shows one at a time, with a stepper and "Step N of 4":
+  1. Register your school: email and the required `accept_terms`.
+  2. About your school:
+     - school name, your name, and town and state;
+     - "sections you run" chips, which create the class ladder at the first campus through `apps.academics.curriculum.create_classes(..., streams=False)`;
+     - a student-count band.
+  3. Create a password.
+  4. Where parents pay: `core:payment_account`, after the account exists.
+
+  Without script, every step shows stacked. A failed POST reopens on the first step with an error (`signup_start_step`). There is no role picker: only a proprietor creates a school, and the footnote tells a bursar to ask for an invite.
+- **Where parents pay** (`core:payment_account`):
+  - It saves bank, a 10-digit account number and the account name, exactly as typed. Nothing looks the account up.
+  - `?welcome=1` draws the stepper and a Skip link, and sets `data-tour-hold` so the guided tour waits for the next page.
+  - It is reached later from Me › School account. The same fields are in School settings and on the platform school page.
+  - Town shows under the school name on receipts.
+- Keep both auth panels in the DOM and keep the `data-auth-*` hooks that `ui.js` (`initAuthSwitch`) uses. Both panels have a field named `password`, so scope selectors to `[data-signup-form]`.
+- Tests to keep green: `apps/core/tests_auth.py`, `tests_signup_steps.py`, `tests_responsive.py` (the sign-in page renders no bottom bar), and the e2e `SignupStepperTests`.
 
 ## 8. Desktop
 

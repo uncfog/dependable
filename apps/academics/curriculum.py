@@ -87,6 +87,39 @@ CLASSES: tuple[ClassSpec, ...] = (
 )
 
 
+def create_classes(school, branch, levels=None, *, streams: bool = True) -> tuple[list, int]:
+    """Create (or refresh) the ladder's classes at ``branch``.
+
+    ``levels`` narrows it to those bands -- sign-up's "sections you run" -- and
+    left out it is the whole ladder. ``streams=False`` makes one class per rung
+    rather than one per arm, for a school that has not told us its arms. Matches on
+    (branch, name, stream), so running it twice updates rather than duplicates.
+    Returns the classes and how many were new.
+    """
+    from .models import Class
+
+    wanted = set(levels) if levels is not None else None
+    result, created = [], 0
+    for spec in CLASSES:
+        if wanted is not None and spec.level not in wanted:
+            continue
+        for stream in (spec.streams if streams else ()) or ("",):
+            klass, made = Class.all_objects.update_or_create(
+                branch=branch,
+                name=spec.name,
+                stream=stream,
+                defaults={
+                    "school": school,
+                    "level": spec.level,
+                    "year_in_level": spec.year_in_level,
+                    "is_active": True,
+                },
+            )
+            result.append(klass)
+            created += made
+    return result, created
+
+
 # ---------------------------------------------------------------------------
 # Subjects
 #

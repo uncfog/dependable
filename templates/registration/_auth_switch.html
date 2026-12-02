@@ -124,15 +124,6 @@ nothing to switch to.
   <div class="auth-form-side" data-auth-form>
     <div class="w-full max-w-md">
 
-      {# The banner the visual panel collapses into on a phone. #}
-      <a href="{% url 'core:landing' %}"
-         class="mb-8 flex items-center justify-center gap-2.5 lg:hidden">
-        {% include "partials/_brand_mark.html" with size="size-10" %}
-        <span class="sc-auth-brand text-xl">
-          {{ product_name }}
-        </span>
-      </a>
-
       <div class="sc-auth-card">
       <div data-auth-form-for="login"{% if auth_panel == "signup" %} hidden{% endif %}>
         {% include "registration/_panel_login.html" with form=login_form %}
@@ -143,9 +134,6 @@ nothing to switch to.
       </div>
       </div>
 
-      <div class="mt-10 flex justify-center">
-        {% include "partials/_theme_toggle.html" %}
-      </div>
 
     </div>
   </div>

@@ -1644,6 +1644,79 @@
   }
 
   /* ====================================================================== *
+   * Sign-up steps
+   *
+   * One form, three fieldsets (`[data-signup-step]`). Shows one at a time and
+   * checks that step's own fields before Continue moves on, so the browser's
+   * messages land beside the field the person is looking at. The back arrow
+   * steps back, and leaves the page only from step 1. Without the script every
+   * step shows and the last button submits, which is what the template is
+   * built for. A failed POST opens on `data-start-step`.
+   * ====================================================================== */
+  function initSignupSteps() {
+    var root = document.querySelector('[data-signup]');
+    if (!root) return;
+    var steps = root.querySelectorAll('[data-signup-step]');
+    var label = root.querySelector('[data-signup-label]');
+    var back = root.querySelector('[data-signup-back]');
+    var parts = root.querySelectorAll('[data-stepper-part]');
+    var total = parseInt(root.getAttribute('data-step-total'), 10) || steps.length;
+    var current = Math.min(parseInt(root.getAttribute('data-start-step'), 10) || 1, steps.length);
+    root.classList.add('is-stepped');
+
+    function show(n, focus) {
+      current = n;
+      for (var i = 0; i < steps.length; i++) {
+        steps[i].hidden = (i + 1) !== n;
+      }
+      for (var j = 0; j < parts.length; j++) {
+        parts[j].classList.toggle('is-done', j < n);
+      }
+      if (label) label.textContent = 'Step ' + n + ' of ' + total;
+      if (focus) {
+        var first = steps[n - 1].querySelector('input:not([type=hidden]), select, textarea');
+        if (first) first.focus();
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function valid(n) {
+      var fields = steps[n - 1].querySelectorAll('input, select, textarea');
+      for (var i = 0; i < fields.length; i++) {
+        if (fields[i].willValidate && !fields[i].checkValidity()) {
+          fields[i].reportValidity();
+          return false;
+        }
+      }
+      return true;
+    }
+
+    root.addEventListener('click', function (event) {
+      var next = event.target.closest('[data-signup-next]');
+      if (next) {
+        event.preventDefault();
+        if (valid(current) && current < steps.length) show(current + 1, true);
+      }
+    });
+    if (back) {
+      back.addEventListener('click', function (event) {
+        if (current > 1) {
+          event.preventDefault();
+          show(current - 1, true);
+        }
+      });
+    }
+    // Enter in a text field moves on rather than submitting half a form.
+    root.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' || current >= steps.length) return;
+      if (event.target.tagName !== 'INPUT' || event.target.type === 'checkbox') return;
+      event.preventDefault();
+      if (valid(current)) show(current + 1, true);
+    });
+    show(current, false);
+  }
+
+  /* ====================================================================== *
    * Show or hide amounts
    *
    * The eye on the phone home's navy card. Hiding puts `amounts-hidden` on the
@@ -1709,6 +1782,7 @@
     initBell();
     initLiveNotifications();
     initAmountToggle();
+    initSignupSteps();
   }
 
   if (document.readyState === 'loading') {

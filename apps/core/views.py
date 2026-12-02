@@ -24,6 +24,7 @@ flag that can lie.
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import urlencode
 from decimal import Decimal
 
 from django.contrib import messages
@@ -352,6 +353,22 @@ def chosen_plan(request) -> str:
     return offer.plan if offer is not None else ""
 
 
+#: Which sign-up step holds each field, so a failed POST opens on the right one.
+SIGNUP_STEP_OF = {
+    "email": 1, "accept_terms": 1,
+    "school_name": 2, "full_name": 2, "town": 2, "sections": 2, "student_band": 2,
+    "password": 3, "password_confirm": 3,
+}
+
+
+def signup_start_step(form) -> int:
+    """The first step with an error on it, or step 1 for a fresh form."""
+    if not form.is_bound or not form.errors:
+        return 1
+    steps = [SIGNUP_STEP_OF.get(name, 1) for name in form.errors]
+    return min(steps) if steps else 1
+
+
 class SignupView(FormView):
     """Onboarding step 1: create the school, the first branch and the owner.
 
@@ -370,6 +387,7 @@ class SignupView(FormView):
         context = super().get_context_data(**kwargs)
         context["auth_panel"] = "signup"
         context["signup_form"] = context["form"]
+        context["signup_start_step"] = signup_start_step(context["form"])
         context["chosen_plan"] = chosen_plan(self.request)
         # Imported here rather than at module scope: core importing the auth
         # form at load time would have core and django.contrib.auth reaching
@@ -418,7 +436,11 @@ class SignupView(FormView):
         plan = chosen_plan(self.request)
         if plan:
             url += f"&plan={plan}"
-        return HttpResponseRedirect(url)
+        # Step 4 of sign-up first: where parents pay. Saving or skipping it goes
+        # on to the plan, as before.
+        return HttpResponseRedirect(
+            reverse("core:payment_account") + "?" + urlencode({"next": url, "welcome": "1"})
+        )
 
 
 # ===========================================================================
@@ -1462,3 +1484,56 @@ class SchoolLogoView(View):
                 "public, max-age=31536000, immutable" if fresh else "public, max-age=300"
             ),
         )
+
+
+class PaymentAccountView(CapabilityRequiredMixin, UpdateView):
+    """Where parents pay: the school's bank account, typed by the proprietor.
+
+    Step 4 of sign-up (``?welcome=1`` draws the stepper and a Skip link) and the
+    "School account" row under Me afterwards. Saved as typed: nothing looks the
+    account up, so the screen asks for the name exactly as the bank shows it.
+    ``next`` is followed only when it is a path on this site.
+    """
+
+    form_class = None  # set in get_form_class, to keep the import local
+    template_name = "core/payment_account.html"
+    capability = Capability.MANAGE_SCHOOL_PROFILE
+
+    def get_form_class(self):
+        from .forms import PaymentAccountForm
+
+        return PaymentAccountForm
+
+    def get_object(self, queryset=None):
+        from django.http import Http404
+
+        school = getattr(self.request.user, "school", None)
+        if school is None:
+            raise Http404("This account is not attached to a school.")
+        return school
+
+    def next_url(self) -> str:
+        from django.utils.http import url_has_allowed_host_and_scheme
+
+        wanted = self.request.POST.get("next") or self.request.GET.get("next") or ""
+        if wanted and url_has_allowed_host_and_scheme(
+            wanted, allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return wanted
+        return reverse("core:me")
+
+    def is_welcome(self) -> bool:
+        return (self.request.POST.get("welcome") or self.request.GET.get("welcome")) == "1"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["next_url"] = self.next_url()
+        context["welcome"] = self.is_welcome()
+        context["page_title"] = "Where parents pay"
+        return context
+
+    def form_valid(self, form):
+        form.save()
+        messages.success(self.request, "School account saved.")
+        return HttpResponseRedirect(self.next_url())

@@ -498,3 +498,35 @@ class FontTests(BrowserTestCase):
 
         self.assertEqual(set(hosts), {self.live_server_url.split("/")[2]})
         self.assertTrue(page.evaluate("document.fonts.check('16px \"Plus Jakarta Sans\"')"))
+
+
+class SignupStepperTests(BrowserTestCase):
+    def test_a_new_school_walks_the_steps_to_the_bank_and_on_to_plans(self):
+        page = self.page_for(PHONE)
+        self.go(page, "/signup/")
+        form = page.locator("[data-signup-form]")
+
+        # Step 1 will not move on without the terms box.
+        form.locator('[name="email"]').fill("stepper@school.example")
+        page.locator('[data-signup-step="1"] [data-signup-next]').click()
+        self.assertTrue(page.locator('[data-signup-step="1"]').is_visible())
+        form.locator('[name="accept_terms"]').check()
+        page.locator('[data-signup-step="1"] [data-signup-next]').click()
+
+        self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
+        form.locator('[name="school_name"]').fill("Stepper Academy")
+        form.locator('[name="full_name"]').fill("Ada Stepper")
+        page.locator('label.choice-chip-fill:has-text("Primary")').click()
+        page.locator('[data-signup-step="2"] [data-signup-next]').click()
+
+        form.locator('[name="password"]').fill("a-long-and-unusual-passphrase-42")
+        form.locator('[name="password_confirm"]').fill("a-long-and-unusual-passphrase-42")
+        page.locator('[data-signup-step="3"] button[type="submit"]').click()
+        page.wait_for_url("**/welcome/bank/**")
+        self.assertLessEqual(page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        ), 0)
+
+        page.get_by_role("link", name="Skip", exact=True).click()
+        page.wait_for_url("**/plan/**")
+        self.assertEqual(page.script_errors, [])

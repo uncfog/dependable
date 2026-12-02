@@ -28,6 +28,7 @@
         {% include "partials/_school_logo.html" with school=school size="size-12" %}
         <div>
           <h2 class="text-lg font-semibold text-brand-900">{{ school.name }}</h2>
+          {% if school.town %}<p class="text-xs text-ink-600">{{ school.town }}</p>{% endif %}
           <p class="text-sm text-ink-600">{{ txn.branch.name }}</p>
           {% if txn.branch.address %}
             <p class="mt-0.5 whitespace-pre-line text-xs text-ink-500">{{ txn.branch.address }}</p>
