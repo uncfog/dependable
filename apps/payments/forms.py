@@ -535,9 +535,28 @@ class PaymentFilterForm(forms.Form):
         label="To",
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
+    school_class = forms.ModelChoiceField(
+        required=False,
+        label="Class",
+        queryset=None,
+        empty_label="All classes",
+    )
+    #: "current" (each campus's current term, the default), "all", or one term's id.
+    term = forms.ChoiceField(required=False, label="Term")
+
+    CURRENT_TERM = "current"
+    ALL_TERMS = "all"
 
     def __init__(self, *args, **kwargs):
+        from apps.academics.models import Class
+        from apps.fees.models import Term
+
         super().__init__(*args, **kwargs)
+        self.fields["school_class"].queryset = Class.objects.filter(is_active=True)
+        self.fields["term"].choices = (
+            [(self.CURRENT_TERM, "This term"), (self.ALL_TERMS, "All terms")]
+            + [(str(term.pk), str(term)) for term in Term.objects.all()]
+        )
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "field-input")
 

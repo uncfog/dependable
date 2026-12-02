@@ -287,6 +287,7 @@ def build(scope: ReportScope, *, prepared_for: str = "") -> Report:
         charts=(_collection_chart(summary, expected_total), _states_chart(states)),
         tables=_tables(scope, by_school, by_branch, by_class, terms, ledger, students),
         notes=_notes(scope, terms, students, positions, summary, expected_total),
+        extras=_overview(summary, expected_total, ledger, students),
     )
 
 
@@ -1060,3 +1061,243 @@ def _unpriced_classes(students, positions, terms) -> list[tuple[str, int]]:
         (names[class_id], count)
         for class_id, count in sorted(counts.items(), key=lambda kv: -kv[1])
     ]
+
+
+# ===========================================================================
+# The page's headline figures, and the three downloads beside the report
+# ===========================================================================
+
+#: Each payment method's colour on the "How parents paid" bar: distinct hues that
+#: also differ in lightness, so the split reads without colour vision.
+METHOD_TONES = {
+    "Bank transfer": "acc-emerald",
+    "Cash": "acc-blue",
+    "POS": "acc-amber",
+    "Other": "acc-violet",
+}
+
+
+def _short_naira(amount) -> str:
+    """₦2.10m, ₦450k, ₦900: a bar's label, where the full figure would not fit."""
+    amount = Decimal(amount or 0)
+    if amount >= 1_000_000:
+        return f"₦{amount / 1_000_000:.2f}m"
+    if amount >= 1_000:
+        return f"₦{amount / 1_000:.0f}k"
+    return f"₦{amount:,.0f}"
+
+
+def _overview(summary, expected_total, ledger, students) -> dict:
+    """Collected and outstanding, money by month, and how parents paid."""
+    outstanding = ZERO
+    if django_apps.is_installed("apps.payments"):
+        from apps.payments import balances
+
+        outstanding = sum((row.owed for row in balances.outstanding(students)), ZERO)
+    months = ledger["by_month"]
+    biggest = max((m["amount"] for m in months), default=ZERO)
+    methods = ledger["by_method"]
+    method_total = sum((m["amount"] for m in methods), ZERO)
+    return {
+        "collected": summary["collected_total"],
+        "outstanding": outstanding,
+        "months": [
+            {
+                "label": m["label"].split(" ")[0][:3],
+                "title": m["label"],
+                "amount": m["amount"],
+                "short": _short_naira(m["amount"]),
+                "height": int(m["amount"] * 100 / biggest) if biggest else 0,
+            }
+            for m in months
+        ],
+        "methods": [
+            {
+                "label": m["label"],
+                "amount": m["amount"],
+                "percent": int(round(m["amount"] * 100 / method_total)) if method_total else 0,
+                "tone": METHOD_TONES.get(m["label"], "acc-indigo"),
+            }
+            for m in methods
+        ],
+    }
+
+
+def scope_label_for(_user=None) -> str:
+    """What the caller can see, in the words a printed report's cover uses."""
+    return resolve_scope().label
+
+
+def classes_report(scope: ReportScope, *, prepared_for: str = "") -> Report:
+    """The class-by-class report: the collections report's two class tables alone."""
+    data = _prepare(scope)
+    by_class = _class_groups(scope, data["students"], data["positions"], data["ledger"])
+    return Report(
+        key="classes",
+        title="Class-by-class report",
+        scope_label=scope.label,
+        period_label=_period_label(scope, data["terms"]),
+        generated_at=timezone.localtime(),
+        prepared_for=prepared_for,
+        tables=(_class_table(scope, by_class), _states_table(scope, by_class)),
+    )
+
+
+def debtors(scope: ReportScope, *, prepared_for: str = "") -> Report:
+    """Everyone who still owes, one table per class, most owed first in each.
+
+    The same derivation as the Outstanding page and a fee reminder's "parents who
+    owe" (``balances.outstanding``), so the printed list names exactly the people a
+    bursar chases.
+    """
+    data = _prepare(scope)
+    found = []
+    if django_apps.is_installed("apps.payments"):
+        from apps.payments import balances
+
+        found = balances.outstanding(data["students"])
+    by_class: dict = {}
+    for row in found:
+        klass = row.student.school_class
+        label = klass.display_name if klass else "No class"
+        if scope.covers_many_branches:
+            label += f" · {row.student.branch.name}"
+        by_class.setdefault(label, []).append(row)
+
+    columns = (
+        Column("Student", weight=2.0),
+        Column("Admission no.", weight=1.3),
+        Column("Parent / guardian", weight=1.8),
+        Column("Phone", weight=1.3),
+        Column("Expected", align=RIGHT, numeric=True, weight=1.2),
+        Column("Paid", align=RIGHT, numeric=True, weight=1.2),
+        Column("Earlier terms", align=RIGHT, numeric=True, weight=1.2),
+        Column("Owed", align=RIGHT, numeric=True, weight=1.2),
+    )
+    tables = []
+    for label in sorted(by_class):
+        rows = by_class[label]
+        owed = sum((r.owed for r in rows), ZERO)
+        tables.append(Table(
+            key=f"debtors-{_slug_key(label)}",
+            title=f"{label} · {_plural(len(rows), 'student')} owing",
+            columns=columns,
+            rows=tuple(
+                (
+                    Cell.of(r.student.formal_name, strong=True),
+                    Cell.of(r.student.admission_number),
+                    Cell.of(r.student.parent_name),
+                    Cell.of(r.student.parent_phone_display),
+                    Cell.money(r.position.expected),
+                    Cell.money(r.position.paid),
+                    Cell.money(r.position.arrears_outstanding),
+                    Cell.money(r.owed, strong=True),
+                )
+                for r in rows
+            ),
+            total=(
+                Cell.of("Total", strong=True), Cell(text=""), Cell(text=""), Cell(text=""),
+                Cell(text=""), Cell(text=""), Cell(text=""), Cell.money(owed, strong=True),
+            ),
+        ))
+    owed_total = sum((r.owed for r in found), ZERO)
+    return Report(
+        key="debtors",
+        title="Debtors list",
+        scope_label=scope.label,
+        period_label=_period_label(scope, data["terms"]),
+        generated_at=timezone.localtime(),
+        prepared_for=prepared_for,
+        stats=(
+            Stat("Students owing", Cell.count(len(found))),
+            Stat("Owed in total", Cell.money(owed_total), tone="overdue"),
+        ),
+        tables=tuple(tables),
+        notes=(
+            prose(
+                "Each student's expected fee for the current term, less their own "
+                "confirmed payments, plus anything still owed from earlier terms. "
+                "Pending payments are not counted until someone checks them."
+            ),
+        ) if found else (prose("Nobody owes anything for the current term."),),
+    )
+
+
+def payments_ledger(payments, *, scope_label: str, period_label: str,
+                    prepared_for: str = "") -> Report:
+    """Every payment given, in date order, with confirmed money totalled.
+
+    Pending and voided payments are listed so the ledger matches the screen, and
+    left out of the total, which is money that counts.
+    """
+    from apps.payments.models import PaymentStatus
+
+    confirmed = sum(
+        (p.amount for p in payments if p.status == PaymentStatus.CONFIRMED), ZERO
+    )
+    pending = sum((p.amount for p in payments if p.status == PaymentStatus.PENDING), ZERO)
+    rows = tuple(
+        (
+            Cell.of(p.date_paid.strftime("%d/%m/%Y")),
+            Cell.of(p.receipt_number),
+            Cell.of(p.student.formal_name, strong=True),
+            Cell.of(p.student.school_class.display_name if p.student.school_class_id else ""),
+            Cell.of(p.get_label_display()),
+            Cell.of(p.get_method_display()),
+            Cell.of(p.reference or "—"),
+            Cell.money(p.amount, muted=p.status != PaymentStatus.CONFIRMED),
+            Cell.of(p.status_label, pill=p.pill_class),
+        )
+        for p in payments
+    )
+    return Report(
+        key="payments-ledger",
+        title="Payments ledger",
+        scope_label=scope_label,
+        period_label=period_label,
+        generated_at=timezone.localtime(),
+        prepared_for=prepared_for,
+        stats=(
+            Stat("Payments listed", Cell.count(len(payments))),
+            Stat("Confirmed", Cell.money(confirmed), tone="paid"),
+            Stat("Pending check", Cell.money(pending), tone="partial"),
+        ),
+        tables=(
+            Table(
+                key="ledger",
+                title="Every payment",
+                columns=(
+                    Column("Date", weight=1.0),
+                    Column("Receipt", weight=1.2),
+                    Column("Student", weight=1.9),
+                    Column("Class", weight=1.0),
+                    Column("For", weight=1.1),
+                    Column("Method", weight=1.1),
+                    Column("Reference", weight=1.4),
+                    Column("Amount", align=RIGHT, numeric=True, weight=1.2),
+                    Column("Status", weight=1.1),
+                ),
+                rows=rows,
+                total=(
+                    Cell.of("Confirmed total", strong=True), Cell(text=""), Cell(text=""),
+                    Cell(text=""), Cell(text=""), Cell(text=""), Cell(text=""),
+                    Cell.money(confirmed, strong=True), Cell(text=""),
+                ) if rows else (),
+                note=prose("Pending and voided payments are listed but not counted in the total."),
+                empty="No payments match.",
+            ),
+        ),
+    )
+
+
+def _slug_key(text: str) -> str:
+    return "".join(c.lower() if c.isalnum() else "-" for c in text).strip("-")
+
+
+def build_period_label(scope: ReportScope) -> str:
+    """The report's period line for ``scope``, without building the report."""
+    terms = {
+        term.branch_id: term
+        for term in Term.objects.filter(is_current=True, branch_id__in=scope.branch_ids)
+    }
+    return _period_label(scope, terms)

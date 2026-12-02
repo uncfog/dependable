@@ -4890,3 +4890,61 @@ h2.auth-title {
 .paying-for { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem; border: 1px solid var(--color-ink-200); border-radius: 18px; background-color: var(--color-ink-50); }
 @media (min-width: 1024px) { .paying-for { display: none; } }
 .family-card .btn-full { min-height: 3rem; font-size: 0.875rem; }
+
+/* --- Record a family payment ------------------------------------------------ */
+.child-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid var(--color-ink-200);
+  border-radius: 16px;
+  background-color: var(--color-ink-50);
+  cursor: pointer;
+}
+.child-pick:has(input:checked) { border-color: var(--color-mint-ink); }
+.child-pick input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--color-accent); }
+.pill-tab-radio { position: relative; display: flex; cursor: pointer; }
+.pill-tab-radio input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pill-tab-radio span { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 2.75rem; border-radius: 10px; color: var(--color-ink-600); font-size: 0.875rem; font-weight: 700; }
+.pill-tab-radio input:checked + span { background-color: var(--color-surface); color: var(--color-ink-900); box-shadow: 0 1px 3px rgb(15 37 71 / 0.12); }
+.pill-tabs:has(.pill-tab-radio) { background-color: var(--color-ink-100); border-color: transparent; }
+.pill-tab-radio input:focus-visible + span { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+.share-row[hidden] { display: none; }
+
+/* --- Payments: the select pills and the term picker ------------------------- */
+.select-pill {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 2rem 0 1rem;
+  border: 1px solid var(--color-ink-200);
+  border-radius: 14px;
+  background-color: var(--color-ink-100);
+  color: var(--color-ink-900);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+.term-select {
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  min-height: 2.75rem;
+  padding: 0 1.75rem 0 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-ink-900);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+/* --- Reports: money by month, and how parents paid -------------------------- */
+.month-bars { display: flex; align-items: flex-end; gap: 0.75rem; height: 13rem; padding-top: 1.5rem; border-bottom: 1px solid var(--color-ink-200); }
+.month-bar { display: flex; flex: 1 1 0; min-width: 0; height: 100%; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; }
+.month-bar-fill { display: block; width: 100%; max-width: 3.5rem; min-height: 4px; border-radius: 10px 10px 2px 2px; background-color: var(--color-paid); }
+.month-bar-value { margin-bottom: 0.375rem; font-size: 0.75rem; font-weight: 700; color: var(--color-ink-700); white-space: nowrap; }
+.month-bar-label { position: absolute; bottom: -1.75rem; font-size: 0.875rem; color: var(--color-ink-600); }
+.month-bars { margin-bottom: 2rem; }
+.method-split { display: flex; gap: 3px; height: 14px; overflow: hidden; border-radius: 999px; }
+.method-split-part { display: block; flex-basis: 0; min-width: 4px; }
+@media (max-width: 1023.98px) { .payments-chips { display: none; } }

@@ -9,6 +9,7 @@
 {% endblock %}
 
 {% block page_actions %}
+  <a href="{% url 'payments:ledger_pdf' %}{% if download_query %}?{{ download_query }}{% endif %}" class="btn btn-secondary text-sm header-link-btn">Download</a>
   <a href="{% url 'payments:outstanding' %}" class="btn btn-ghost text-sm max-sm:hidden">Outstanding</a>
   {% if "record_payments" in capabilities and "view_families" in capabilities %}
     <a href="{% url 'payments:shared_record' %}" class="btn btn-secondary text-sm">Family payment</a>
@@ -19,6 +20,43 @@
 {% endblock %}
 
 {% block content %}
+  {# The filters and figures the redesign puts at the top, on every screen size. #}
+  <form method="get" class="mb-3 grid grid-cols-2 gap-2.5" data-autosubmit>
+    {% for name, value in request.GET.items %}{% if name not in "school_class status term page" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    <input type="hidden" name="term" value="{{ chosen_term }}">
+    <label class="sr-only" for="pay-class">Class</label>
+    <select id="pay-class" name="school_class" class="select-pill">
+      <option value="">All classes</option>
+      {% for klass in filter_form.fields.school_class.queryset %}<option value="{{ klass.pk }}"{% if filter_form.school_class.value|stringformat:"s" == klass.pk|stringformat:"s" %} selected{% endif %}>{{ klass.display_name }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="pay-status">Status</label>
+    <select id="pay-status" name="status" class="select-pill">
+      <option value="">All status</option>
+      <option value="confirmed"{% if status_selected == "confirmed" %} selected{% endif %}>Confirmed</option>
+      <option value="pending"{% if status_selected == "pending" %} selected{% endif %}>Pending check</option>
+      <option value="void"{% if status_selected == "void" %} selected{% endif %}>Voided</option>
+    </select>
+    <noscript><button type="submit" class="btn btn-secondary col-span-2 text-sm">Show</button></noscript>
+  </form>
+
+  <section class="card mb-4 p-4" aria-label="Summary">
+    <div class="flex items-center justify-between gap-3">
+      <form method="get" class="min-w-0 flex-1" data-autosubmit>
+        {% for name, value in request.GET.items %}{% if name not in "term page" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+        <label class="sr-only" for="pay-term">Term</label>
+        <select id="pay-term" name="term" class="term-select">
+          {% for value, label in filter_form.fields.term.choices %}<option value="{{ value }}"{% if value == chosen_term %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-secondary btn-sm">Show</button></noscript>
+      </form>
+      <a href="{% url 'reports:index' %}" class="pill-btn">Analysis</a>
+    </div>
+    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-ink-600">
+      <span>Collected <b class="numeric text-ink-900">{{ confirmed_total|naira }}</b></span>
+      <span>Awaiting <b class="numeric tone-text-partial">{{ pending_total|naira }}</b></span>
+      {% if outstanding_total is not None %}<span>Outstanding <b class="numeric tone-text-overdue">{{ outstanding_total|naira }}</b></span>{% endif %}
+    </p>
+  </section>
 
   {% if unallocated_total %}
     <a href="{% url 'payments:shared_list' %}" class="card mb-5 flex flex-wrap items-baseline justify-between gap-2 border-partial/30 bg-partial-soft px-5 py-4 text-sm text-partial-strong">
@@ -28,7 +66,7 @@
   {% endif %}
 
   <div class="filter-panel card card-pad mb-4">
-    <div class="chip-row">
+    <div class="chip-row payments-chips">
       <a href="{% querystring status=None page=None %}"
          class="filter-chip {% if not status_selected %}filter-chip-lime{% endif %}">All <span class="numeric ml-1">{{ chip_counts.every }}</span></a>
       <a href="{% querystring status='pending' page=None %}"
@@ -74,7 +112,32 @@
   </div>
 
   {% if payments %}
-    <div class="card overflow-hidden">
+    <div class="list-card mb-4 lg:hidden">
+      {% for payment in payments %}
+        <a href="{{ payment.get_absolute_url }}" class="list-row">
+          <span class="tile-icon tile-icon-lg {% if payment.status == 'void' %}bg-overdue-soft text-overdue-strong{% endif %}" aria-hidden="true">
+            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              {% if payment.status == 'void' %}<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>
+              {% elif payment.method == 'transfer' %}<path d="M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 21h18"/>
+              {% elif payment.method == 'cash' %}<path d="M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/>
+              {% elif payment.method == 'pos' %}<path d="M6 3h12v18H6zM9 7h6v4H9zM9 15h6M9 18h6"/>
+              {% else %}<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/>{% endif %}
+            </svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="row-title truncate">{{ payment.student.full_name }} &middot; {{ payment.student.school_class.display_name }}</span>
+            <span class="row-meta truncate">{{ payment.get_method_display }} &middot; Receipt {{ payment.receipt_number }}{% if payment.transaction and payment.transaction.is_shared %} &middot; {{ payment.transaction.family.name }}{% endif %}</span>
+            <span class="row-meta">{{ payment.date_paid|date:"M jS" }}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="numeric block text-base font-extrabold {% if payment.status == 'void' %}text-ink-500 line-through{% elif payment.status == 'confirmed' %}tone-text-paid{% else %}text-ink-900{% endif %}">{% if payment.status != 'void' %}+{% endif %}{{ payment.amount|naira }}</span>
+            <span class="status-pill {{ payment.pill_class }} mt-1">{{ payment.status_label }}</span>
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="card overflow-hidden max-lg:hidden">
       <div class="overflow-x-auto">
         <table class="table-tight w-full text-sm">
           <thead class="table-head">
@@ -187,4 +250,13 @@
       {% endif %}
     </div>
   {% endif %}
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  // The class, status and term selects apply as soon as they change.
+  document.querySelectorAll('form[data-autosubmit] select').forEach(function (select) {
+    select.addEventListener('change', function () { select.form.submit(); });
+  });
+</script>
 {% endblock %}

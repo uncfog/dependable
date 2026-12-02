@@ -122,6 +122,14 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
         for field in ("status", "label", "method"):
             if filters.get(field):
                 queryset = queryset.filter(**{field: filters[field]})
+        if filters.get("school_class"):
+            queryset = queryset.filter(student__school_class=filters["school_class"])
+        chosen_term = filters.get("term") or PaymentFilterForm.CURRENT_TERM
+        if chosen_term == PaymentFilterForm.CURRENT_TERM:
+            # Each campus's own current term, so a proprietor sees every campus.
+            queryset = queryset.filter(term__is_current=True)
+        elif chosen_term != PaymentFilterForm.ALL_TERMS:
+            queryset = queryset.filter(term_id=chosen_term)
         if filters.get("since"):
             queryset = queryset.filter(date_paid__gte=filters["since"])
         if filters.get("until"):
@@ -133,8 +141,8 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
         context["filter_form"] = self.get_filter_form()
         context["is_filtered"] = any(
             self.request.GET.get(name)
-            for name in ("q", "status", "label", "method", "since", "until")
-        )
+            for name in ("q", "status", "label", "method", "since", "until", "school_class")
+        ) or self.request.GET.get("term", "current") != "current"
         # Totals for what the filters selected, not just the page on screen --
         # "how much did we take in October?" is the question this bar answers.
         totals = self.get_queryset().aggregate(
@@ -146,6 +154,23 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
         context["pending_total"] = totals["pending"] or ZERO
         context["pending_count"] = totals["pending_count"] or 0
         context["term"] = self.current_term()
+        form = self.get_filter_form()
+        filters = form.cleaned_data if form.is_bound and form.is_valid() else {}
+        chosen_term = filters.get("term") or PaymentFilterForm.CURRENT_TERM
+        context["chosen_term"] = chosen_term
+        context["term_label"] = dict(form.fields["term"].choices).get(chosen_term, "This term")
+        if chosen_term == PaymentFilterForm.CURRENT_TERM:
+            # What is still owed this term, by the same rule as the Outstanding page,
+            # narrowed to the chosen class.
+            students = Student.objects.filter(status=StudentStatus.ACTIVE).select_related(
+                "school_class", "branch"
+            )
+            if filters.get("school_class"):
+                students = students.filter(school_class=filters["school_class"])
+            context["outstanding_total"] = sum(
+                (row.owed for row in balances.outstanding(students)), ZERO
+            )
+        context["download_query"] = self.request.GET.urlencode()
         # The chips. Counted without the status filter, so each one still says how
         # many it would show while another is selected.
         chips = self._filtered(ignoring_status=True).aggregate(
@@ -160,6 +185,34 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
             context["family_payment_count"] = shared.transactions().count()
         context["page_title"] = "Payments"
         return context
+
+
+class PaymentLedgerPdfView(PaymentListView):
+    """The Payments page's Download: every payment its filters select, as a PDF."""
+
+    def get(self, request, *args, **kwargs):
+        from django.http import HttpResponse
+
+        from apps.reports import pdf, reporting
+
+        report = reporting.payments_ledger(
+            list(self._filtered().order_by("date_paid", "id")),
+            scope_label=reporting.scope_label_for(request.user),
+            period_label=self.ledger_period(),
+            prepared_for=request.user.get_full_name() or request.user.get_username(),
+        )
+        response = HttpResponse(pdf.render(report), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{report.filename}"'
+        return response
+
+    def ledger_period(self) -> str:
+        form = self.get_filter_form()
+        filters = form.cleaned_data if form.is_bound and form.is_valid() else {}
+        chosen = filters.get("term") or PaymentFilterForm.CURRENT_TERM
+        label = dict(form.fields["term"].choices).get(chosen, "This term")
+        if filters.get("school_class"):
+            label += f" · {filters['school_class'].display_name}"
+        return label
 
 
 class DailyPaymentsView(ViewPaymentsMixin, ListView):

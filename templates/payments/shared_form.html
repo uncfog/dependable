@@ -1,112 +1,173 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% comment %}
-Recording money a parent paid for several children, laid out like Record a payment:
-the payment on the left, what happens next and the decision on the right. The
-money is shared between the children on the next page.
+Record a family payment, as the redesign draws it: the family, which children it is
+for, how it was paid and how much, and how to share it -- all saved in one press. The
+split follows payments.allocation.plan_split (oldest debt first, equally, or typed
+amounts); the script below previews it with the same rules, and the server decides.
+Ticking nobody records the payment unshared, to share later on its own page.
 {% endcomment %}
 
 {% block shell_class %}band-overlap no-bottom-nav{% endblock %}
-
-{% block page_subtitle %}
-  <p class="truncate text-sm text-ink-600">One payment for several children</p>
-{% endblock %}
+{% block back_href %}{% if family %}{% url 'families:detail' family.pk %}{% else %}{% url 'payments:shared_list' %}{% endif %}{% endblock %}
+{% block page_title %}Record family payment{% endblock %}
 
 {% block page_actions %}
-  <a href="{% url 'payments:shared_list' %}" class="btn btn-ghost icon-only-phone text-sm">
-    <span class="max-sm:sr-only">Cancel</span>
-    <svg class="size-5 sm:hidden" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
-         stroke="currentColor" stroke-linecap="round" aria-hidden="true">
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  </a>
+  <a href="{% url 'payments:shared_list' %}" class="btn btn-ghost text-sm max-lg:hidden">Cancel</a>
 {% endblock %}
 
 {% block content %}
-<form method="post" enctype="multipart/form-data"
-      class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+<form method="post" enctype="multipart/form-data" class="mx-auto max-w-2xl space-y-3.5" data-family-pay>
   {% csrf_token %}
 
   {% if form.non_field_errors %}
-    <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm text-overdue-strong lg:col-span-2">
+    <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm text-overdue-strong" role="alert">
       {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
     </div>
   {% endif %}
 
-  <section class="card card-pad space-y-3.5">
-    <h2 class="card-heading">Payment details</h2>
-
-    <div class="grid gap-3.5 {% if form.branch %}sm:grid-cols-2{% endif %}">
+  {# --- The family -------------------------------------------------------- #}
+  {% if family %}
+    <section class="card flex items-center gap-3 p-4" aria-label="Family">
+      <input type="hidden" name="family" value="{{ family.pk }}">
+      <span class="avatar bg-mint-soft" aria-hidden="true">{{ family.name|slice:":2"|upper }}</span>
+      <span class="min-w-0 flex-1">
+        <span class="section-label block p-0 text-[11px]">Family</span>
+        <span class="row-title truncate text-base">{{ family.name }} &middot; {{ split_children|length }} child{{ split_children|length|pluralize:"ren" }}</span>
+        {% if family.contact_name or family.contact_phone %}<span class="row-meta">{{ family.contact_name }}{% if family.contact_name and family.contact_phone %} &middot; {% endif %}<span class="numeric">{{ family.contact_phone }}</span></span>{% endif %}
+      </span>
+      <a href="{% url 'payments:shared_record' %}" class="auth-link px-1 py-3 text-sm">Change</a>
+    </section>
+    {% for error in form.family.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  {% else %}
+    <section class="card p-4">
       {% include "partials/_field.html" with field=form.family %}
-      {% if form.branch %}{% include "partials/_field.html" with field=form.branch %}{% endif %}
-    </div>
+      <p class="field-hint">Choose the family to see its children and share the payment.</p>
+    </section>
+  {% endif %}
 
-    <div class="grid gap-3.5 sm:grid-cols-2">
-      <div>
-        <label for="{{ form.amount.id_for_label }}" class="field-label">
-          {{ form.amount.label }} <span class="text-overdue" aria-hidden="true">*</span>
-        </label>
-        <div class="money-field">{{ form.amount }}</div>
-        <p class="field-hint">The whole amount the parent paid</p>
-        {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  {# --- Who it is for ------------------------------------------------------ #}
+  {% if split_children %}
+    <section class="card p-4" aria-labelledby="for-heading">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="for-heading" class="card-heading mb-0">Who is this payment for?</h2>
+        <span class="text-sm text-ink-600">owes <b class="numeric" data-owed-total>{{ family_owed|naira }}</b></span>
       </div>
-      <div>
-        {% include "partials/_field.html" with field=form.date_paid %}
-        {# The calendar's picker: hidden, and driven only by the calendar button beside the typed date. #}
-        <input type="date" class="date-native" data-date-native data-no-datepicker tabindex="-1" aria-hidden="true">
+      <div class="mt-3 space-y-2.5">
+        {% for child in split_children %}
+          <label class="child-pick" data-child="{{ child.student.pk }}">
+            <input type="checkbox" name="children" value="{{ child.student.pk }}"
+                   {% if child.student.pk in ticked or not form.is_bound and child.owed %}checked{% endif %}>
+            <span class="min-w-0 flex-1">
+              <span class="row-title text-base">{{ child.student.full_name }}</span>
+              <span class="row-meta">{{ child.student.school_class.display_name }}{% if child.oldest_label %} &middot; owing since {{ child.oldest_label }}{% endif %}</span>
+            </span>
+            {% if child.owed %}<span class="numeric font-extrabold tone-text-overdue">{{ child.owed|naira }}</span>{% else %}<span class="font-bold tone-text-paid">Paid</span>{% endif %}
+          </label>
+        {% endfor %}
       </div>
-    </div>
+      {% for error in form.children.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </section>
+  {% endif %}
 
-    <div>
+  {# --- How and how much -------------------------------------------------- #}
+  <section class="card space-y-3.5 p-4" aria-label="Payment">
     <fieldset class="seg-field">
-      <legend class="field-label">{{ form.method.label }}</legend>
-      <div class="seg">
+      <legend class="sr-only">{{ form.method.label }}</legend>
+      <div class="choice-row choice-grid-4">
         {% for radio in form.method %}
-          <label class="seg-option">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+          <label class="choice-chip choice-chip-fill">{{ radio.tag }}<span>{% if radio.data.value == "transfer" %}Transfer{% else %}{{ radio.choice_label }}{% endif %}</span></label>
         {% endfor %}
       </div>
       {% for error in form.method.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
-    </div>
 
-    <div class="grid gap-3.5 sm:grid-cols-2">
-      {% include "partials/_field.html" with field=form.reference %}
-      {% include "partials/_field.html" with field=form.payer_name %}
-    </div>
-
-    {% include "partials/_field.html" with field=form.note %}
+    {% if form.branch %}{% include "partials/_field.html" with field=form.branch %}{% endif %}
 
     <div>
-      <p class="field-label">Receipt</p>
-      <div class="drop-zone">
-        <span data-drop-text>Drop the bank slip or POS receipt here, or choose a file. Image or PDF.</span>
-        {{ form.receipt }}
-      </div>
-      {% for error in form.receipt.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      <label for="{{ form.amount.id_for_label }}" class="field-label">Amount received (&#8358;)</label>
+      <div class="money-field">{{ form.amount }}</div>
+      {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      <div class="chip-row mt-2" data-amount-chips hidden></div>
     </div>
+
+    <div>
+      <label for="{{ form.reference.id_for_label }}" class="field-label" data-reference-label>{{ form.reference.label }}</label>
+      {{ form.reference }}
+      {% for error in form.reference.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div>
+      {% include "partials/_field.html" with field=form.date_paid %}
+      {# The calendar's picker: hidden, and driven only by the calendar button beside the typed date. #}
+      <input type="date" class="date-native" data-date-native data-no-datepicker tabindex="-1" aria-hidden="true">
+    </div>
+
+    <details class="group"{% if form.payer_name.errors or form.note.errors or form.receipt.errors %} open{% endif %}>
+      <summary class="cursor-pointer py-2 text-sm font-bold auth-link">More details: paid by, note, slip</summary>
+      <div class="mt-2 space-y-3.5">
+        {% include "partials/_field.html" with field=form.payer_name %}
+        {% include "partials/_field.html" with field=form.note %}
+        <div>
+          <p class="field-label">Receipt</p>
+          <div class="drop-zone">
+            <span data-drop-text>Drop the bank slip or POS receipt here, or choose a file. Image or PDF.</span>
+            {{ form.receipt }}
+          </div>
+          {% for error in form.receipt.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+      </div>
+    </details>
   </section>
 
-  <section class="card card-pad lg:sticky lg:top-4">
-    <h2 class="card-heading">After this payment</h2>
-    <ol class="space-y-2.5 text-sm text-ink-900">
-      <li class="kv-row"><span>1. It is recorded for the family</span><span class="text-ink-600">now</span></li>
-      <li class="kv-row"><span>2. You share it between the children</span><span class="text-ink-600">next page</span></li>
-      <li class="kv-row kv-row-total"><span>Until then</span><span>shown as not allocated</span></li>
-    </ol>
-    <p class="mt-2 text-xs text-ink-500" data-confirm-note>
-      {% if form.confirm_now.value %}Counts toward each child's balance once it is shared.{% else %}Waits for a check before it counts toward any balance.{% endif %}
-    </p>
+  {# --- How to share it --------------------------------------------------- #}
+  {% if split_children %}
+    <section class="card p-4" aria-labelledby="share-heading" data-share-card>
+      <h2 id="share-heading" class="card-heading">How to share it</h2>
+      <div class="pill-tabs" role="radiogroup" aria-label="How to share it">
+        {% for radio in form.share_mode %}
+          <label class="pill-tab-radio">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+        {% endfor %}
+      </div>
+      <p class="mt-2 text-sm text-ink-600" data-share-explain>Clears the oldest debt first, then the next child.</p>
 
-    <label class="mt-4 flex items-start gap-2.5 text-sm text-ink-900">
+      <div class="mt-3 space-y-3">
+        {% for row in split_rows %}
+          <div class="share-row" data-share-row="{{ row.child.student.pk }}">
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="row-title text-base">{{ row.child.student.full_name }}</span>
+              <span class="numeric font-extrabold text-ink-900" data-share-amount>&mdash;</span>
+            </div>
+            <div class="mt-1.5" data-share-custom hidden>
+              <label class="sr-only" for="id_share_{{ row.child.student.pk }}">{{ row.child.student.full_name }}'s share</label>
+              <input type="number" name="share_{{ row.child.student.pk }}" id="id_share_{{ row.child.student.pk }}" class="field-input"
+                     step="0.01" min="0" inputmode="decimal" placeholder="0" value="{{ row.value }}">
+            </div>
+            <span class="bar-track"><i class="tone-bg-paid" style="width: 0%" data-share-bar></i></span>
+            <span class="row-meta mt-1" data-share-state></span>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="mt-3 text-sm font-semibold tone-text-partial" data-share-left hidden></p>
+    </section>
+    {{ split_data|json_script:"split-data" }}
+  {% endif %}
+
+  {# --- Confirm and save --------------------------------------------------- #}
+  <section class="card p-4">
+    <label class="flex items-start gap-2.5 text-sm text-ink-900">
       {{ form.confirm_now }}
       <span>Confirm now. I have checked the receipt against the family and the amount. Leave unticked to hold it for checking.</span>
     </label>
     {% for error in form.confirm_now.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-
+    <p class="mt-2 text-xs text-ink-500" data-confirm-note>
+      {% if form.confirm_now.value %}Counts toward each child's balance as soon as you save.{% else %}Waits for a check before it counts toward any balance.{% endif %}
+    </p>
     {% comment %}
     The human check on an attached slip: the form refuses to confirm one without it
-    (ReceiveForm.receipt_checked). The script shows it only once a slip and a
-    confirmation are both in play; without script it stays visible.
+    (ReceiveForm.receipt_checked). Shown only once a slip and a confirmation are both in
+    play; without script it stays visible.
     {% endcomment %}
     <div class="mt-3" data-receipt-check>
       <label class="flex items-start gap-2.5 text-sm font-medium text-ink-900">
@@ -115,34 +176,163 @@ money is shared between the children on the next page.
       </label>
       {% for error in form.receipt_checked.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
-
-    <div class="form-cta mt-4">
-      <button type="submit" class="btn btn-primary btn-full"
-              data-verb="Save for checking" data-verb-confirming="Record and confirm">{% if form.confirm_now.value %}Record and confirm{% else %}Save for checking{% endif %}</button>
-    </div>
   </section>
+
+  <div class="form-cta">
+    <button type="submit" class="btn btn-primary btn-full"
+            data-verb="Save for checking" data-verb-confirming="Record and confirm">{% if form.confirm_now.value %}Record and confirm{% else %}Save for checking{% endif %}</button>
+  </div>
 </form>
 {% endblock %}
 
 {% block extra_body %}
 {% include "payments/_typed_date.html" %}
 <script>
-  // What the button says, the note under the steps, and when the slip check shows,
-  // all follow the confirm box and the chosen file.
   (function () {
-    var confirm = document.querySelector('input[name="confirm_now"]');
-    var checkRow = document.querySelector('[data-receipt-check]');
-    var file = document.querySelector('input[name="receipt"]');
-    var note = document.querySelector('[data-confirm-note]');
-    var button = document.querySelector('button[data-verb]');
-    var dropText = document.querySelector('[data-drop-text]');
+    var form = document.querySelector('[data-family-pay]');
+    if (!form) return;
+    var amount = form.querySelector('input[name="amount"]');
+    var confirm = form.querySelector('input[name="confirm_now"]');
+    var checkRow = form.querySelector('[data-receipt-check]');
+    var file = form.querySelector('input[name="receipt"]');
+    var note = form.querySelector('[data-confirm-note]');
+    var button = form.querySelector('button[data-verb]');
+    var dropText = form.querySelector('[data-drop-text]');
+    var chips = form.querySelector('[data-amount-chips]');
+    var dataTag = document.getElementById('split-data');
+    var children = dataTag ? JSON.parse(dataTag.textContent) : [];
+
+    // Choosing a family loads its children.
+    var familySelect = form.querySelector('select[name="family"]');
+    if (familySelect) {
+      familySelect.addEventListener('change', function () {
+        if (familySelect.value) window.location.search = '?family=' + encodeURIComponent(familySelect.value);
+      });
+    }
+
+    function naira(kobo) {
+      return '₦' + (kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+    }
+    function kobo(text) {
+      var value = parseFloat(text);
+      return isNaN(value) ? 0 : Math.round(value * 100);
+    }
+    function ticked() {
+      return children.filter(function (c) {
+        var box = form.querySelector('input[name="children"][value="' + c.pk + '"]');
+        return box && box.checked;
+      });
+    }
+    function mode() {
+      var picked = form.querySelector('input[name="share_mode"]:checked');
+      return picked ? picked.value : 'oldest';
+    }
+
+    // The same rules as payments.allocation.plan_split, in kobo.
+    function plan(total, list, how) {
+      var given = {};
+      list.forEach(function (c) { given[c.pk] = 0; });
+      var left = total;
+      if (how === 'custom') {
+        list.forEach(function (c) {
+          var input = form.querySelector('[name="share_' + c.pk + '"]');
+          given[c.pk] = input ? kobo(input.value) : 0;
+        });
+        return given;
+      }
+      if (how === 'oldest') {
+        list.slice().sort(function (a, b) { return a.rank - b.rank; }).forEach(function (c) {
+          var take = Math.min(left, c.owed);
+          given[c.pk] += take; left -= take;
+        });
+        return given;
+      }
+      var open = list.filter(function (c) { return c.owed > 0; });
+      while (left > 0 && open.length) {
+        var each = Math.floor(left / open.length), extra = left % open.length, still = [];
+        open.forEach(function (c, index) {
+          var take = Math.min(each + (index < extra ? 1 : 0), c.owed - given[c.pk]);
+          given[c.pk] += take; left -= take;
+          if (given[c.pk] < c.owed) still.push(c);
+        });
+        if (still.length === open.length && each === 0 && extra === 0) break;
+        open = still;
+      }
+      return given;
+    }
+
+    var EXPLAIN = {
+      oldest: 'Clears the oldest debt first, then the next child.',
+      equal: 'The same to each child, never more than they owe.',
+      custom: 'Type each child’s share.'
+    };
 
     function refresh() {
       var confirming = !!(confirm && confirm.checked);
-      if (button) button.textContent = button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');
+      var total = amount ? kobo(amount.value) : 0;
+      var list = ticked();
+      var owed = list.reduce(function (sum, c) { return sum + c.owed; }, 0);
+      var how = mode();
+      var given = plan(total, list, how);
+      var shared = 0;
+
+      var owedOut = form.querySelector('[data-owed-total]');
+      if (owedOut) owedOut.textContent = naira(owed);
+      var explain = form.querySelector('[data-share-explain]');
+      if (explain) explain.textContent = EXPLAIN[how];
+
+      children.forEach(function (c) {
+        var row = form.querySelector('[data-share-row="' + c.pk + '"]');
+        if (!row) return;
+        var on = list.indexOf(c) !== -1;
+        row.hidden = !on;
+        row.querySelector('[data-share-custom]').hidden = how !== 'custom';
+        if (!on) return;
+        var share = given[c.pk] || 0;
+        shared += share;
+        row.querySelector('[data-share-amount]').textContent = naira(share);
+        row.querySelector('[data-share-bar]').style.width = (c.owed ? Math.min(100, share * 100 / c.owed) : 0) + '%';
+        var state = row.querySelector('[data-share-state]');
+        if (share > c.owed) { state.textContent = 'More than they owe'; state.className = 'row-meta mt-1 tone-text-overdue'; }
+        else if (c.owed && share === c.owed) { state.textContent = 'Fully paid'; state.className = 'row-meta mt-1 tone-text-paid font-semibold'; }
+        else { state.textContent = naira(c.owed - share) + ' still owed'; state.className = 'row-meta mt-1 tone-text-partial'; }
+      });
+
+      var leftLine = form.querySelector('[data-share-left]');
+      if (leftLine) {
+        var left = total - shared;
+        leftLine.hidden = !(list.length && total && left !== 0);
+        leftLine.textContent = left > 0
+          ? naira(left) + ' will be kept as not yet shared.'
+          : 'The shares add up to ' + naira(-left) + ' more than the amount.';
+      }
+
+      if (chips) {
+        chips.innerHTML = '';
+        if (owed > 0) {
+          [[owed, 'Full ' + naira(owed)], [Math.round(owed / 200) * 100, null], [Math.round(owed / 400) * 100, null]]
+            .forEach(function (pair) {
+              if (pair[0] <= 0) return;
+              var chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'filter-chip' + (pair[0] === total ? ' filter-chip-blue' : '');
+              chip.textContent = pair[1] || naira(pair[0]);
+              chip.addEventListener('click', function () { amount.value = (pair[0] / 100).toString(); refresh(); });
+              chips.appendChild(chip);
+            });
+        }
+        chips.hidden = owed <= 0;
+      }
+
+      if (button) {
+        var who = list.length ? ' for ' + list.length + ' child' + (list.length === 1 ? '' : 'ren') : '';
+        button.textContent = total
+          ? (confirming ? 'Record ' + naira(total) + who : 'Save ' + naira(total) + ' for checking')
+          : button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');
+      }
       if (note) {
         note.textContent = confirming
-          ? "Counts toward each child's balance once it is shared."
+          ? "Counts toward each child's balance as soon as you save."
           : 'Waits for a check before it counts toward any balance.';
       }
       if (checkRow) {
@@ -152,13 +342,21 @@ money is shared between the children on the next page.
       }
     }
 
-    if (confirm) confirm.addEventListener('change', refresh);
-    if (file) {
-      file.addEventListener('change', function () {
-        if (dropText && file.files && file.files.length) dropText.textContent = file.files[0].name;
-        refresh();
-      });
+    // The reference is a different thing for each way of paying.
+    var refLabel = form.querySelector('[data-reference-label]');
+    var REF = { cash: 'Receipt book no. (optional)', transfer: 'Session ID / bank reference', pos: 'RRN / POS reference', other: 'Reference (optional)' };
+    function refreshReference() {
+      var picked = form.querySelector('input[name="method"]:checked');
+      if (refLabel && picked && REF[picked.value]) refLabel.textContent = REF[picked.value];
     }
+
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', function (event) {
+      if (event.target.name === 'method') refreshReference();
+      if (event.target === file && dropText && file.files && file.files.length) dropText.textContent = file.files[0].name;
+      refresh();
+    });
+    refreshReference();
     refresh();
   })();
 </script>
