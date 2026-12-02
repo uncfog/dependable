@@ -464,14 +464,16 @@ class PhoneLayoutTests(BrowserTestCase):
 
         self.assertTrue(page.locator('#id_q').is_visible())
 
-    def test_the_bottom_bar_is_there_and_more_opens_the_menu(self):
+    def test_the_bottom_bar_is_there_and_me_leads_to_everything(self):
         page = self.open("bursar", "/finance/")
 
         self.assertTrue(page.locator(".bottom-nav").is_visible())
-        page.locator("#mobile-nav-open").click()
-        link = page.locator('#mobile-nav-content a[href="/fees/"]')
-        link.wait_for(state="visible")
-        self.assertTrue(link.is_visible())
+        self.assertEqual(page.locator("#mobile-nav-open").count(), 0)
+        page.locator('.bottom-nav a[href="/me/"]').click()
+        page.wait_for_url("**/me/")
+        page.locator('main a[href="/services/"]').first.click()
+        page.wait_for_url("**/services/")
+        self.assertTrue(page.locator('main a[href="/fees/"]').first.is_visible())
 
     def test_the_bottom_bar_does_not_hide_the_end_of_a_page(self):
         page = self.open("owner", "/students/new/")

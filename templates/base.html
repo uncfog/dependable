@@ -120,36 +120,6 @@
     {% include "partials/_sidebar_footer.html" %}
   </aside>
 
-  {# ===== Mobile drawer: off-canvas, hidden from lg up ===================== #}
-  <div id="mobile-nav" class="fixed inset-0 z-40 hidden lg:hidden" role="dialog"
-       aria-modal="true" aria-label="Navigation">
-    <div id="mobile-nav-overlay"
-         class="absolute inset-0 bg-scrim opacity-0 transition-opacity duration-200"></div>
-    <div id="mobile-nav-panel"
-         class="absolute inset-y-0 left-0 flex w-[17rem] max-w-[85%] flex-col
-                bg-panel shadow-panel -translate-x-full transition-transform
-                duration-200 ease-out">
-      <div class="flex items-start justify-between">
-        <div class="flex-1">{% include "partials/_sidebar_header.html" %}</div>
-        <button type="button" id="mobile-nav-close"
-                class="m-3 grid size-touch place-items-center rounded-md text-panel-muted
-                       hover:bg-white/10"
-                aria-label="Close navigation">
-          <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-               stroke="currentColor" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-      {% comment %}
-      Filled from the sidebar the first time it opens, by the script below. The menu
-      is sent once rather than twice, which is a good part of every page's weight on
-      a phone that may never open it.
-      {% endcomment %}
-      <div id="mobile-nav-content" class="flex min-h-0 flex-1 flex-col"></div>
-    </div>
-  </div>
-
   {# ===== Content column =================================================== #}
   <div class="app-content flex min-w-0 flex-1 flex-col {% block shell_class %}band-overlap{% endblock %}">
 
@@ -166,7 +136,8 @@
     {% endcomment %}
     {% comment %}
     On a phone the header is the redesign's 64px bar: a back arrow, the title, the
-    bell, the theme switch and More, which opens the full menu. A home screen swaps
+    bell and the theme switch. There is no side menu on a phone: the bottom bar's Me
+    leads to All services, which lists everything the sidebar would. A home screen swaps
     the back arrow and title for its greeting (`header_greeting`). From lg up it is
     the navy band beside the sidebar, and the phone-only parts are hidden.
     {% endcomment %}
@@ -197,16 +168,6 @@
         {% include "partials/_theme_toggle.html" %}
       </span>
 
-      <button type="button" id="mobile-nav-open" class="header-icon-btn -mr-2 shrink-0 sm:order-last lg:hidden"
-              aria-controls="mobile-nav" aria-expanded="false" aria-label="More: open the full menu">
-        <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
-             stroke="currentColor" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round"
-                d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-        </svg>
-        <span class="sr-only">More</span>
-      </button>
-
       <div class="page-actions flex w-full flex-wrap items-center gap-2 sm:w-auto">
         {% block page_actions %}{% endblock %}
       </div>
@@ -229,69 +190,6 @@
 
 {% include "partials/_bottom_nav.html" %}
 
-<script>
-  // Off-canvas navigation for small screens. Deliberately dependency-free:
-  // the shell should not need a JS framework to open a drawer.
-  (function () {
-    var root = document.getElementById('mobile-nav');
-    if (!root) return;
-    var overlay = document.getElementById('mobile-nav-overlay');
-    var panel = document.getElementById('mobile-nav-panel');
-    var openBtn = document.getElementById('mobile-nav-open');
-    var closeBtn = document.getElementById('mobile-nav-close');
-    var content = document.getElementById('mobile-nav-content');
-
-    // The menu and account footer, copied from the sidebar on first use.
-    function fill() {
-      if (content.childElementCount) return;
-      var sidebar = document.getElementById('app-sidebar');
-      ['nav', '.sidebar-footer'].forEach(function (selector) {
-        var part = sidebar.querySelector(selector);
-        if (!part) return;
-        var copy = part.cloneNode(true);
-        copy.querySelectorAll('[data-tour]').forEach(function (el) {
-          el.removeAttribute('data-tour');
-        });
-        content.appendChild(copy);
-      });
-    }
-
-    function open() {
-      fill();
-      root.classList.remove('hidden');
-      // Next frame, so the browser has a chance to paint the start state and
-      // actually run the transition.
-      requestAnimationFrame(function () {
-        overlay.classList.add('opacity-100');
-        panel.classList.remove('-translate-x-full');
-      });
-      openBtn.setAttribute('aria-expanded', 'true');
-      document.body.classList.add('overflow-hidden');
-      var firstLink = panel.querySelector('a, button');
-      if (firstLink) firstLink.focus();
-    }
-
-    function close() {
-      overlay.classList.remove('opacity-100');
-      panel.classList.add('-translate-x-full');
-      openBtn.setAttribute('aria-expanded', 'false');
-      document.body.classList.remove('overflow-hidden');
-      window.setTimeout(function () { root.classList.add('hidden'); }, 200);
-      openBtn.focus();
-    }
-
-    openBtn.addEventListener('click', open);
-    closeBtn.addEventListener('click', close);
-    overlay.addEventListener('click', close);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !root.classList.contains('hidden')) close();
-    });
-    // Returning to desktop width leaves no drawer behind.
-    window.matchMedia('(min-width: 1024px)').addEventListener('change', function (e) {
-      if (e.matches && !root.classList.contains('hidden')) close();
-    });
-  })();
-</script>
 
 {% else %}
   {# Signed out: no shell, just the page (login, password reset). #}

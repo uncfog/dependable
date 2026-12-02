@@ -43,7 +43,7 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 
 ## 3. Shell
 
-- **Phone header** (below `lg`, in `templates/base.html`): a 64px white bar holding, in order, the back arrow (`{% block header_back %}`, linking to `{% block back_href %}` which defaults to `home_href`), the title, the bell, a single sun/moon button (the theme switch shows only the theme you would switch to), and the menu button `#mobile-nav-open`, which opens the drawer with the full sidebar. From `lg` up the header is the navy band beside the sidebar.
+- **Phone header** (below `lg`, in `templates/base.html`): a 64px white bar holding, in order, the back arrow (`{% block header_back %}`, linking to `{% block back_href %}` which defaults to `home_href`), the title, the bell, and a single sun/moon button (the theme switch shows only the theme you would switch to). There is no side menu or drawer on a phone (the owner's decision): the bottom bar's Me leads to All services, which lists every sidebar page. From `lg` up the header is the navy band beside the sidebar.
 - **Home screens** override `header_back` with nothing and `header_greeting` with `core/_greeting.html`, add `has-greeting` to `shell_class`, and set `title_class` to `max-lg:sr-only`.
 - **Bottom bar** (`templates/partials/_bottom_nav.html`, `lg:hidden`): a floating pill, 64px tall, inset 12px, sitting 14px above the safe area. The current item is a filled `accent` pill. Entries come from `navigation.BOTTOM_NAV` through `bottom_nav_for(role, sections, path)`:
   - Owner, principal, bursar: Home, Students, Fees (`fees:structure_list`), Reports, Me.
@@ -168,7 +168,7 @@ Keep the sidebar (navy, with a mint active row) and the current content width. T
 
 1. `npm run build:css` and `npm run check:contrast`.
 2. `DB_ENGINE=sqlite python manage.py test apps.core apps.payments apps.reports`, plus the app you touched. Use Python 3.11 (`runtime.txt`); 3.13 cannot build `http-ece`. The parallel runner hides tracebacks, so run serially to see a failure. CI runs `coverage run --source=apps --omit='*/migrations/*,*/tests*' manage.py test apps` and requires 90%.
-3. `python manage.py test e2e` (Playwright). It checks `.bottom-nav`, `#mobile-nav-open`, `#mobile-nav-content`, the header colours, the font and page overflow at 375px.
+3. `python manage.py test e2e` (Playwright). It checks `.bottom-nav`, that Me leads to All services, the header colours, the font and page overflow at 375px.
 4. Look at it. Run `DB_ENGINE=sqlite python manage.py runserver`, then check the home screens, the hub, Fees by class, Me, All services and the screens you changed at 390×844 and 1280×800, in light and dark. Take screenshots and compare them with the canvas artboards.
 5. A new signed-in URL prefix goes into `seo.PRIVATE_PATHS`, or `tests_seo` fails.
 6. Report what changed, include the screenshots, and say what you did not check.

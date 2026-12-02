@@ -2791,8 +2791,8 @@ What crawlers see is driven by the tables in `apps/core/seo.py`, so the page
 
 `nav_for(role)` in `apps/core/navigation.py` is the server-side equivalent of a
 client `navFor(role)`. A context processor injects the result, and
-`templates/partials/_nav.html` renders it for both the desktop sidebar and the
-mobile drawer. Links the role may not use are never emitted; destinations that
+`templates/partials/_nav.html` renders it for the desktop sidebar; on a phone,
+All services (`core:services`) lists the same entries. Links the role may not use are never emitted; destinations that
 don't exist yet render greyed out with a "soon" tag and light up on their own
 once the URL name exists.
 
@@ -3108,8 +3108,8 @@ becomes a solid tint — so "lite" costs texture, never content or legibility.
 ## Layout
 
 `templates/base.html` is the shell every role dashboard extends: a
-**collapsible** sidebar from `lg` up, off-canvas drawer below it, sticky
-header, skip link, dependency-free JS.
+**collapsible** sidebar from `lg` up, the bottom bar below it (no side menu),
+sticky header, skip link, dependency-free JS.
 
 Collapsing is one attribute — `<html data-sidebar="collapsed">` — which drives
 both the rail's width and the content column's padding through
