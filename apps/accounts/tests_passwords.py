@@ -278,6 +278,7 @@ class SignupFormPolicyTests(TestCase):
             "school_name": "Riverbank Academy",
             "full_name": "Ada Obi",
             "email": "ada@riverbank.test",
+            "accept_terms": "on",
         }
 
     def post(self, password):
