@@ -18,6 +18,7 @@ question it answers narrows itself.
 from __future__ import annotations
 
 from django.http import HttpResponse
+from django.urls import reverse
 from django.views.generic import TemplateView, View
 
 from apps.core.permissions import Capability, CapabilityRequiredMixin
@@ -60,6 +61,17 @@ class ReportsIndexView(ReportAccessMixin, TemplateView):
         # The download has to cover what is on screen, so it carries the same
         # query string rather than a fresh one.
         context["pdf_query"] = self.request.GET.urlencode()
+        query = f"?{context['pdf_query']}" if context["pdf_query"] else ""
+        context["downloads"] = [
+            {"title": "Term summary", "sub": "PDF · for the proprietor",
+             "href": reverse("reports:pdf") + query},
+            {"title": "Debtors list", "sub": "PDF · by class",
+             "href": reverse("reports:debtors_pdf") + query},
+            {"title": "Payments ledger", "sub": "PDF · every payment",
+             "href": reverse("reports:ledger_pdf") + query},
+            {"title": "Class-by-class report", "sub": "PDF",
+             "href": reverse("reports:classes_pdf") + query},
+        ]
         context["page_title"] = "Reports"
         return context
 
@@ -115,3 +127,53 @@ class ClassCollectionView(ReportAccessMixin, TemplateView):
         ]
         context["page_title"] = "Fee collection by class"
         return context
+
+
+class _ReportDownload(ReportAccessMixin, View):
+    """One of the downloads beside the report: a PDF of the same scope."""
+
+    builder = None
+
+    def get(self, request, *args, **kwargs):
+        who = request.user.get_full_name() or request.user.get_username()
+        report = type(self).builder(self.report_scope(), prepared_for=who)
+        response = HttpResponse(pdf.render(report), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{report.filename}"'
+        return response
+
+
+class DebtorsPdfView(_ReportDownload):
+    """Everyone who owes, by class."""
+
+    builder = staticmethod(reporting.debtors)
+
+
+class ClassesPdfView(_ReportDownload):
+    """The report's class tables on their own."""
+
+    builder = staticmethod(reporting.classes_report)
+
+
+class LedgerPdfView(ReportAccessMixin, View):
+    """Every payment in the scope's current term(s), as a PDF."""
+
+    def get(self, request, *args, **kwargs):
+        from apps.fees.models import Term
+        from apps.payments.models import Payment
+
+        scope = self.report_scope()
+        terms = Term.objects.filter(is_current=True, branch_id__in=scope.branch_ids)
+        payments = list(
+            Payment.objects.filter(term__in=terms, branch_id__in=scope.branch_ids)
+            .select_related("student", "student__school_class", "transaction")
+            .order_by("date_paid", "id")
+        )
+        report = reporting.payments_ledger(
+            payments,
+            scope_label=scope.label,
+            period_label=reporting.build_period_label(scope),
+            prepared_for=request.user.get_full_name() or request.user.get_username(),
+        )
+        response = HttpResponse(pdf.render(report), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{report.filename}"'
+        return response

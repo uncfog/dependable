@@ -1,0 +1,9 @@
+<span class="tile-icon tile-icon-lg {% if status == 'void' %}bg-overdue-soft text-overdue-strong{% endif %}" aria-hidden="true">
+  <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    {% if status == 'void' %}<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>
+    {% elif method == 'transfer' %}<path d="M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 21h18"/>
+    {% elif method == 'cash' %}<path d="M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/>
+    {% elif method == 'pos' %}<path d="M6 3h12v18H6zM9 7h6v4H9zM9 15h6M9 18h6"/>
+    {% else %}<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/>{% endif %}
+  </svg>
+</span>

@@ -102,8 +102,37 @@ class SharedRecordView(CapabilityRequiredMixin, FormView):
                 initial["family"] = family
         return initial
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = context["form"]
+        context["family"] = form.chosen_family
+        context["split_children"] = form.split_children
+        context["family_owed"] = sum((c.owed for c in form.split_children), Decimal("0"))
+        # The page previews the split with the server's rules: the order "oldest first"
+        # fills in, and what each child can take, in kobo.
+        order = sorted(
+            form.split_children,
+            key=lambda c: (c.oldest is None, c.oldest or (), -c.owed, c.student.pk),
+        )
+        rank = {c.student.pk: index for index, c in enumerate(order)}
+        context["split_data"] = [
+            {"pk": c.student.pk, "owed": int(c.owed * 100), "rank": rank[c.student.pk]}
+            for c in form.split_children
+        ]
+        context["split_rows"] = [
+            {"child": c, "value": form.data.get(f"share_{c.student.pk}", "") if form.is_bound else ""}
+            for c in form.split_children
+        ]
+        ticked = form["children"].value() or []
+        context["ticked"] = {int(v) for v in ticked if str(v).isdigit()}
+        return context
+
     def form_valid(self, form):
-        txn, repeated = form.save(actor=self.request.user)
+        try:
+            txn, repeated = form.save(actor=self.request.user)
+        except allocation.AllocationError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
         if repeated:
             flash.info(
                 self.request,
@@ -111,11 +140,21 @@ class SharedRecordView(CapabilityRequiredMixin, FormView):
                 f"moment ago, so it was not added again.",
             )
         else:
-            flash.success(
-                self.request,
-                f"{_naira(txn.amount)} recorded for {txn.family.name}. Now share it "
-                f"between the children.",
-            )
+            shared = len(form.shares)
+            if shared:
+                left = txn.unallocated
+                flash.success(
+                    self.request,
+                    f"{_naira(txn.amount)} recorded for {txn.family.name}, shared between "
+                    f"{shared} child{'ren' if shared != 1 else ''}."
+                    + (f" {_naira(left)} is not yet shared." if left else ""),
+                )
+            else:
+                flash.success(
+                    self.request,
+                    f"{_naira(txn.amount)} recorded for {txn.family.name}. Now share it "
+                    f"between the children.",
+                )
         return HttpResponseRedirect(txn.get_absolute_url())
 
 

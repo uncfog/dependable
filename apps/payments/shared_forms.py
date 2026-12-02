@@ -86,10 +86,35 @@ class ReceiveForm(StyledFormMixin, forms.Form):
         label="I have checked the slip against the family and the amount",
     )
 
+    share_mode = forms.ChoiceField(
+        label="How to share it", choices=allocation.SPLIT_MODES,
+        initial=allocation.SPLIT_OLDEST, required=False, widget=forms.RadioSelect,
+    )
+
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["date_paid"].initial = timezone.localdate()
         self.fields["family"].queryset = Family.objects.all()
+        # The family's children, to share the payment between as it is recorded. Known
+        # once a family is chosen: from the posted form, or from ?family= on arrival.
+        self.chosen_family = self._chosen_family()
+        self.split_children = (
+            allocation.children_for_split(self.chosen_family, user)
+            if self.chosen_family is not None else []
+        )
+        self.fields["children"] = forms.TypedMultipleChoiceField(
+            label="Who is this payment for?", required=False, coerce=int,
+            choices=[(c.student.pk, c.student.full_name) for c in self.split_children],
+            widget=forms.CheckboxSelectMultiple,
+        )
+        # Everyone who owes is ticked to begin with, as drawn.
+        self.fields["children"].initial = [c.student.pk for c in self.split_children if c.owed]
+        for child in self.split_children:
+            self.fields[f"share_{child.student.pk}"] = forms.DecimalField(
+                label=child.student.full_name, required=False, max_digits=12,
+                decimal_places=2, min_value=Decimal("0"), widget=_money_input(),
+            )
+        self.shares = {}
         # Campus staff take money at their own campus, whatever a request says.
         self.fixed_branch = user.branch if user.branch_id else None
         if self.fixed_branch is None:
@@ -100,6 +125,15 @@ class ReceiveForm(StyledFormMixin, forms.Form):
                 self.fields["branch"].queryset = branches
         if self.fixed_branch is not None:
             del self.fields["branch"]
+
+    def _chosen_family(self):
+        raw = self.data.get("family") if self.is_bound else None
+        if raw is None:
+            initial = self.initial.get("family")
+            return initial if isinstance(initial, Family) else None
+        if not str(raw).isdigit():
+            return None
+        return self.fields["family"].queryset.filter(pk=raw).first()
 
     def clean_receipt(self):
         return validate_receipt_upload(self.cleaned_data.get("receipt"))
@@ -115,6 +149,19 @@ class ReceiveForm(StyledFormMixin, forms.Form):
                 "Check the slip against the family and the amount, then tick this box. "
                 "Or untick “confirm” to hold it.",
             )
+        # The split, worked out with the same rules the page previews. Nobody ticked
+        # means the payment is recorded now and shared on its own page afterwards.
+        ticked = set(cleaned.get("children") or [])
+        if ticked and cleaned.get("amount") and family is not None:
+            children = [c for c in self.split_children if c.student.pk in ticked]
+            mode = cleaned.get("share_mode") or allocation.SPLIT_OLDEST
+            custom = {
+                c.student.pk: cleaned.get(f"share_{c.student.pk}") for c in children
+            }
+            try:
+                self.shares = allocation.plan_split(cleaned["amount"], children, mode, custom)
+            except allocation.SplitError as error:
+                self.add_error("children", str(error))
         return cleaned
 
     def campus(self, cleaned):
@@ -139,20 +186,23 @@ class ReceiveForm(StyledFormMixin, forms.Form):
             )
             if twin is not None:
                 return twin, True
-            return (
-                allocation.receive(
-                    **same_money,
-                    actor=actor,
-                    branch=self.campus(cleaned),
-                    payer_name=cleaned["payer_name"],
-                    note=cleaned["note"],
-                    receipt=cleaned.get("receipt"),
-                    status=(
-                        PaymentStatus.CONFIRMED if cleaned["confirm_now"] else PaymentStatus.PENDING
-                    ),
+            txn = allocation.receive(
+                **same_money,
+                actor=actor,
+                branch=self.campus(cleaned),
+                payer_name=cleaned["payer_name"],
+                note=cleaned["note"],
+                receipt=cleaned.get("receipt"),
+                status=(
+                    PaymentStatus.CONFIRMED if cleaned["confirm_now"] else PaymentStatus.PENDING
                 ),
-                False,
             )
+            # Shared in the same transaction: if any child's share is refused, the
+            # payment is not recorded either, and the person sees why.
+            by_pk = {c.student.pk: c.student for c in self.split_children}
+            for pk, share in self.shares.items():
+                allocation.allocate(txn, by_pk[pk], share, actor=actor)
+            return txn, False
 
 
 def fingerprint(txn: PaymentTransaction) -> str:

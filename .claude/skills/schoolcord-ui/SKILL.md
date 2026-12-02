@@ -99,6 +99,22 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
   - Graduating marks students Graduated and removes their new-term enrolment. Anyone with a payment or adjustment in that term is refused.
   - Unpaid fees carry over automatically as arrears.
   - Undo (`students:promote_undo`) works while the term is current and nobody in the promotion has changed since.
+- **Record family payment** (`payments:shared_record`) records the payment and splits it between the ticked children in one step: Oldest first / Equally / Custom.
+  - The rules are in `allocation.plan_split` and `children_for_split`. A child's "owed" there excludes money already pending, which matches `allocate`.
+  - The payment and its shares are saved in one transaction.
+  - Ticking nobody records the payment unshared, to be shared later on `shared_detail`.
+  - The page's script previews the split with the same rules; the server decides.
+- **Payments** (`payments:index`):
+  - Filters: class, status, and term. Term defaults to "This term" (each campus's current term); "All terms" and single terms are also offered.
+  - The summary shows Collected / Awaiting / Outstanding, plus an Analysis link.
+  - Phones show rows; desktop shows the table.
+  - Each row is a `PaymentTransaction` (`payments/rows.py` `TransactionRow`): one child's payment ("Name · Class", Receipt RCP-…, opens the payment) or a whole family's ("Family · N children", TXN-…, opens `shared_detail`), with "₦X not yet shared" when some is unshared. Unshared family money is listed and counted unless a class or "for" filter or an earlier term is chosen.
+  - No status chips (All / Pending check / Voided) and no Family payment links on this page — the owner's decision.
+  - Download (`payments:ledger_pdf`) builds the ledger from the same filtered list.
+- **Reports:**
+  - The top of the page shows Collected / Outstanding, Collected by month, How parents paid, and the downloads. Their figures come from `Report.extras`.
+  - The full report sits in a `<details>` below: open at a desk, folded on a phone.
+  - The PDFs: `reports:pdf`, `debtors_pdf`, `ledger_pdf` and `classes_pdf`, all built with `pdf.render(Report)`. The filename uses the report key.
 - **No parent-reminder buttons** on these screens (the owner's decision). The personal "Remind me" stays.
 
 ## 6. What exists and what does not

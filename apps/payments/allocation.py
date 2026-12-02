@@ -17,6 +17,7 @@ Money that belongs to one child is corrected as ever, through its ``Payment``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
@@ -291,3 +292,153 @@ def void_transaction(txn: PaymentTransaction, *, actor=None, reason: str) -> Pay
     txn.void_reason = reason[:250]
     txn.save()
     return txn
+
+
+# ===========================================================================
+# Sharing a family payment as it is recorded
+# ===========================================================================
+
+#: How a family payment is shared between the ticked children.
+SPLIT_OLDEST = "oldest"
+SPLIT_EQUAL = "equal"
+SPLIT_CUSTOM = "custom"
+SPLIT_MODES = (
+    (SPLIT_OLDEST, "Oldest first"),
+    (SPLIT_EQUAL, "Equally"),
+    (SPLIT_CUSTOM, "Custom"),
+)
+KOBO = Decimal("0.01")
+
+
+class SplitError(AllocationError):
+    """A split that cannot be made as asked. The message is for the person."""
+
+
+@dataclass(frozen=True)
+class SplitChild:
+    """One child a family payment could be shared to, and how much they can take.
+
+    ``owed`` is what :func:`allocate` will accept for them right now: everything they
+    owe, less money already on its way to them in pending payments. ``oldest`` is the
+    sort key of the earliest term they still owe for, or ``None`` if they owe nothing.
+    """
+
+    student: object
+    owed: Decimal
+    oldest: tuple | None = None
+    oldest_label: str = ""
+
+
+def children_for_split(family, actor=None) -> list[SplitChild]:
+    """The family's active children the caller may share money to, with what each owes."""
+    from apps.students.models import Student, StudentStatus
+
+    ids = FamilyMembership.objects.filter(
+        family=family, ended_at__isnull=True
+    ).values_list("student_id", flat=True)
+    students = [
+        s for s in Student.objects.filter(pk__in=list(ids), status=StudentStatus.ACTIVE)
+        .select_related("school_class", "branch").order_by("last_name", "first_name")
+        if actor is None or may_allocate_to(actor, s)
+    ]
+    if not students:
+        return []
+    schedule = fees.load(students)
+    pending: dict[int, Decimal] = {}
+    for row in Payment.all_objects.filter(
+        student_id__in=[s.pk for s in students], status=PaymentStatus.PENDING
+    ).values("student_id", "amount"):
+        pending[row["student_id"]] = pending.get(row["student_id"], ZERO) + row["amount"]
+    children = []
+    for student in students:
+        owed = max(
+            schedule.position_for(student).total_owed - pending.get(student.pk, ZERO), ZERO
+        )
+        owing_lines = [
+            line for line in schedule.statement_for(student) if line.balance > ZERO
+        ]
+        first = min(owing_lines, key=lambda line: line.term.sort_key) if owing_lines else None
+        children.append(SplitChild(
+            student=student,
+            owed=owed,
+            oldest=first.term.sort_key if (first and owed > ZERO) else None,
+            oldest_label=str(first.term) if (first and owed > ZERO) else "",
+        ))
+    return children
+
+
+def _kobo(value) -> int:
+    return int((Decimal(value) / KOBO).to_integral_value())
+
+
+def plan_split(amount, children, mode, custom=None) -> dict:
+    """How ``amount`` is shared between ``children``: ``{student_pk: share}``.
+
+    * ``oldest``: the child owing for the earliest term is cleared first, then the
+      next; ties go to whoever owes more.
+    * ``equal``: the same to each, never more than a child owes; what one child cannot
+      take is shared again among the others. A leftover kobo goes to the first child.
+    * ``custom``: the amounts typed, ``custom[student_pk]``.
+
+    Nobody is given more than they owe, and the shares never add up to more than the
+    amount. Whatever is not shared stays on the payment as not yet shared. Children
+    given nothing are left out of the result.
+    """
+    amount = Decimal(amount)
+    if amount <= ZERO:
+        raise SplitError("Enter the amount received first.")
+    if not children:
+        raise SplitError("Tick at least one child to share this payment with.")
+
+    if mode == SPLIT_CUSTOM:
+        custom = custom or {}
+        shares = {}
+        for child in children:
+            share = Decimal(custom.get(child.student.pk) or ZERO)
+            if share < ZERO:
+                raise SplitError(f"{child.student.full_name}'s share can't be negative.")
+            if share > child.owed:
+                raise SplitError(
+                    f"{child.student.full_name} owes ₦{child.owed:,.2f}, so their share "
+                    f"can't be ₦{share:,.2f}."
+                )
+            if share:
+                shares[child.student.pk] = share
+        if sum(shares.values(), ZERO) > amount:
+            raise SplitError(
+                f"The shares add up to more than the ₦{amount:,.2f} received."
+            )
+        return shares
+
+    left = _kobo(amount)
+    room = {child.student.pk: _kobo(child.owed) for child in children}
+    given = {pk: 0 for pk in room}
+
+    if mode == SPLIT_OLDEST:
+        order = sorted(
+            children,
+            key=lambda c: (c.oldest is None, c.oldest or (), -c.owed, c.student.pk),
+        )
+        for child in order:
+            take = min(left, room[child.student.pk])
+            given[child.student.pk] += take
+            left -= take
+    elif mode == SPLIT_EQUAL:
+        open_ = [c.student.pk for c in children if room[c.student.pk] > 0]
+        while left > 0 and open_:
+            each, extra = divmod(left, len(open_))
+            still_open = []
+            for index, pk in enumerate(open_):
+                want = each + (1 if index < extra else 0)
+                take = min(want, room[pk] - given[pk])
+                given[pk] += take
+                left -= take
+                if given[pk] < room[pk]:
+                    still_open.append(pk)
+            if still_open == open_ and each == 0 and extra == 0:
+                break
+            open_ = still_open
+    else:
+        raise SplitError("Choose how to share it.")
+
+    return {pk: Decimal(kobo) * KOBO for pk, kobo in given.items() if kobo > 0}

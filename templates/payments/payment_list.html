@@ -9,38 +9,54 @@
 {% endblock %}
 
 {% block page_actions %}
+  <a href="{% url 'payments:ledger_pdf' %}{% if download_query %}?{{ download_query }}{% endif %}" class="btn btn-secondary text-sm header-link-btn">Download</a>
   <a href="{% url 'payments:outstanding' %}" class="btn btn-ghost text-sm max-sm:hidden">Outstanding</a>
-  {% if "record_payments" in capabilities and "view_families" in capabilities %}
-    <a href="{% url 'payments:shared_record' %}" class="btn btn-secondary text-sm">Family payment</a>
-  {% endif %}
   {% if "record_payments" in capabilities %}
     <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm max-sm:hidden">Record a payment</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
+  {# The filters and figures the redesign puts at the top, on every screen size. #}
+  <form method="get" class="mb-3 grid grid-cols-2 gap-2.5" data-autosubmit>
+    {% for name, value in request.GET.items %}{% if name not in "school_class status term page" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+    <input type="hidden" name="term" value="{{ chosen_term }}">
+    <label class="sr-only" for="pay-class">Class</label>
+    <select id="pay-class" name="school_class" class="select-pill">
+      <option value="">All classes</option>
+      {% for klass in filter_form.fields.school_class.queryset %}<option value="{{ klass.pk }}"{% if filter_form.school_class.value|stringformat:"s" == klass.pk|stringformat:"s" %} selected{% endif %}>{{ klass.display_name }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="pay-status">Status</label>
+    <select id="pay-status" name="status" class="select-pill">
+      <option value="">All status</option>
+      <option value="confirmed"{% if status_selected == "confirmed" %} selected{% endif %}>Confirmed</option>
+      <option value="pending"{% if status_selected == "pending" %} selected{% endif %}>Pending check</option>
+      <option value="void"{% if status_selected == "void" %} selected{% endif %}>Voided</option>
+    </select>
+    <noscript><button type="submit" class="btn btn-secondary col-span-2 text-sm">Show</button></noscript>
+  </form>
 
-  {% if unallocated_total %}
-    <a href="{% url 'payments:shared_list' %}" class="card mb-5 flex flex-wrap items-baseline justify-between gap-2 border-partial/30 bg-partial-soft px-5 py-4 text-sm text-partial-strong">
-      <span><span class="numeric font-semibold">{{ unallocated_total|naira }}</span> received and not yet shared between children.</span>
-      <span class="font-medium underline">Share it</span>
-    </a>
-  {% endif %}
-
-  <div class="filter-panel card card-pad mb-4">
-    <div class="chip-row">
-      <a href="{% querystring status=None page=None %}"
-         class="filter-chip {% if not status_selected %}filter-chip-lime{% endif %}">All <span class="numeric ml-1">{{ chip_counts.every }}</span></a>
-      <a href="{% querystring status='pending' page=None %}"
-         class="filter-chip {% if status_selected == 'pending' %}filter-chip-lime{% endif %}">Pending check <span class="numeric ml-1">{{ chip_counts.pending }}</span></a>
-      <a href="{% querystring status='void' page=None %}"
-         class="filter-chip {% if status_selected == 'void' %}filter-chip-lime{% endif %}">Voided <span class="numeric ml-1">{{ chip_counts.void }}</span></a>
-      {% if "view_families" in capabilities and "families" in enabled_modules %}
-        <a href="{% url 'payments:shared_list' %}?show=all" class="filter-chip">Family payments <span class="numeric ml-1">{{ family_payment_count }}</span></a>
-      {% endif %}
+  <section class="card mb-4 p-4" aria-label="Summary">
+    <div class="flex items-center justify-between gap-3">
+      <form method="get" class="min-w-0 flex-1" data-autosubmit>
+        {% for name, value in request.GET.items %}{% if name not in "term page" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+        <label class="sr-only" for="pay-term">Term</label>
+        <select id="pay-term" name="term" class="term-select">
+          {% for value, label in filter_form.fields.term.choices %}<option value="{{ value }}"{% if value == chosen_term %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-secondary btn-sm">Show</button></noscript>
+      </form>
+      <a href="{% url 'reports:index' %}" class="pill-btn">Analysis</a>
     </div>
+    <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-ink-600">
+      <span>Collected <b class="numeric text-ink-900">{{ confirmed_total|naira }}</b></span>
+      <span>Awaiting <b class="numeric tone-text-partial">{{ pending_total|naira }}</b></span>
+      {% if outstanding_total is not None %}<span>Outstanding <b class="numeric tone-text-overdue">{{ outstanding_total|naira }}</b></span>{% endif %}
+    </p>
+  </section>
 
-    <form method="get" class="mt-3" data-filter-sheet="Search and filter">
+  <div class="filter-panel mb-4">
+    <form method="get" data-filter-sheet="Search and filter">
       <input type="hidden" name="status" value="{{ status_selected }}">
       <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,3fr)_repeat(4,minmax(0,1fr))_auto] lg:items-end">
         <div>
@@ -73,14 +89,31 @@
     </form>
   </div>
 
-  {% if payments %}
-    <div class="card overflow-hidden">
+  {% if rows %}
+    <div class="list-card mb-4 lg:hidden">
+      {% for row in rows %}
+        <a href="{{ row.href }}" class="list-row">
+          {% include "payments/_method_tile.html" with method=row.txn.method status=row.status %}
+          <span class="min-w-0 flex-1">
+            <span class="row-title truncate">{{ row.title }}</span>
+            <span class="row-meta truncate">{{ row.txn.get_method_display }} &middot; {{ row.number }}</span>
+            <span class="row-meta">{{ row.txn.date_paid|date:"M jS" }}{% if row.unshared > 0 %} &middot; <span class="tone-text-partial">{{ row.unshared|naira }} not yet shared</span>{% endif %}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="numeric block text-base font-extrabold {% if row.status == 'void' %}text-ink-500 line-through{% elif row.status == 'confirmed' %}tone-text-paid{% else %}text-ink-900{% endif %}">{% if row.status != 'void' %}+{% endif %}{{ row.txn.amount|naira }}</span>
+            <span class="status-pill {{ row.pill_class }} mt-1">{{ row.status_label }}</span>
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="card overflow-hidden max-lg:hidden">
       <div class="overflow-x-auto">
         <table class="table-tight w-full text-sm">
           <thead class="table-head">
             <tr>
               <th scope="col" class="px-5 py-3">Date</th>
-              <th scope="col" class="px-5 py-3">Student</th>
+              <th scope="col" class="px-5 py-3">Paid for</th>
               <th scope="col" class="px-5 py-3">For</th>
               <th scope="col" class="px-5 py-3">Method</th>
               <th scope="col" class="px-5 py-3">Reference</th>
@@ -90,45 +123,34 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
-            {% for payment in payments %}
+            {% for row in rows %}
               <tr class="card-row">
                 <td class="card-secondary whitespace-nowrap px-5 py-3 text-ink-700">
-                  <a href="{{ payment.get_absolute_url }}" class="hover:underline" title="{{ payment.receipt_number }}">
-                    {{ payment.date_paid|date:"j M Y" }}
-                  </a>
+                  <a href="{{ row.href }}" class="hover:underline" title="{{ row.number }}">{{ row.txn.date_paid|date:"j M Y" }}</a>
                 </td>
                 <td class="card-lead order-1 px-5 py-3">
                   <span class="min-w-0">
-                    <a href="{{ payment.student.get_absolute_url }}" class="font-bold text-ink-900 hover:underline sm:whitespace-nowrap">
-                      {{ payment.student.full_name }}
-                    </a>
-                    <span class="sub-line">
-                      {{ payment.student.school_class.display_name }}<span class="sm:hidden"> &middot; {{ payment.date_paid|date:"j M" }}</span>
-                    </span>
-                    {% if payment.transaction and payment.transaction.is_shared %}
-                      <a href="{{ payment.transaction.get_absolute_url }}" class="family-link text-xs font-medium text-brand-800 hover:underline">
-                        Part of {{ payment.transaction.family.name }}'s payment
-                      </a>
-                    {% endif %}
+                    <a href="{{ row.href }}" class="font-bold text-ink-900 hover:underline sm:whitespace-nowrap">{{ row.title }}</a>
+                    <span class="sub-line">{{ row.number }}{% if row.unshared > 0 %} &middot; <span class="tone-text-partial">{{ row.unshared|naira }} not yet shared</span>{% endif %}</span>
                   </span>
                 </td>
-                <td class="card-secondary whitespace-nowrap px-5 py-3 text-ink-700">{{ payment.get_label_display }}</td>
-                <td class="card-secondary whitespace-nowrap px-5 py-3 text-ink-700">{{ payment.get_method_display }}</td>
-                <td class="card-secondary numeric max-w-40 truncate px-5 py-3 text-xs text-ink-500">{{ payment.reference|default:"—" }}</td>
+                <td class="card-secondary whitespace-nowrap px-5 py-3 text-ink-700">{% if row.payment %}{{ row.payment.get_label_display }}{% else %}Family{% endif %}</td>
+                <td class="card-secondary whitespace-nowrap px-5 py-3 text-ink-700">{{ row.txn.get_method_display }}</td>
+                <td class="card-secondary numeric max-w-40 truncate px-5 py-3 text-xs text-ink-500">{{ row.txn.reference|default:"—" }}</td>
                 <td class="card-half card-end card-bare order-2 numeric whitespace-nowrap px-5 py-3 text-right
-                           {% if payment.status == 'void' %}text-ink-500 line-through{% else %}font-bold text-ink-900{% endif %}">
-                  <a href="{{ payment.get_absolute_url }}" class="hover:underline" title="{{ payment.receipt_number }}">{{ payment.amount|naira }}</a>
+                           {% if row.status == 'void' %}text-ink-500 line-through{% else %}font-bold text-ink-900{% endif %}">
+                  <a href="{{ row.href }}" class="hover:underline" title="{{ row.number }}">{{ row.txn.amount|naira }}</a>
                 </td>
                 <td class="card-half card-bare order-3 px-5 py-3">
-                  <span class="status-pill {{ payment.pill_class }}">{{ payment.status_label }}</span>
-                  {% if payment.has_attachment %}
-                    <a href="{{ payment.receipt_file_url }}" target="_blank" rel="noopener"
+                  <span class="status-pill {{ row.pill_class }}">{{ row.status_label }}</span>
+                  {% if row.payment and row.payment.has_attachment %}
+                    <a href="{{ row.payment.receipt_file_url }}" target="_blank" rel="noopener"
                        class="receipt-link text-xs font-medium text-brand-800 hover:underline">View receipt</a>
                   {% endif %}
                 </td>
-                <td class="{% if payment.status == 'pending' and 'record_payments' in capabilities %}card-half card-end card-bare{% else %}card-secondary{% endif %} order-4 px-5 py-3 text-right">
-                  {% if payment.status == 'pending' and "record_payments" in capabilities %}
-                    <a href="{{ payment.get_absolute_url }}" class="btn btn-lime btn-sm whitespace-nowrap">Check</a>
+                <td class="{% if row.status == 'pending' and 'record_payments' in capabilities %}card-half card-end card-bare{% else %}card-secondary{% endif %} order-4 px-5 py-3 text-right">
+                  {% if row.status == 'pending' and "record_payments" in capabilities %}
+                    <a href="{{ row.href }}" class="btn btn-lime btn-sm whitespace-nowrap">Check</a>
                   {% endif %}
                 </td>
               </tr>
@@ -187,4 +209,13 @@
       {% endif %}
     </div>
   {% endif %}
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  // The class, status and term selects apply as soon as they change.
+  document.querySelectorAll('form[data-autosubmit] select').forEach(function (select) {
+    select.addEventListener('change', function () { select.form.submit(); });
+  });
+</script>
 {% endblock %}

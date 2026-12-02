@@ -6,6 +6,7 @@ app_name = "payments"
 
 urlpatterns = [
     path("", views.PaymentListView.as_view(), name="index"),
+    path("ledger.pdf", views.PaymentLedgerPdfView.as_view(), name="ledger_pdf"),
     path("new/", views.RecordHubView.as_view(), name="new"),
     path("record/", views.PaymentCreateView.as_view(), name="record"),
     # Before the <int:pk> patterns, so these words are never read as ids.

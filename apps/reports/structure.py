@@ -21,7 +21,7 @@ emailed summary -- would need no changes here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -282,12 +282,15 @@ class Report:
     #: and what is missing. Printed as well as shown, so they are built with
     #: :func:`prose`.
     notes: tuple[Cell, ...] = ()
+    #: Figures only the screen draws (the month bars, the method split, the two
+    #: headline cards). Kept here so the page and the PDF share one derivation.
+    extras: dict = field(default_factory=dict)
 
     @property
     def filename(self) -> str:
         """A filename that says what the file is without being opened."""
         stamp = self.generated_at.strftime("%Y-%m-%d")
-        return f"{_slug(self.scope_label) or 'report'}-collections-{stamp}.pdf"
+        return f"{_slug(self.scope_label) or 'report'}-{self.key}-{stamp}.pdf"
 
 
 def _slug(text: str) -> str:

@@ -158,38 +158,58 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
 
 class FamilyPaymentTests(BrowserTestCase):
-    def test_a_bursar_shares_a_payment_on_a_phone(self):
+    def family(self):
         school = self.users["bursar"].school
         family = Family.all_objects.create(school=school, name="The Adeyemis")
         for student in self.students[1:3]:
             link(family, student)
+        return family
+
+    def test_a_bursar_records_and_shares_in_one_step_on_a_phone(self):
+        family = self.family()
         page = self.page_for(PHONE)
         self.sign_in(page, "bursar")
 
         self.go(page, f"/payments/family/record/?family={family.pk}")
+        # Both children owe 50,000 and are ticked; "Full" fills what they owe.
+        page.locator("[data-amount-chips] button").first.click()
+        self.assertEqual(page.input_value('input[name="amount"]'), "100000")
         page.fill('input[name="amount"]', "70000")
-        page.click('button:has-text("Save for checking")')
-        page.wait_for_selector("[data-share-form]")
+        shares = page.locator("[data-share-amount]")
+        self.assertEqual(
+            sorted(shares.all_inner_texts()), ["\u20a620,000", "\u20a650,000"]
+        )
+        page.check('input[name="confirm_now"]')
+        page.click('button[data-verb]:has-text("Record \u20a670,000 for 2 children")')
+        page.wait_for_url("**/payments/family/*/")
+
         txn = PaymentTransaction.all_objects.get(family=family)
-
-        # The helper fills what each child owes, and never more than is left.
-        page.locator("[data-fill]").nth(0).click()
-        page.locator("[data-fill]").nth(1).click()
-        boxes = page.locator('[data-share-form] input[type="number"]')
-        self.assertEqual(boxes.nth(0).input_value(), "50000.00")
-        self.assertEqual(boxes.nth(1).input_value(), "20000.00")
-        self.assertIn("0", page.locator("[data-left-after]").inner_text())
-
-        page.click('button:has-text("Share payment")')
-        page.wait_for_selector("[data-share-form]", state="detached")
-
         self.assertEqual(txn.unallocated, Decimal("0"))
+        self.assertEqual(
+            sorted(p.amount for p in txn.shares()), [Decimal("20000"), Decimal("50000")]
+        )
         self.assertEqual(
             page.evaluate(
                 "document.documentElement.scrollWidth - document.documentElement.clientWidth"
             ),
             0,
         )
+        self.assertEqual(page.script_errors, [])
+
+    def test_unticking_everyone_shares_it_later(self):
+        family = self.family()
+        page = self.page_for(PHONE)
+        self.sign_in(page, "bursar")
+
+        self.go(page, f"/payments/family/record/?family={family.pk}")
+        for box in page.locator('input[name="children"]').all():
+            box.uncheck()
+        page.fill('input[name="amount"]', "70000")
+        page.click('button:has-text("Save")')
+        page.wait_for_selector("[data-share-form]")
+
+        txn = PaymentTransaction.all_objects.get(family=family)
+        self.assertEqual(txn.unallocated, Decimal("70000"))
         self.assertEqual(page.script_errors, [])
 
 
@@ -379,7 +399,8 @@ class PhoneLayoutTests(BrowserTestCase):
         self.check_every_screen("bursar")
 
     def test_a_table_becomes_labelled_cards(self):
-        page = self.open("bursar", "/payments/")
+        # Payments is a list of rows on a phone now; Outstanding is still a table.
+        page = self.open("bursar", "/payments/outstanding/")
 
         # Kept for screen readers, in a one-pixel box, rather than removed.
         self.assertLessEqual(page.locator("#main thead").bounding_box()["height"], 1)

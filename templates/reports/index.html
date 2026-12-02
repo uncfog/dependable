@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% comment %}
 The collections report.
@@ -79,6 +80,75 @@ report is a thing you open on purpose.
       </p>
     </div>
   {% else %}
+    {% with o=report.extras %}
+      {# The redesign's summary: the two figures, money by month, and how parents paid. #}
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card p-4">
+          <p class="text-sm font-semibold text-ink-600">Collected</p>
+          <p class="numeric mt-1 text-xl font-extrabold tone-text-paid sm:text-2xl">{{ o.collected|naira }}</p>
+        </div>
+        <a href="{% url 'payments:outstanding' %}" class="card card-interactive p-4">
+          <p class="text-sm font-semibold text-ink-600">Outstanding</p>
+          <p class="numeric mt-1 text-xl font-extrabold tone-text-overdue sm:text-2xl">{{ o.outstanding|naira }}</p>
+        </a>
+      </div>
+
+      <section class="card p-4 sm:p-5" aria-labelledby="months-heading">
+        <h2 id="months-heading" class="card-heading">Collected by month &middot; {{ report.period_label }}</h2>
+        {% if o.months %}
+          <div class="month-bars" role="list">
+            {% for month in o.months %}
+              <div class="month-bar" role="listitem" aria-label="{{ month.title }}: {{ month.amount|naira }}">
+                <span class="month-bar-value numeric" aria-hidden="true">{{ month.short }}</span>
+                <span class="month-bar-fill" style="height: {{ month.height }}%" aria-hidden="true"></span>
+                <span class="month-bar-label" aria-hidden="true">{{ month.label }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-sm text-ink-600">No confirmed payments this term yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="card p-4 sm:p-5" aria-labelledby="methods-heading">
+        <h2 id="methods-heading" class="card-heading">How parents paid</h2>
+        {% if o.methods %}
+          <div class="method-split" role="img" aria-label="{% for m in o.methods %}{{ m.label }} {{ m.percent }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+            {% for m in o.methods %}<span class="method-split-part" style="flex-grow: {{ m.amount }}; background-color: var(--color-{{ m.tone }})"></span>{% endfor %}
+          </div>
+          <ul class="mt-3 space-y-2">
+            {% for m in o.methods %}
+              <li class="flex items-center gap-2.5 text-[15px] text-ink-900">
+                <span class="size-3.5 shrink-0 rounded" style="background-color: var(--color-{{ m.tone }})" aria-hidden="true"></span>
+                <span class="flex-1">{{ m.label }}</span>
+                <span class="numeric font-extrabold">{{ m.percent }}%</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm text-ink-600">No confirmed payments this term yet.</p>
+        {% endif %}
+      </section>
+    {% endwith %}
+
+    <section aria-labelledby="downloads-heading" class="space-y-2">
+      <h2 id="downloads-heading" class="section-label">Download</h2>
+      <div class="list-card">
+        {% for item in downloads %}
+          <a href="{{ item.href }}" class="list-row">
+            <span class="min-w-0 flex-1">
+              <span class="row-title text-base">{{ item.title }}</span>
+              <span class="row-meta">{{ item.sub }}</span>
+            </span>
+            <span class="auth-link text-sm">Download</span>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <details class="full-report space-y-5" data-open-at-desk>
+      <summary class="cursor-pointer py-2 text-base font-extrabold text-ink-900">Full report</summary>
+      <div class="mt-3 space-y-5">
 
     {% include "reports/_stats.html" with stats=report.stats %}
 
@@ -119,7 +189,18 @@ report is a thing you open on purpose.
         </p>
       </section>
     {% endif %}
+      </div>
+    </details>
 
   {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  // The full report is open at a desk and folded on a phone, under the summary.
+  if (window.matchMedia('(min-width: 1024px)').matches) {
+    document.querySelectorAll('[data-open-at-desk]').forEach(function (d) { d.open = true; });
+  }
+</script>
 {% endblock %}

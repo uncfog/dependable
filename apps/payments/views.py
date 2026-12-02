@@ -49,7 +49,10 @@ from .forms import (
     picker_options,
     student_from_picker,
 )
-from .models import Payment, PaymentMethod, PaymentStatus, PaymentTransaction
+from .models import (
+    Payment, PaymentMethod, PaymentStatus, PaymentTransaction, TransactionKind,
+)
+from .rows import TransactionRow
 
 ZERO = Decimal("0")
 
@@ -85,12 +88,23 @@ class TermMixin:
 
 
 class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
-    """Every payment this branch has taken, filterable by label, status and date."""
+    """Every payment transaction: one child's payment or a whole family's.
 
-    model = Payment
+    A row is a ``PaymentTransaction``. A family payment is one row however many
+    children it was shared between, and it is listed even before it is shared.
+    The filters still work on the children's ``Payment`` rows (class, "for",
+    term), and a transaction is listed when any of its rows match. A family
+    payment with nothing shared yet has no child, so it is listed only while no
+    child-level filter is on.
+    """
+
+    model = PaymentTransaction
     template_name = "payments/payment_list.html"
-    context_object_name = "payments"
+    context_object_name = "transactions"
     paginate_by = 25
+
+    #: Filters that are about a child, which unshared family money has none of.
+    CHILD_FILTERS = ("label", "school_class")
 
     def get_filter_form(self) -> PaymentFilterForm:
         if not hasattr(self, "_filter_form"):
@@ -98,19 +112,23 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
             self._filter_form.is_valid()
         return self._filter_form
 
-    def get_queryset(self):
-        return self._filtered()
+    def filters(self) -> dict:
+        form = self.get_filter_form()
+        return form.cleaned_data if form.is_bound and form.is_valid() else {}
 
-    def _filtered(self, *, ignoring_status=False):
-        queryset = super().get_queryset().select_related(
+    def chosen_term(self) -> str:
+        return self.filters().get("term") or PaymentFilterForm.CURRENT_TERM
+
+    def get_queryset(self):
+        return self._transactions()
+
+    def _filtered(self):
+        """The children's payment rows the filters select."""
+        queryset = Payment.objects.select_related(
             "student", "student__school_class", "term", "recorded_by",
             "transaction", "transaction__family",
-        )
-        form = self.get_filter_form()
-        filters = form.cleaned_data if form.is_bound and form.is_valid() else {}
-        if ignoring_status:
-            filters = {name: value for name, value in filters.items() if name != "status"}
-
+        ).order_by("-date_paid", "-id")
+        filters = self.filters()
         term = filters.get("q")
         if term:
             queryset = queryset.filter(
@@ -118,8 +136,47 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
                 | Q(student__last_name__icontains=term)
                 | Q(student__admission_number__icontains=term)
                 | Q(reference__icontains=term)
+                | Q(transaction__family__name__icontains=term)
             )
         for field in ("status", "label", "method"):
+            if filters.get(field):
+                queryset = queryset.filter(**{field: filters[field]})
+        if filters.get("school_class"):
+            queryset = queryset.filter(student__school_class=filters["school_class"])
+        chosen_term = self.chosen_term()
+        if chosen_term == PaymentFilterForm.CURRENT_TERM:
+            # Each campus's own current term, so a proprietor sees every campus.
+            queryset = queryset.filter(term__is_current=True)
+        elif chosen_term != PaymentFilterForm.ALL_TERMS:
+            queryset = queryset.filter(term_id=chosen_term)
+        if filters.get("since"):
+            queryset = queryset.filter(date_paid__gte=filters["since"])
+        if filters.get("until"):
+            queryset = queryset.filter(date_paid__lte=filters["until"])
+        return queryset
+
+    def lists_unshared(self) -> bool:
+        """Whether family money not yet shared can match the filters at all."""
+        filters = self.filters()
+        if any(filters.get(name) for name in self.CHILD_FILTERS):
+            return False
+        return self.chosen_term() in (
+            PaymentFilterForm.CURRENT_TERM, PaymentFilterForm.ALL_TERMS
+        )
+
+    def _unshared(self):
+        """Family payments with no child's row yet, by the filters they can meet."""
+        queryset = PaymentTransaction.objects.filter(
+            kind=TransactionKind.FAMILY, allocations__isnull=True
+        )
+        filters = self.filters()
+        if filters.get("q"):
+            queryset = queryset.filter(
+                Q(reference__icontains=filters["q"])
+                | Q(family__name__icontains=filters["q"])
+                | Q(payer_name__icontains=filters["q"])
+            )
+        for field in ("status", "method"):
             if filters.get(field):
                 queryset = queryset.filter(**{field: filters[field]})
         if filters.get("since"):
@@ -128,38 +185,117 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
             queryset = queryset.filter(date_paid__lte=filters["until"])
         return queryset
 
+    def _transactions(self):
+        if not hasattr(self, "_transaction_qs"):
+            matching = Q(pk__in=self._filtered().values("transaction_id"))
+            if self.lists_unshared():
+                matching |= Q(pk__in=self._unshared().values("pk"))
+            self._transaction_qs = (
+                PaymentTransaction.objects.filter(matching)
+                .select_related("family")
+                .order_by("-date_paid", "-id")
+            )
+        return self._transaction_qs
+
+    def rows(self, transactions) -> list[TransactionRow]:
+        """What each row on the page says, in two queries however long the page."""
+        transactions = list(transactions)
+        children: dict[int, list[Payment]] = {}
+        for payment in Payment.all_objects.filter(
+            transaction__in=[t.pk for t in transactions]
+        ).select_related("student", "student__school_class").order_by("pk"):
+            children.setdefault(payment.transaction_id, []).append(payment)
+        return [TransactionRow.of(txn, children.get(txn.pk, [])) for txn in transactions]
+
+    def totals(self) -> dict:
+        """What the filters selected, not just the page on screen.
+
+        The children's rows, plus family money that is still waiting to be shared
+        -- received all the same, and in no child's row yet.
+        """
+        totals = self._filtered().aggregate(
+            confirmed=Sum("amount", filter=Q(status=PaymentStatus.CONFIRMED)),
+            pending=Sum("amount", filter=Q(status=PaymentStatus.PENDING)),
+        )
+        confirmed = totals["confirmed"] or ZERO
+        pending = totals["pending"] or ZERO
+        if self.lists_unshared():
+            for txn in self._transactions().filter(kind=TransactionKind.FAMILY).exclude(
+                status=PaymentStatus.VOID
+            ):
+                waiting = txn.unallocated
+                if txn.status == PaymentStatus.CONFIRMED:
+                    confirmed += waiting
+                else:
+                    pending += waiting
+        return {
+            "confirmed_total": confirmed,
+            "pending_total": pending,
+            "pending_count": self._transactions().filter(
+                status=PaymentStatus.PENDING
+            ).count(),
+        }
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["rows"] = self.rows(context["transactions"])
+        # The children's rows behind the list, for anything that asks per child.
+        context["payments"] = self._filtered()
         context["filter_form"] = self.get_filter_form()
         context["is_filtered"] = any(
             self.request.GET.get(name)
-            for name in ("q", "status", "label", "method", "since", "until")
-        )
-        # Totals for what the filters selected, not just the page on screen --
-        # "how much did we take in October?" is the question this bar answers.
-        totals = self.get_queryset().aggregate(
-            confirmed=Sum("amount", filter=Q(status=PaymentStatus.CONFIRMED)),
-            pending=Sum("amount", filter=Q(status=PaymentStatus.PENDING)),
-            pending_count=Count("id", filter=Q(status=PaymentStatus.PENDING)),
-        )
-        context["confirmed_total"] = totals["confirmed"] or ZERO
-        context["pending_total"] = totals["pending"] or ZERO
-        context["pending_count"] = totals["pending_count"] or 0
+            for name in ("q", "status", "label", "method", "since", "until", "school_class")
+        ) or self.request.GET.get("term", "current") != "current"
+        context.update(self.totals())
         context["term"] = self.current_term()
-        # The chips. Counted without the status filter, so each one still says how
-        # many it would show while another is selected.
-        chips = self._filtered(ignoring_status=True).aggregate(
-            every=Count("id"),
-            pending=Count("id", filter=Q(status=PaymentStatus.PENDING)),
-            void=Count("id", filter=Q(status=PaymentStatus.VOID)),
-        )
-        context["chip_counts"] = chips
+        filters = self.filters()
+        chosen_term = self.chosen_term()
+        form = self.get_filter_form()
+        context["chosen_term"] = chosen_term
+        context["term_label"] = dict(form.fields["term"].choices).get(chosen_term, "This term")
+        if chosen_term == PaymentFilterForm.CURRENT_TERM:
+            # What is still owed this term, by the same rule as the Outstanding page,
+            # narrowed to the chosen class.
+            students = Student.objects.filter(status=StudentStatus.ACTIVE).select_related(
+                "school_class", "branch"
+            )
+            if filters.get("school_class"):
+                students = students.filter(school_class=filters["school_class"])
+            context["outstanding_total"] = sum(
+                (row.owed for row in balances.outstanding(students)), ZERO
+            )
+        context["download_query"] = self.request.GET.urlencode()
         context["status_selected"] = self.request.GET.get("status", "")
-        if "view_families" in _capabilities(self.request):
-            context["unallocated_total"] = shared.unallocated_total()
-            context["family_payment_count"] = shared.transactions().count()
         context["page_title"] = "Payments"
         return context
+
+
+class PaymentLedgerPdfView(PaymentListView):
+    """The Payments page's Download: every payment its filters select, as a PDF."""
+
+    def get(self, request, *args, **kwargs):
+        from django.http import HttpResponse
+
+        from apps.reports import pdf, reporting
+
+        report = reporting.payments_ledger(
+            list(self._filtered().order_by("date_paid", "id")),
+            scope_label=reporting.scope_label_for(request.user),
+            period_label=self.ledger_period(),
+            prepared_for=request.user.get_full_name() or request.user.get_username(),
+        )
+        response = HttpResponse(pdf.render(report), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="{report.filename}"'
+        return response
+
+    def ledger_period(self) -> str:
+        form = self.get_filter_form()
+        filters = self.filters()
+        chosen = self.chosen_term()
+        label = dict(form.fields["term"].choices).get(chosen, "This term")
+        if filters.get("school_class"):
+            label += f" · {filters['school_class'].display_name}"
+        return label
 
 
 class DailyPaymentsView(ViewPaymentsMixin, ListView):
