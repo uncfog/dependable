@@ -4947,4 +4947,3 @@ h2.auth-title {
 .month-bars { margin-bottom: 2rem; }
 .method-split { display: flex; gap: 3px; height: 14px; overflow: hidden; border-radius: 999px; }
 .method-split-part { display: block; flex-basis: 0; min-width: 4px; }
-@media (max-width: 1023.98px) { .payments-chips { display: none; } }

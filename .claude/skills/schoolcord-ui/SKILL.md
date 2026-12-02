@@ -108,6 +108,8 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
   - Filters: class, status, and term. Term defaults to "This term" (each campus's current term); "All terms" and single terms are also offered.
   - The summary shows Collected / Awaiting / Outstanding, plus an Analysis link.
   - Phones show rows; desktop shows the table.
+  - Each row is a `PaymentTransaction` (`payments/rows.py` `TransactionRow`): one child's payment ("Name · Class", Receipt RCP-…, opens the payment) or a whole family's ("Family · N children", TXN-…, opens `shared_detail`), with "₦X not yet shared" when some is unshared. Unshared family money is listed and counted unless a class or "for" filter or an earlier term is chosen.
+  - No status chips (All / Pending check / Voided) and no Family payment links on this page — the owner's decision.
   - Download (`payments:ledger_pdf`) builds the ledger from the same filtered list.
 - **Reports:**
   - The top of the page shows Collected / Outstanding, Collected by month, How parents paid, and the downloads. Their figures come from `Report.extras`.
