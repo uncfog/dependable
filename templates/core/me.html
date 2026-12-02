@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% comment %}
+Me: the bottom bar's last item. Who is signed in, the school's settings this
+account may change, the account's own settings, and a way into All services.
+Rows come from core.account_views.MeView, which takes them from the sidebar, so
+nothing appears here that the sidebar would not offer.
+{% endcomment %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  <section class="profile-head" aria-label="Signed in as">
+    <span class="avatar" aria-hidden="true">{{ initials }}</span>
+    <span class="min-w-0">
+      <span class="block truncate text-lg font-bold text-ink-900">{{ display_name }}</span>
+      <span class="row-meta">{{ current_role_label }}{% if school_name %} &middot; {{ school_name }}{% endif %}</span>
+    </span>
+  </section>
+
+  {% for group in groups %}
+    <section aria-labelledby="me-{{ forloop.counter }}" class="space-y-2">
+      <h2 id="me-{{ forloop.counter }}" class="section-label">{{ group.name }}</h2>
+      <div class="list-card">
+        {% for row in group.rows %}
+          <a href="{{ row.href }}" class="list-row">
+            <span class="tile-icon">{% include "partials/_icon.html" with paths=row.icon_paths %}</span>
+            <span class="min-w-0 flex-1">
+              <span class="row-title">{{ row.label }}</span>
+              {% if row.sub %}<span class="row-meta">{{ row.sub }}</span>{% endif %}
+            </span>
+            {% include "partials/_chevron.html" %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+
+  <div class="list-card">
+    <div class="list-row">
+      <span class="min-w-0 flex-1 row-title">Colour theme</span>
+      {% include "partials/_theme_toggle.html" %}
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary btn-full">Log out</button>
+  </form>
+</div>
+{% endblock %}

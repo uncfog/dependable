@@ -36,7 +36,7 @@ from apps.core.files import DOCUMENT_TYPES, stream_stored_file
 from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
 from apps.fees.models import Term
 from apps.students import fees
-from apps.students.models import Student
+from apps.students.models import Student, StudentStatus
 
 from . import allocation, balances, duplicates, shared
 from .forms import (
@@ -49,7 +49,7 @@ from .forms import (
     picker_options,
     student_from_picker,
 )
-from .models import Payment, PaymentStatus, PaymentTransaction
+from .models import Payment, PaymentMethod, PaymentStatus, PaymentTransaction
 
 ZERO = Decimal("0")
 
@@ -286,6 +286,105 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
 # ===========================================================================
 
 
+#: The ways money reaches the bursary, as the Record Payment hub lists them. The key
+#: is the ``?method=`` the payment form reads; ``slip`` is a bank transfer recorded
+#: from the parent's teller or transfer receipt, with the receipt asked for first.
+RECORD_METHODS = (
+    {
+        "key": "cash",
+        "method": PaymentMethod.CASH,
+        "title": "Cash at the Bursary",
+        "sub": "Record cash received and issue a numbered receipt",
+        "icon": "M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 10v.01M18 14v.01",
+        "confirm": True,
+    },
+    {
+        "key": "transfer",
+        "method": PaymentMethod.TRANSFER,
+        "title": "Transfer to School Account",
+        "sub": "Enter amount, date and the bank reference from the parent",
+        "icon": "M3 10l9-6 9 6M5 10v8M19 10v8M3 21h18M9 14h6M13 12l2 2-2 2",
+        "confirm": False,
+    },
+    {
+        "key": "pos",
+        "method": PaymentMethod.POS,
+        "title": "POS / Card Payment",
+        "sub": "Record a card payment taken at school",
+        "icon": "M6 3h12v18H6zM9 7h6v4H9zM9 15h.01M12 15h.01M15 15h.01M9 18h6",
+        "confirm": True,
+    },
+    {
+        "key": "slip",
+        "method": PaymentMethod.TRANSFER,
+        "title": "Upload Payment Slip",
+        "sub": "Attach a parent's teller or transfer receipt",
+        "icon": "M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+        "confirm": False,
+    },
+)
+RECORD_METHODS_BY_KEY = {entry["key"]: entry for entry in RECORD_METHODS}
+
+#: How many students the hub's search lists at once.
+HUB_SEARCH_LIMIT = 8
+
+
+class RecordHubView(RecordPaymentsMixin, TemplateView):
+    """Record Payment: pick the child, then how the money came in.
+
+    Every method opens the same payment form (``payments:record``) with the method
+    already chosen and the child already named, so nothing about recording,
+    checking or confirming a payment is done twice. Receipts already handed in and
+    waiting for a check are one tap away at the top.
+    """
+
+    template_name = "payments/record_hub.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        student = None
+        requested = self.request.GET.get("student", "")
+        if requested.isdigit():
+            student = (
+                Student.objects.filter(pk=requested, status=StudentStatus.ACTIVE)
+                .select_related("school_class")
+                .first()
+            )
+        query = self.request.GET.get("q", "").strip()
+        matches = []
+        if query and student is None:
+            matches = list(
+                Student.objects.filter(status=StudentStatus.ACTIVE)
+                .filter(
+                    Q(first_name__icontains=query)
+                    | Q(last_name__icontains=query)
+                    | Q(other_names__icontains=query)
+                    | Q(admission_number__icontains=query)
+                )
+                .select_related("school_class")
+                .order_by("last_name", "first_name")[:HUB_SEARCH_LIMIT]
+            )
+        record_url = reverse("payments:record")
+        context["methods"] = [
+            {
+                **entry,
+                "href": f"{record_url}?method={entry['key']}"
+                + (f"&student={student.pk}" if student else ""),
+            }
+            for entry in RECORD_METHODS
+        ]
+        context["student"] = student
+        context["position"] = fees.position_for(student) if student else None
+        context["query"] = query
+        context["matches"] = matches
+        context["pending_count"] = Payment.objects.filter(
+            status=PaymentStatus.PENDING
+        ).count()
+        context["can_family"] = "view_families" in _capabilities(self.request)
+        context["page_title"] = "Record Payment"
+        return context
+
+
 class PaymentCreateView(RecordPaymentsMixin, TermMixin, CreateView):
     """Take a payment at the bursary window."""
 
@@ -303,13 +402,25 @@ class PaymentCreateView(RecordPaymentsMixin, TermMixin, CreateView):
             student = Student.objects.filter(pk=requested).first()
             if student is not None:
                 initial["student"] = student
+        # From the hub: the way the money came in, chosen already.
+        chosen = RECORD_METHODS_BY_KEY.get(self.request.GET.get("method", ""))
+        if chosen is not None:
+            initial["method"] = chosen["method"]
+            initial["confirm_now"] = chosen["confirm"]
         return initial
+
+    def chosen_method(self):
+        return RECORD_METHODS_BY_KEY.get(self.request.GET.get("method", ""))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["page_title"] = "Record a payment"
+        chosen = self.chosen_method()
+        context["page_title"] = chosen["title"] if chosen else "Record a payment"
+        context["method_key"] = chosen["key"] if chosen else ""
         context["verb"] = "Save for checking"
-        context["verb_confirming"] = "Record and confirm"
+        context["verb_confirming"] = (
+            "Record & issue receipt" if chosen else "Record and confirm"
+        )
         context["term"] = self.current_term()
         context["position"] = _position_for_form(context["form"])
         context["position_student"] = _student_for_form(context["form"])

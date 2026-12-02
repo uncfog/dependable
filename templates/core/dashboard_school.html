@@ -24,7 +24,11 @@ campuses themselves lives at /branches/.
   </p>
 {% endblock %}
 
-{% block title_class %}max-sm:sr-only{% endblock %}
+{% block title_class %}max-lg:sr-only{% endblock %}
+
+{% block shell_class %}band-overlap has-greeting{% endblock %}
+{% block header_back %}{% endblock %}
+{% block header_greeting %}{% include "core/_greeting.html" %}{% endblock %}
 
 {% block page_actions %}
   {% if "record_payments" in capabilities %}
@@ -46,11 +50,12 @@ campuses themselves lives at /branches/.
 {% endblock %}
 
 {% block content %}
+{% include "core/_phone_home.html" %}
 <div class="space-y-4">
 
   {% if has_current_term %}{% include "core/_status_tiles.html" %}{% endif %}
 
-  {% include "core/_quick_access.html" %}
+  <div class="max-lg:hidden">{% include "core/_quick_access.html" %}</div>
 
   {% if branches_without_a_term %}
     <div class="note-banner">

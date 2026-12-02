@@ -13,6 +13,11 @@ schools that need a look. Thirty cards do not tell you which school has no curre
 term; this does. Everything else is one click away.
 {% endcomment %}
 
+{% block title_class %}max-lg:sr-only{% endblock %}
+{% block shell_class %}band-overlap has-greeting{% endblock %}
+{% block header_back %}{% endblock %}
+{% block header_greeting %}{% include "core/_greeting.html" %}{% endblock %}
+
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
     {{ school_count }} school{{ school_count|pluralize }}

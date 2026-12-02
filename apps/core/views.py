@@ -39,7 +39,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse, reverse_lazy
+from django.urls import NoReverseMatch, reverse, reverse_lazy
 from django.views.generic import DetailView, FormView, TemplateView, UpdateView, View
 
 from apps.academics.models import Class, Subject
@@ -898,6 +898,98 @@ def quick_access(request) -> list[dict]:
     return tiles
 
 
+#: The phone home's two rows of shortcuts, as the redesign draws them. Each is
+#: (label, url name, glyph path on the 24px grid). The four in a mint tile are the
+#: day's actions; the round ones below are the rest of the school at a glance,
+#: ending in All services. Every tile is offered only where the sidebar would be.
+PHONE_ACTIONS = (
+    ("Record", "payments:new", "M12 5v14M5 12h14M4 4h16v16H4z"),
+    ("Students", "students:student_list",
+     "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"
+     "M21 20v-1a4 4 0 0 0-3-3.9"),
+    ("Remind", "messaging:fee_reminder", "M4 18l1.2-3.6A8 8 0 1 1 9 18.8L4 20zM12 8v4M12 15h.01"),
+    ("Outstanding", "payments:outstanding", "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"),
+    ("Receipts", "payments:index", "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"),
+)
+PHONE_SERVICES = (
+    ("Fees by Class", "reports:by_class", "M3 4h18v16H3zM3 10h18M9 10v10"),
+    ("Outstanding", "payments:outstanding", "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"),
+    ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
+    ("Daily payments", "payments:daily", "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"),
+    ("Family payments", "payments:shared_list", "M4 7.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h10M15.5 13h.01"),
+    ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
+    ("Staff & Roles", "staff:list", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"),
+    ("Fee list", "fees:structure_list", "M3 7h18v12H3zM3 11h18M7 15h3"),
+)
+#: Where a tile's own gate is not a sidebar row, the sidebar row it rides on.
+PHONE_GATES = {
+    "payments:new": None,  # Asked of the capability directly; see phone_home.
+    "payments:daily": "payments:index",
+    "reports:by_class": "reports:index",
+    "messaging:fee_reminder": "messaging:index",
+}
+
+
+def phone_home(request, status=None) -> dict:
+    """The phone home's tiles and to-dos, for an owner, principal or bursar."""
+    from .context_processors import tenancy
+
+    ctx = tenancy(request)
+    allowed = {
+        item.href
+        for section in ctx["nav_sections"]
+        for item in section.items
+        if item.available
+    }
+    capabilities = ctx["capabilities"]
+
+    def permitted(url_name: str) -> str | None:
+        try:
+            href = reverse(url_name)
+        except NoReverseMatch:
+            return None
+        if url_name == "payments:new":
+            return href if "record_payments" in capabilities else None
+        if url_name == "messaging:fee_reminder" and "send_messages" not in capabilities:
+            return None
+        gate = PHONE_GATES.get(url_name, url_name)
+        try:
+            gate_href = reverse(gate)
+        except NoReverseMatch:
+            return None
+        return href if gate_href in allowed else None
+
+    def tiles(source, limit):
+        found = []
+        for label, url_name, icon in source:
+            href = permitted(url_name)
+            if href and href not in {tile["href"] for tile in found}:
+                found.append({"label": label, "href": href, "icon": icon})
+        return found[:limit]
+
+    actions = tiles(PHONE_ACTIONS, 4)
+    services = tiles(PHONE_SERVICES, 7)
+    services.append({
+        "label": "More",
+        "href": reverse("core:services"),
+        "icon": "M5 12h.01M12 12h.01M19 12h.01",
+    })
+
+    owing = 0
+    if status:
+        owing = sum(
+            bucket["count"] for bucket in status.get("buckets", []) if bucket["key"] != "paid"
+        )
+    remind_href = permitted("messaging:fee_reminder")
+    return {
+        "phone_actions": actions,
+        "phone_services": services,
+        "owing_count": owing,
+        "remind_href": remind_href if owing else None,
+        "record_hub_href": permitted("payments:new"),
+    }
+
+
 def overview_figures(request, terms, expected_total) -> dict:
     """The band, the tiles and the lists every role's overview shares."""
     summary = with_outstanding(collection_summary(terms), expected_total)
@@ -997,6 +1089,7 @@ class SchoolDashboardView(RoleDashboardMixin, TemplateView):
         # has come in, what is waiting for a check and what is still owed.
         terms = list(current_terms.values())
         context.update(overview_figures(self.request, terms, expected_fees(terms)))
+        context.update(phone_home(self.request, context.get("status")))
         context["page_title"] = "Overview"
         return context
 
@@ -1054,6 +1147,7 @@ class BranchDashboardView(RoleDashboardMixin, TemplateView):
         context["recent_payments"] = recent_payments(self.request)
         terms = [term] if term is not None else []
         context.update(overview_figures(self.request, terms, expected_fees(terms)))
+        context.update(phone_home(self.request, context.get("status")))
         context["page_title"] = "Overview"
         return context
 
@@ -1129,6 +1223,7 @@ class BursarDashboardView(RoleDashboardMixin, TemplateView):
         context["status"] = status_breakdown(term)
         terms = [term] if term is not None else []
         context.update(overview_figures(self.request, terms, expected_total))
+        context.update(phone_home(self.request, context.get("status")))
         context["page_title"] = "Overview"
         return context
 

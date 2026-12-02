@@ -6,7 +6,7 @@ from django.apps import apps as django_apps
 from django.urls import reverse
 
 from .modules import enabled_for_user
-from .navigation import BOTTOM_RECORD_ROLES, bottom_nav_for, nav_for
+from .navigation import bottom_nav_for, home_url_name, nav_for
 from .permissions import capabilities_of
 from .roles import Role, scope_for
 
@@ -38,7 +38,7 @@ def tenancy(request):
     if user is None or not user.is_authenticated:
         return {
             "nav_sections": [],
-            "bottom_record_href": "",
+            "nav_hrefs": frozenset(),
             "tenant": None,
             "capabilities": frozenset(),
             "enabled_modules": frozenset(),
@@ -58,14 +58,14 @@ def tenancy(request):
     sections = nav_for(role, request.path, capabilities, modules)
     return {
         "nav_sections": sections,
-        "bottom_nav": bottom_nav_for(role, sections),
-        # The lime "+" in the phone bar. Empty for every other role, so the template
-        # draws nothing for them.
-        "bottom_record_href": (
-            reverse("payments:record")
-            if role in BOTTOM_RECORD_ROLES and "record_payments" in capabilities
-            else ""
+        # The pages this account may open, for a template that links to one only
+        # where the sidebar would: {% url 'x' as x_url %}{% if x_url in nav_hrefs %}.
+        "nav_hrefs": frozenset(
+            item.href for section in sections for item in section.items if item.available
         ),
+        "bottom_nav": bottom_nav_for(role, sections, request.path),
+        # Where a phone header's back arrow goes when a page names nowhere better.
+        "home_href": reverse(home_url_name(role)) if role else "/",
         "tenant": context,
         "current_school": getattr(user, "school", None),
         "current_branch": getattr(user, "branch", None),

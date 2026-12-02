@@ -1,0 +1,11 @@
+{% comment %}
+The phone home's header: an initial, "Hi, {first name}" and the role, in place of
+the back arrow and the page title. Hidden from lg up, where the title shows.
+{% endcomment %}
+<div class="greeting lg:hidden">
+  <span class="avatar" aria-hidden="true">{{ user.first_name|default:user.get_username|slice:":1"|upper }}</span>
+  <div class="min-w-0">
+    <p class="greeting-name">Hi, {{ user.first_name|default:user.get_username }}</p>
+    <span class="role-chip">{{ current_role_label }}</span>
+  </div>
+</div>

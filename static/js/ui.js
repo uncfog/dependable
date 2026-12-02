@@ -1644,6 +1644,41 @@
   }
 
   /* ====================================================================== *
+   * Show or hide amounts
+   *
+   * The eye on the phone home's navy card. Hiding puts `amounts-hidden` on the
+   * nearest `[data-amounts]` wrapper; the stylesheet swaps each `.amount-real`
+   * for its `.amount-mask`. The choice is remembered on this device only, and
+   * without the script the figures simply show.
+   * ====================================================================== */
+  var AMOUNTS_KEY = 'schoolcord-amounts-hidden';
+
+  function initAmountToggle() {
+    var buttons = document.querySelectorAll('[data-amount-toggle]');
+    if (!buttons.length) return;
+    var hidden = false;
+    try { hidden = window.localStorage.getItem(AMOUNTS_KEY) === '1'; } catch (e) { /* storage off */ }
+
+    function apply() {
+      for (var i = 0; i < buttons.length; i++) {
+        var scope = buttons[i].closest('[data-amounts]') || document.body;
+        scope.classList.toggle('amounts-hidden', hidden);
+        buttons[i].setAttribute('aria-pressed', hidden ? 'true' : 'false');
+        buttons[i].setAttribute('aria-label', hidden ? 'Show amounts' : 'Hide amounts');
+      }
+    }
+
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        hidden = !hidden;
+        try { window.localStorage.setItem(AMOUNTS_KEY, hidden ? '1' : '0'); } catch (e) { /* storage off */ }
+        apply();
+      });
+    }
+    apply();
+  }
+
+  /* ====================================================================== *
    * Boot
    * ====================================================================== */
   function init() {
@@ -1673,6 +1708,7 @@
     initFilterSheets();
     initBell();
     initLiveNotifications();
+    initAmountToggle();
   }
 
   if (document.readyState === 'loading') {

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+Record Payment: who is paying, then how the money came in. Each method opens the
+one payment form (payments:record) with the method and the child already chosen,
+so recording, checking and confirming work exactly as they always have. The search
+is a plain GET, so it works without script.
+{% endcomment %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+
+  {# Who is paying #}
+  {% if student %}
+    <section class="card flex items-center gap-3 p-4" aria-label="Paying for">
+      <span class="avatar" aria-hidden="true">{{ student.first_name|slice:":1" }}{{ student.last_name|slice:":1" }}</span>
+      <span class="min-w-0 flex-1">
+        <span class="section-label block p-0 text-[11px]">Paying for</span>
+        <span class="row-title truncate">{{ student.full_name }}{% if student.school_class %} &middot; {{ student.school_class.display_name }}{% endif %}</span>
+        {% if position and position.is_priced %}
+          <span class="row-meta">This term's balance <b class="numeric text-ink-900">{{ position.total_owed|naira }}</b></span>
+        {% endif %}
+      </span>
+      <a href="{% url 'payments:new' %}" class="pill-btn bg-ink-100 text-ink-900 hover:bg-ink-200">Change</a>
+    </section>
+  {% else %}
+    <section class="card p-4" aria-labelledby="find-heading">
+      <h2 id="find-heading" class="card-heading">Who is paying?</h2>
+      <form method="get" class="flex gap-2" role="search">
+        <label for="hub-q" class="sr-only">Student name or admission number</label>
+        <input id="hub-q" name="q" value="{{ query }}" class="field-input flex-1"
+               placeholder="Student name or admission number" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Find</button>
+      </form>
+      {% if query %}
+        {% if matches %}
+          <div class="mt-3 border-t border-ink-200">
+            {% for match in matches %}
+              <a href="?student={{ match.pk }}" class="list-row">
+                <span class="min-w-0 flex-1">
+                  <span class="row-title">{{ match.full_name }}</span>
+                  <span class="row-meta">{% if match.school_class %}{{ match.school_class.display_name }} &middot; {% endif %}{{ match.admission_number }}</span>
+                </span>
+                {% include "partials/_chevron.html" %}
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="mt-3 text-sm text-ink-600">No active student matches &ldquo;{{ query }}&rdquo;.</p>
+        {% endif %}
+      {% else %}
+        <p class="mt-2 text-xs text-ink-600">Or choose how the money came in below and pick the student on the next screen.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if pending_count %}
+    <a href="{% url 'payments:pending' %}" class="method-row">
+      <span class="tile-icon tile-icon-lg">
+        <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"/></svg>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="row-title">Check {{ pending_count }} receipt{{ pending_count|pluralize }}</span>
+        <span class="row-meta">Handed in and waiting for a check before they count</span>
+      </span>
+      {% include "partials/_chevron.html" %}
+    </a>
+  {% endif %}
+
+  <h2 class="section-label">How was it paid?</h2>
+  <div class="space-y-2.5">
+    {% for method in methods %}
+      <a href="{{ method.href }}" class="method-row">
+        <span class="tile-icon tile-icon-lg">
+          <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ method.icon }}"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title">{{ method.title }}</span>
+          <span class="row-meta">{{ method.sub }}</span>
+        </span>
+        {% include "partials/_chevron.html" %}
+      </a>
+    {% endfor %}
+    <span class="method-row is-soon" aria-disabled="true">
+      <span class="tile-icon tile-icon-lg bg-ink-100 text-ink-600">
+        <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="row-title">Bulk Import <span class="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600">soon</span></span>
+        <span class="row-meta">Record many payments at once from a bank statement</span>
+      </span>
+    </span>
+  </div>
+
+  {% if can_family %}
+    <p class="px-1 text-sm text-ink-600">
+      Paying for several children at once?
+      <a href="{% url 'payments:shared_record' %}" class="font-semibold text-brand-800 underline">Record a family payment</a>.
+    </p>
+  {% endif %}
+</div>
+{% endblock %}

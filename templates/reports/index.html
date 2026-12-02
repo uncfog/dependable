@@ -36,6 +36,16 @@ report is a thing you open on purpose.
 
 {% block content %}
 <div class="space-y-5">
+  <a href="{% url 'reports:by_class' %}" class="method-row">
+    <span class="tile-icon">
+      <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="row-title">Fee collection by class</span>
+      <span class="row-meta">Each class's share collected, lowest first</span>
+    </span>
+    {% include "partials/_chevron.html" %}
+  </a>
 
   {% comment %}
   The scope picker, and only where there is a choice to make. A principal has one

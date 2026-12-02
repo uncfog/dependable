@@ -2,7 +2,7 @@ from django.urls import path
 
 from apps.schools import plan_views
 
-from . import views
+from . import account_views, views
 
 app_name = "core"
 
@@ -56,6 +56,9 @@ urlpatterns = [
     path("finance/", views.BursarDashboardView.as_view(), name="bursar_dashboard"),
 
     path("welcome/", views.OnboardingView.as_view(), name="onboarding"),
+    # The bottom bar's Me, and the All services grid it and the home screen open.
+    path("me/", account_views.MeView.as_view(), name="me"),
+    path("services/", account_views.ServicesView.as_view(), name="services"),
     # The school's own profile -- name, logo, office contacts. What the
     # "Settings" nav entry has been waiting for.
     path("settings/", views.SchoolSettingsView.as_view(), name="school_settings"),

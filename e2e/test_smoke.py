@@ -245,9 +245,23 @@ class InstalledAppTests(BrowserTestCase):
         self.assertFalse(page.locator("[data-install-prompt]").is_visible())
 
 
-class BlueHeaderTests(BrowserTestCase):
-    def test_the_page_title_is_white_on_the_blue_band_in_both_themes(self):
+class HeaderTests(BrowserTestCase):
+    def test_the_phone_header_is_a_light_bar_with_readable_ink_in_both_themes(self):
+        """On a phone the header is the redesign's white bar: ink on surface."""
         page = self.page_for(PHONE)
+        self.sign_in(page, "bursar")
+        self.go(page, "/students/")
+        for theme in ("light", "dark"):
+            page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme)
+            colours = page.evaluate(
+                "() => { const h = document.querySelector('.app-header');"
+                " return [getComputedStyle(h.querySelector('h1')).color,"
+                " getComputedStyle(h).backgroundColor]; }"
+            )
+            self.assertNotEqual(colours[0], colours[1], theme)
+
+    def test_the_title_is_white_on_the_navy_band_at_a_desk(self):
+        page = self.page_for(DESKTOP)
         self.sign_in(page, "bursar")
         for theme in ("light", "dark"):
             page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme)
@@ -345,9 +359,10 @@ class PhoneLayoutTests(BrowserTestCase):
                 self.assertLess(self.go(self.page, path).status, 400)
                 self.assertLessEqual(self.overflow(), 0)
                 # The title used to be squeezed away to nothing by the buttons. The
-                # overviews hide theirs on a phone on purpose: the figures lead there.
+                # overviews hide theirs on a phone on purpose: the greeting and the
+                # figures lead there.
                 title = self.page.locator("header h1")
-                if "max-sm:sr-only" not in (title.get_attribute("class") or ""):
+                if "max-lg:sr-only" not in (title.get_attribute("class") or ""):
                     self.assertGreater(title.bounding_box()["width"], 100)
 
     def test_nothing_overflows_for_the_platform(self):
@@ -482,4 +497,4 @@ class FontTests(BrowserTestCase):
         page.wait_for_load_state("networkidle")
 
         self.assertEqual(set(hosts), {self.live_server_url.split("/")[2]})
-        self.assertTrue(page.evaluate("document.fonts.check('16px \"Public Sans\"')"))
+        self.assertTrue(page.evaluate("document.fonts.check('16px \"Plus Jakarta Sans\"')"))

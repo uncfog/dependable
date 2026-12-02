@@ -79,3 +79,39 @@ class ReportPdfView(ReportAccessMixin, View):
         response = HttpResponse(pdf.render(report), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{report.filename}"'
         return response
+
+
+class ClassCollectionView(ReportAccessMixin, TemplateView):
+    """Fee collection class by class: the report's class table, drawn for a phone.
+
+    Same scope and the same figures as the report (see
+    :func:`apps.reports.reporting.collection_by_class`). Sorted lowest first by
+    default, because the class furthest behind is the one to chase; ``?sort=class``
+    keeps roster order.
+    """
+
+    template_name = "reports/class_collection.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        scope = self.report_scope()
+        data = reporting.collection_by_class(scope)
+        by_class_order = self.request.GET.get("sort") == "class"
+        rows = data["rows"]
+        if not by_class_order:
+            rows = sorted(rows, key=lambda row: (row["percent"], row["label"]))
+        query = self.request.GET.copy()
+        query.pop("sort", None)
+        base = query.urlencode()
+        context.update(data)
+        context["rows"] = rows
+        context["scope"] = scope
+        context["sort"] = "class" if by_class_order else "lowest"
+        context["sort_links"] = [
+            {"label": "Lowest first", "key": "lowest",
+             "href": "?" + base if base else "?"},
+            {"label": "Class order", "key": "class",
+             "href": "?" + (base + "&" if base else "") + "sort=class"},
+        ]
+        context["page_title"] = "Fee collection by class"
+        return context

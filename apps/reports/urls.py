@@ -6,6 +6,8 @@ app_name = "reports"
 
 urlpatterns = [
     path("", views.ReportsIndexView.as_view(), name="index"),
+    # The report's class table on its own, for a phone.
+    path("classes/", views.ClassCollectionView.as_view(), name="by_class"),
     # The same report the page above shows, as a file. Deliberately a URL of its
     # own rather than a ?format=pdf on the page: it is a different content type
     # with a different disposition, and a download that shares a URL with a

@@ -2837,6 +2837,15 @@ All declared in `assets/app.css` under `@theme` (Tailwind v4), so each token
 is both a utility and a CSS custom property.
 
 - **Brand** — deep blue, `brand-50` … `brand-950` (`brand-900` = `#0f2547`).
+- **App style: navy and mint** — the redesign canvas. `panel` and `accent` are
+  navy `#0f2547` (the sidebar, the desktop header band, the hero balance card,
+  primary buttons); in dark mode `accent` turns mint with dark ink. `mint`
+  (`#5ee0ae`) is the one highlight on a screen — the active sidebar row, the
+  progress on the navy card — always with `on-mint` ink; mint text or glyphs on
+  a light surface use `mint-ink`, and tiles use `mint-soft`. `lime` is kept as an
+  alias of `mint` so older classes keep working. On a phone the header is a white
+  64px bar and the bottom bar is a floating pill: Home, Students, Fees, Reports,
+  Me (`navigation.BOTTOM_NAV`).
 - **Payment status** — `paid` (green), `partial` (amber), `unpaid` (slate),
   `overdue` (red), each with `-soft` and `-strong` variants. Use the
   `status-pill status-paid` pattern: colour is always paired with a label, never
@@ -2846,8 +2855,8 @@ is both a utility and a CSS custom property.
   place colour is allowed to be loud, and only on an icon's tile
   (`class="icon-tile accent-violet"`) — never on body text or a control. Every
   pair is contrast-checked in both themes by `npm run check:contrast`.
-- **Type** — Public Sans for UI, IBM Plex Mono for money and IDs (`.numeric`
-  adds tabular figures).
+- **Type** — Plus Jakarta Sans for UI (self-hosted, like every font here), IBM
+  Plex Mono for money and IDs (`.numeric` adds tabular figures).
 - **Radii** — soft geometry: 14px is the house corner (`rounded-md`), 18px for
   cards (`rounded-lg`), up to 32px (`rounded-2xl`). `.squircle` upgrades to a
   real superellipse where `corner-shape` is supported and stays a generous

@@ -3,6 +3,8 @@
 
 {% block shell_class %}band-overlap no-bottom-nav{% endblock %}
 
+{% block back_href %}{% if reviewing %}{% url 'payments:pending' %}{% else %}{% url 'payments:new' %}{% endif %}{% endblock %}
+
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
     {% if term %}{{ term.name }}{% else %}No current term{% endif %}
@@ -12,7 +14,7 @@
 
 {% block page_actions %}
   <a href="{% if reviewing %}{% url 'payments:pending' %}{% else %}{% url 'payments:index' %}{% endif %}"
-     class="btn btn-ghost icon-only-phone text-sm">
+     class="btn btn-ghost icon-only-phone text-sm max-lg:hidden">
     <span class="max-sm:sr-only">Cancel</span>
     <svg class="size-5 sm:hidden" fill="none" viewBox="0 0 24 24" stroke-width="2.2"
          stroke="currentColor" stroke-linecap="round" aria-hidden="true">
@@ -35,6 +37,12 @@
   <section class="card card-pad space-y-3.5">
     <h2 class="card-heading">Payment details</h2>
 
+    {% if method_key == "slip" %}
+      <p class="note-banner">Attach the parent's teller or transfer receipt below, then check the amount and reference against it.</p>
+    {% elif method_key == "transfer" %}
+      <p class="note-banner">Copy the amount, date and bank reference from the parent's transfer. It waits for a check before it counts.</p>
+    {% endif %}
+
     <div>
       {% include "partials/_field.html" with field=form.student %}
       {% comment %} Filled from a search as they type, by the script below. An
@@ -49,6 +57,11 @@
           {{ form.amount.label }} <span class="text-overdue" aria-hidden="true">*</span>
         </label>
         <div class="money-field">{{ form.amount }}</div>
+        {# Quick amounts from the balance shown beside the form, filled in by the script below. #}
+        <div class="chip-row mt-2" data-amount-chips hidden>
+          <button type="button" class="filter-chip" data-amount-share="1">Full balance</button>
+          <button type="button" class="filter-chip" data-amount-share="0.5">Half</button>
+        </div>
         <p class="field-hint">{{ form.amount.help_text }}</p>
         {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       </div>
@@ -301,6 +314,25 @@
       }
     }
 
+    // "Full balance" and "Half": what the panel says is owed, put in the amount.
+    var chips = document.querySelector('[data-amount-chips]');
+    function refreshChips() {
+      var position = panel && panel.querySelector('[data-position]');
+      var owes = position ? parseFloat(position.getAttribute('data-owes')) || 0 : 0;
+      if (chips) chips.hidden = !(owes > 0 && amount);
+    }
+    if (chips) {
+      chips.addEventListener('click', function (event) {
+        var chip = event.target.closest('[data-amount-share]');
+        var position = panel && panel.querySelector('[data-position]');
+        if (!chip || !position || !amount) return;
+        var owes = parseFloat(position.getAttribute('data-owes')) || 0;
+        var share = parseFloat(chip.getAttribute('data-amount-share'));
+        amount.value = (Math.round(owes * share * 100) / 100).toString();
+        refreshFigures();
+      });
+    }
+
     if (amount) amount.addEventListener('input', refreshFigures);
     if (confirm) confirm.addEventListener('change', refreshConfirm);
     if (file) {
@@ -310,9 +342,10 @@
       });
     }
     if (panel && window.MutationObserver) {
-      new MutationObserver(refreshFigures).observe(panel, { childList: true });
+      new MutationObserver(function () { refreshFigures(); refreshChips(); }).observe(panel, { childList: true });
     }
     refreshFigures();
+    refreshChips();
     refreshConfirm();
   })();
 </script>

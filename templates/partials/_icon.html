@@ -1,0 +1,1 @@
+{% comment %}One outline glyph on the 24px grid. Takes `paths` (a list of path data) and optional `cls`.{% endcomment %}<svg class="{{ cls|default:'size-[22px]' }}" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">{% for d in paths %}<path stroke-linecap="round" stroke-linejoin="round" d="{{ d }}" />{% endfor %}</svg>
