@@ -485,6 +485,42 @@ class PhoneLayoutTests(BrowserTestCase):
             page.locator(".bottom-nav").bounding_box()["y"],
         )
 
+    def test_the_header_and_bottom_bar_cover_the_page_as_it_scrolls(self):
+        # Like a native app: content scrolls under the pinned header and the docked
+        # bottom bar, never over them, and never shows around or below the bar.
+        probe = """() => {
+            window.scrollTo(0, 240);
+            const w = window.innerWidth, h = window.innerHeight;
+            const header = document.querySelector('.app-header');
+            const bar = document.querySelector('.bottom-nav');
+            const hb = header.getBoundingClientRect(), bb = bar.getBoundingClientRect();
+            const hit = (x, y, el) => el.contains(document.elementFromPoint(x, y));
+            return {
+                headerTop: hb.top,
+                // Without its own layer, a later card can paint over the header in
+                // some engines (dark-mode cards on iOS) even where hit-testing misses it.
+                headerLayer: Number(getComputedStyle(header).zIndex) || 0,
+                header: [8, w / 2, w - 8].every(x => hit(x, hb.top + 4, header)),
+                barBottom: Math.round(h - bb.bottom),
+                barWidth: Math.round(bb.width - w),
+                bar: [2, w / 2, w - 2].every(x => hit(x, h - 2, bar)),
+            };
+        }"""
+        self.page.emulate_media(color_scheme="dark")
+        self.sign_in(self.page, "owner")
+        for path in ("/school/", "/students/", "/students/find/", "/payments/",
+                     "/reports/", "/fees/", "/me/", "/services/"):
+            with self.subTest(path=path):
+                self.go(self.page, path)
+                self.page.wait_for_load_state("load")
+                found = self.page.evaluate(probe)
+                self.assertEqual(found["headerTop"], 0)
+                self.assertGreaterEqual(found["headerLayer"], 30)
+                self.assertTrue(found["header"], "page content paints over the header")
+                self.assertEqual(found["barBottom"], 0)
+                self.assertEqual(found["barWidth"], 0)
+                self.assertTrue(found["bar"], "page content shows around the bottom bar")
+
 
 class DeskLayoutTests(BrowserTestCase):
     def test_the_phone_only_parts_are_gone_at_a_desk(self):

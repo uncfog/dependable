@@ -1,6 +1,6 @@
 ---
 name: schoolcord-ui
-description: Build or restyle SCHOOLCORD screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and floating bottom bar, the phone home for owner, principal, bursar and platform owner, the Record Payment hub, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
+description: Build or restyle SCHOOLCORD screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and docked bottom bar, the phone home for owner, principal, bursar and platform owner, the Record Payment hub, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
 ---
 
 # SCHOOLCORD UI
@@ -10,7 +10,7 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 ## 0. Read first
 
 - The README section "Design tokens" and `docs/TECHNICAL.md` section 4 (frontend).
-- **The spec is the "SCHOOLCORD Home" design canvas** (31 phone artboards, 390×844, light and dark): navy hero card, mint highlight, white rounded cards on a pale ground, Plus Jakarta Sans, a 64px header with a back arrow, and a floating pill bottom bar. Its layout, components and wording are what SCHOOLCORD looks like. Its names, figures and some of its features are illustrations. Real screens show real data, and anything the canvas draws that the app does not have stays out or shows as "soon" (section 6).
+- **The spec is the "SCHOOLCORD Home" design canvas** (31 phone artboards, 390×844, light and dark): navy hero card, mint highlight, white rounded cards on a pale ground, Plus Jakarta Sans, a 64px header with a back arrow, and a bottom tab bar (docked to the edge in the app, though the canvas floats it). Its layout, components and wording are what SCHOOLCORD looks like. Its names, figures and some of its features are illustrations. Real screens show real data, and anything the canvas draws that the app does not have stays out or shows as "soon" (section 6).
 - `docs/design-references/schoolcord-redesign.html` and the two `.jpeg` references are **superseded** by the canvas for colour (it used blue and lime). They are still useful for the kinds of pattern: tile grids, date strips, progress cards, bottom sheets with a segmented control. Never copy their content.
 - `assets/app.css`: the `@theme` block, the component classes, and the section headed "The navy-and-mint redesign". Use the tokens and classes that already exist. Do not invent new ones without a reason.
 
@@ -45,7 +45,7 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 
 - **Phone header** (below `lg`, in `templates/base.html`): a 64px white bar holding, in order, the back arrow (`{% block header_back %}`, linking to `{% block back_href %}` which defaults to `home_href`), the title, the bell, and a single sun/moon button (the theme switch shows only the theme you would switch to). There is no side menu or drawer on a phone (the owner's decision): the bottom bar's Me leads to All services, which lists every sidebar page. From `lg` up the header is the navy band beside the sidebar.
 - **Home screens** override `header_back` with nothing and `header_greeting` with `core/_greeting.html`, add `has-greeting` to `shell_class`, and set `title_class` to `max-lg:sr-only`.
-- **Bottom bar** (`templates/partials/_bottom_nav.html`, `lg:hidden`): a floating pill, 64px tall, inset 12px, sitting 14px above the safe area. The current item is a filled `accent` pill. Entries come from `navigation.BOTTOM_NAV` through `bottom_nav_for(role, sections, path)`:
+- **Bottom bar** (`templates/partials/_bottom_nav.html`, `lg:hidden`): docked to the bottom edge, full width and solid like a native tab bar (the owner's decision: nothing may show around or below it), with safe-area padding. The phone header is sticky with `z-index: 30` so content always scrolls under it, never over it. The current item is a filled `accent` pill. Entries come from `navigation.BOTTOM_NAV` through `bottom_nav_for(role, sections, path)`:
   - Owner, principal, bursar: Home, Students, Fees (`fees:structure_list`), Reports, Me.
   - Platform owner: Home, Schools, Users, Students, Me.
   - Me (`core:me`) is the `ME` sentinel. Every role gets it, and it is lit on `core:me` and `core:services`. Short labels live in `BOTTOM_LABELS`.
