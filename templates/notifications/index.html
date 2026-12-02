@@ -12,7 +12,6 @@ set still to come. In-app only: nothing here is emailed or texted.
 {% endblock %}
 
 {% block page_actions %}
-  <a href="{% url 'notifications:settings' %}" class="btn btn-ghost text-sm max-lg:hidden">Settings</a>
   {% if unread_count %}
     <form method="post" action="{% url 'notifications:mark_all_read' %}">
       {% csrf_token %}

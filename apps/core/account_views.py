@@ -144,8 +144,6 @@ class MeView(LoginRequiredMixin, TemplateView):
                                   "Name, email and password"),
                     _extra("Two-step sign-in", "accounts:mfa_setup", "shield",
                            "A code from your phone at sign-in"),
-                    _extra("Notifications", "notifications:settings", "bell",
-                           "What you are told about, and how"),
                     _from_sidebar(allowed, "core:platform_billing", "Plans and prices"),
                 ],
             ),

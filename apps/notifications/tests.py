@@ -96,10 +96,10 @@ class PaymentNotificationTests(NotificationCase):
         self.assertFalse(told(self.bursar).exists())
         self.assertFalse(told(self.south_bursar).exists())
 
-    def test_a_muted_kind_is_not_written(self):
+    def test_a_mute_saved_before_is_ignored_everyone_is_told(self):
         NotificationPreference.objects.create(user=self.owner, muted=[Kind.PAYMENT_WAITING])
         self.record_pending(self.bursar)
-        self.assertFalse(told(self.owner).exists())
+        self.assertTrue(told(self.owner).exists())
         self.assertTrue(told(self.principal).exists())
 
     def test_security_cannot_be_muted(self):
@@ -323,13 +323,14 @@ class ScreenTests(NotificationCase):
         self.client.force_login(self.south_bursar)
         self.assertNotIn("Ada Obi", self.client.get(reverse("notifications:index")).content.decode())
 
-    def test_settings_turn_a_kind_off_but_never_security(self):
+    def test_the_old_settings_page_goes_to_the_notifications(self):
         self.client.force_login(self.owner)
-        self.client.post(reverse("notifications:settings"), {"on": [Kind.STAFF]})
-        pref = NotificationPreference.objects.get(user=self.owner)
-        self.assertIn(Kind.PAYMENT_WAITING, pref.muted)
-        self.assertNotIn(Kind.STAFF, pref.muted)
-        self.assertNotIn(Kind.SECURITY, pref.muted)
+        for method in (self.client.get, self.client.post):
+            response = method(reverse("notifications:settings"), {"on": [Kind.STAFF]})
+            self.assertRedirects(response, reverse("notifications:index"))
+        self.assertFalse(NotificationPreference.objects.filter(user=self.owner).exists())
+        self.assertNotContains(self.client.get(reverse("notifications:index")),
+                               reverse("notifications:settings"))
 
     def test_remind_me_on_a_student(self):
         self.client.force_login(self.bursar)
@@ -540,20 +541,39 @@ class PushTests(NotificationCase):
         self.assertIn("addEventListener('notificationclick'", body)
         self.assertIn("target.origin !== self.location.origin", body)
 
-    def test_the_settings_page_offers_the_switch(self):
+    def test_every_signed_in_page_signs_the_device_up(self):
         self.client.force_login(self.owner)
-        body = self.client.get(reverse("notifications:settings")).content.decode()
-        self.assertIn('data-push-ready="yes"', body)
-        self.assertIn(PUBLIC, body)
-        self.assertNotIn(PRIVATE, body)
-        self.assertIn("names and amounts included", body)
+        for name in ("core:dashboard", "notifications:index"):
+            with self.subTest(page=name):
+                body = self.client.get(reverse(name), follow=True).content.decode()
+                self.assertIn('<meta name="schoolcord-push" content="' + PUBLIC, body)
+                self.assertIn("js/push.js", body)
+                self.assertIn(reverse("notifications:push_subscribe"), body)
+                self.assertNotIn(PRIVATE, body)
 
-    def test_without_keys_the_switch_says_so(self):
+    def test_no_switch_and_nothing_to_tick(self):
         self.client.force_login(self.owner)
-        with override_settings(WEBPUSH_VAPID_PUBLIC_KEY=""):
-            body = self.client.get(reverse("notifications:settings")).content.decode()
-        self.assertIn('data-push-ready="no"', body)
-        self.assertIn("Not available on this site yet", body)
+        body = self.client.get(reverse("notifications:index")).content.decode()
+        self.assertNotIn("Turn on for this device", body)
+        self.assertNotIn('name="on"', body)
+
+    def test_signed_out_pages_do_not_ask(self):
+        body = self.client.get(reverse("login")).content.decode()
+        self.assertNotIn("schoolcord-push", body)
+
+    def test_without_keys_or_the_app_nothing_is_loaded(self):
+        self.client.force_login(self.owner)
+        for change in ({"WEBPUSH_VAPID_PUBLIC_KEY": ""}, {"PWA_ENABLED": False}):
+            with self.subTest(change=change), override_settings(**change):
+                body = self.client.get(reverse("notifications:index")).content.decode()
+                self.assertNotIn("schoolcord-push", body)
+                self.assertNotIn("js/push.js", body)
+
+    def test_the_worker_skips_the_tray_while_the_app_is_in_front(self):
+        body = self.client.get("/sw.js").content.decode()
+        self.assertIn("client.focused", body)
+        self.assertIn("vibrate", body)
+        self.assertIn("apple", body)
 
 
 class LiveTests(NotificationCase):

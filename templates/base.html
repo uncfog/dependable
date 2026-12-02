@@ -26,6 +26,14 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SCHOOLCORD">
   {% if pwa_enabled %}<meta name="schoolcord-pwa" content="on">{% endif %}
+  {% if push_public_key %}
+    {# Phone notifications for everyone signed in: js/push.js signs this device up. #}
+    <meta name="schoolcord-push" content="{{ push_public_key }}"
+          data-subscribe-url="{% url 'notifications:push_subscribe' %}"
+          data-unsubscribe-url="{% url 'notifications:push_unsubscribe' %}"
+          data-csrf="{{ csrf_token }}">
+    <script src="{% static 'js/push.js' %}" defer></script>
+  {% endif %}
 
   {# Fonts are ours, in static/fonts/ and declared in the stylesheet. #}
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
