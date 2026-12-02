@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% comment %}
+Find a student: search by the child's or the parent's name, or pick a class and see
+who in it owes. Each row opens the student's profile. Reached from the Students hub
+on a phone (Find a student, or Select class then Next). One fee lookup for whichever
+students are shown -- see students.views.StudentFindView.
+{% endcomment %}
+
+{% block back_href %}{% url 'students:student_list' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-3.5">
+  <form method="get" role="search">
+    <label for="find-q" class="sr-only">Student name or parent's name</label>
+    <input id="find-q" name="q" value="{{ query }}" class="field-input" placeholder="Student name or parent's name" autocomplete="off">
+  </form>
+
+  {% if query %}
+    <section class="card overflow-hidden" aria-labelledby="results-heading">
+      <div class="flex items-center justify-between gap-3 border-b border-ink-200 px-4 py-3.5">
+        <h2 id="results-heading" class="text-lg font-extrabold text-ink-900">Results for &ldquo;{{ query }}&rdquo;</h2>
+        <a href="{% url 'students:find' %}" class="auth-link text-sm">Clear</a>
+      </div>
+      <div class="px-4">
+        {% include "students/_student_rows.html" with empty="No student or parent matches that." show_class=True %}
+      </div>
+    </section>
+  {% else %}
+    <section class="card p-4" aria-labelledby="pick-heading">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="pick-heading" class="card-heading mb-0">Select class</h2>
+        <span class="text-xs text-ink-600">tap to see its students</span>
+      </div>
+      {% for group in class_groups %}
+        <p class="section-label mt-3 px-0">{{ group.label }}</p>
+        <div class="choice-row mt-2">
+          {% for klass in group.classes %}
+            <a href="?class={{ klass.pk }}" class="class-chip"{% if chosen and chosen.pk == klass.pk %} aria-current="true"{% endif %}>
+              {{ klass.display_name }} <span class="class-chip-count">{{ klass.roll }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% empty %}
+        <p class="mt-3 text-sm text-ink-600">No classes yet.</p>
+      {% endfor %}
+    </section>
+
+    {% if chosen %}
+      <section class="card overflow-hidden" aria-labelledby="class-heading">
+        <div class="border-b border-ink-200 px-4 py-3.5">
+          <h2 id="class-heading" class="text-xl font-extrabold text-ink-900">{{ chosen.display_name }}</h2>
+          <p class="row-meta">{{ rows|length }} student{{ rows|length|pluralize }}{% if owing_count %} &middot; <b class="tone-text-overdue">{{ owing_count }} owing</b>{% endif %}</p>
+        </div>
+        <div class="px-4">
+          {% include "students/_student_rows.html" with empty="No students in this class yet." %}
+        </div>
+      </section>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

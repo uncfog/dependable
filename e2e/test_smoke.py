@@ -319,7 +319,8 @@ class TakingAPaymentTests(BrowserTestCase):
         # Confirm now: the box is unticked by default, so a payment is held pending
         # unless the person taking it says it is checked.
         page.check('input[name="confirm_now"]')
-        page.click('button[type="submit"]:has-text("Record and confirm")')
+        # Confirming, the button says what it records.
+        page.click('button[type="submit"]:has-text("Record ₦15,000")')
         page.wait_for_url("**/receipt/")
 
         payment = Payment.all_objects.get(student=self.students[1])
@@ -440,7 +441,7 @@ class PhoneLayoutTests(BrowserTestCase):
     def test_filters_stay_open_when_a_search_is_applied(self):
         page = self.open("bursar", "/students/?q=Adeyemi1")
 
-        self.assertTrue(page.locator('input[name="q"]').is_visible())
+        self.assertTrue(page.locator('#id_q').is_visible())
 
     def test_the_bottom_bar_is_there_and_more_opens_the_menu(self):
         page = self.open("bursar", "/finance/")
@@ -470,7 +471,7 @@ class DeskLayoutTests(BrowserTestCase):
 
         self.assertFalse(page.locator(".bottom-nav").is_visible())
         self.assertTrue(page.locator("#main thead th").first.is_visible())
-        self.assertTrue(page.locator('input[name="q"]').is_visible())
+        self.assertTrue(page.locator('#id_q').is_visible())
         self.assertFalse(page.get_by_role("button", name="Search and filter").is_visible())
 
 
@@ -529,4 +530,24 @@ class SignupStepperTests(BrowserTestCase):
 
         page.get_by_role("link", name="Skip", exact=True).click()
         page.wait_for_url("**/plan/**")
+        self.assertEqual(page.script_errors, [])
+
+
+class StudentFlowTests(BrowserTestCase):
+    def test_students_to_a_class_to_a_profile_on_a_phone(self):
+        page = self.page_for(PHONE)
+        self.sign_in(page, "bursar")
+        self.go(page, "/students/")
+
+        page.locator("#hub-class").select_option(label="JSS 1A (12)")
+        page.get_by_role("button", name="Next").click()
+        page.wait_for_url("**/students/find/**")
+        self.assertIn("12 students", page.locator("#class-heading + p").inner_text())
+
+        page.locator(".list-row").first.click()
+        page.wait_for_url("**/students/*/")
+        self.assertTrue(page.get_by_role("link", name="Record Payment").is_visible())
+        self.assertLessEqual(page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        ), 0)
         self.assertEqual(page.script_errors, [])

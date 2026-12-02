@@ -47,6 +47,7 @@ class FamilyListView(ViewFamiliesMixin, ListView):
             families = families.filter(
                 Q(name__icontains=query)
                 | Q(family_code__icontains=query)
+                | Q(contact_name__icontains=query)
                 | Q(contact_phone__icontains=query)
             )
         return families
@@ -54,6 +55,14 @@ class FamilyListView(ViewFamiliesMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["query"] = self.request.GET.get("q", "").strip()
+        # What each family on this page owes, for the phone's cards: one batch.
+        from .balances import owed_by_family
+
+        balances = owed_by_family(context["families"])
+        context["family_cards"] = [balances[family.pk] for family in context["families"]]
+        context["first_owing"] = next(
+            (card.family.pk for card in context["family_cards"] if card.total_owed), None
+        )
         context["page_title"] = "Families"
         return context
 

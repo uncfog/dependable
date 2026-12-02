@@ -43,7 +43,20 @@
       <p class="note-banner">Copy the amount, date and bank reference from the parent's transfer. It waits for a check before it counts.</p>
     {% endif %}
 
-    <div>
+    {% if position_student and not form.instance.pk %}
+      {# On a phone, the chosen child as a card; the picker stays in the form, hidden. #}
+      <div class="paying-for lg:hidden">
+        <span class="avatar avatar-sm bg-mint-soft" aria-hidden="true">{{ position_student.initials }}</span>
+        <span class="min-w-0 flex-1">
+          <span class="section-label block p-0 text-[11px]">Paying for</span>
+          <span class="row-title truncate">{{ position_student.full_name }} &middot; {{ position_student.school_class.display_name }}</span>
+          {% if position %}<span class="row-meta"><span class="numeric">{{ position_student.admission_number }}</span> &middot; balance <b class="numeric text-ink-900">{{ position.total_owed|naira }}</b></span>{% endif %}
+        </span>
+        <a href="{% url 'payments:new' %}" class="auth-link px-1 py-3 text-sm">Change</a>
+      </div>
+    {% endif %}
+
+    <div class="{% if position_student and not form.instance.pk %}max-lg:hidden{% endif %}">
       {% include "partials/_field.html" with field=form.student %}
       {% comment %} Filled from a search as they type, by the script below. An
          admission number or a surname both find the child. {% endcomment %}
@@ -300,7 +313,11 @@
     function refreshConfirm() {
       var confirming = !!(confirm && confirm.checked);
       if (button) {
-        button.textContent = button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');
+        // Confirming says what it records: "Record ₦45,000", as the redesign draws it.
+        var paying = amount ? parseFloat(amount.value) || 0 : 0;
+        button.textContent = confirming && paying
+          ? 'Record ' + naira(paying)
+          : button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');
       }
       if (note) {
         note.textContent = confirming
@@ -330,10 +347,31 @@
         var share = parseFloat(chip.getAttribute('data-amount-share'));
         amount.value = (Math.round(owes * share * 100) / 100).toString();
         refreshFigures();
+        refreshConfirm();
       });
     }
 
     if (amount) amount.addEventListener('input', refreshFigures);
+    if (amount) amount.addEventListener('input', refreshConfirm);
+
+    // The reference is a different thing for each way of paying.
+    var referenceLabel = document.querySelector('label[for="{{ form.reference.id_for_label }}"]');
+    var REFERENCE_LABELS = {
+      cash: 'Receipt book no. (optional)',
+      transfer: 'Session ID / bank reference',
+      pos: 'RRN / POS reference',
+      other: 'Reference (optional)'
+    };
+    function refreshReference() {
+      var picked = document.querySelector('input[name="method"]:checked');
+      if (referenceLabel && picked && REFERENCE_LABELS[picked.value]) {
+        referenceLabel.firstChild.textContent = REFERENCE_LABELS[picked.value] + ' ';
+      }
+    }
+    document.querySelectorAll('input[name="method"]').forEach(function (radio) {
+      radio.addEventListener('change', refreshReference);
+    });
+    refreshReference();
     if (confirm) confirm.addEventListener('change', refreshConfirm);
     if (file) {
       file.addEventListener('change', function () {

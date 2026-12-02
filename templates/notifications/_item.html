@@ -1,13 +1,28 @@
-{% comment %}One notification: opened through notifications:open, which marks it read.{% endcomment %}
+{% comment %}
+One notification: opened through notifications:open, which marks it read. A tinted
+tile says what kind of news it is -- money waiting (amber), money in (green), a
+voided payment (red), a reminder (amber calendar), the account and the school (blue).
+{% endcomment %}
+{% with kind=notification.kind %}
 <li class="notice{% if not notification.read_at %} notice-unread{% endif %}">
   <a href="{% url 'notifications:open' notification.pk %}" class="notice-link">
     <span class="notice-dot" aria-hidden="true"></span>
-    <span class="min-w-0">
-      <span class="notice-title">{% if not notification.read_at %}<span class="sr-only">Unread: </span>{% endif %}{{ notification.title }}</span>
-      {% if notification.body %}<span class="notice-body">{{ notification.body }}</span>{% endif %}
-      <span class="notice-meta">
-        {% if notification.is_reminder %}Reminder &middot; {% endif %}<time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|timesince }} ago</time>
+    <span class="notice-icon {% if kind == 'payment_waiting' or kind == 'reminder_unchecked' %}tone-amber{% elif kind == 'payment_recorded' or kind == 'payment_checked' %}tone-green{% elif kind == 'payment_voided' %}tone-red{% elif notification.is_reminder %}tone-amber{% else %}tone-blue{% endif %}" aria-hidden="true">
+      <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        {% if kind == 'payment_waiting' or kind == 'reminder_unchecked' %}<path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"/>
+        {% elif kind == 'payment_recorded' or kind == 'payment_checked' %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+        {% elif kind == 'payment_voided' %}<path d="M6 6l12 12M18 6 6 18"/>
+        {% elif notification.is_reminder %}<path d="M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"/>
+        {% else %}<path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/>{% endif %}
+      </svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="flex items-baseline justify-between gap-3">
+        <span class="notice-title">{% if not notification.read_at %}<span class="sr-only">Unread: </span>{% endif %}{{ notification.title }}</span>
+        <span class="notice-meta notice-when">{% if notification.is_reminder %}Reminder &middot; {% endif %}<time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|timesince }} ago</time></span>
       </span>
+      {% if notification.body %}<span class="notice-body">{{ notification.body }}</span>{% endif %}
     </span>
   </a>
 </li>
+{% endwith %}

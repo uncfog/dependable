@@ -1,0 +1,117 @@
+{% load money %}
+{% comment %}
+The Students hub on a phone, as the redesign draws it: the term at a glance, Find a
+student (by name, or pick a class and go Next), who needs attention, three short
+lists, and the ways to add students. The full table is "View all" (?all=1) and stays
+the desktop view. Figures from students.overview.student_overview.
+{% endcomment %}
+<div class="space-y-3.5 lg:hidden">
+  <section class="page-hero flex items-center justify-between gap-3" aria-label="This term">
+    <div class="min-w-0">
+      <p class="page-hero-label">{% if hub.term %}{{ hub.term.name }}{% else %}This term{% endif %}</p>
+      <p class="page-hero-figure">{{ hub.student_total }} student{{ hub.student_total|pluralize }}</p>
+      <p class="text-[13px] text-panel-muted"><b class="text-white">{{ hub.owing_count }} still owing</b> &middot; {{ hub.paid_count }} fully paid</p>
+    </div>
+  </section>
+
+  <section class="card p-4" aria-labelledby="find-heading">
+    <h2 id="find-heading" class="card-heading">Find a student</h2>
+    <form method="get" action="{% url 'students:find' %}" role="search">
+      <label for="hub-q" class="sr-only">Student name or parent's name</label>
+      <input id="hub-q" name="q" class="field-input" placeholder="Student name or parent's name" autocomplete="off">
+    </form>
+    <form method="get" action="{% url 'students:find' %}" class="mt-2.5 flex gap-2">
+      <label for="hub-class" class="sr-only">Select class</label>
+      <select id="hub-class" name="class" class="field-input flex-1">
+        <option value="">Select class</option>
+        {% for group in hub.class_groups %}
+          <optgroup label="{{ group.label }}">
+            {% for klass in group.classes %}<option value="{{ klass.pk }}">{{ klass.display_name }} ({{ klass.roll }})</option>{% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">Next</button>
+    </form>
+  </section>
+
+  {% url 'reports:index' as reports_url %}
+  {% if reports_url in nav_hrefs %}
+    <a href="{% url 'reports:by_class' %}" class="method-row">
+      <span class="tile-icon">
+        <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>
+      </span>
+      <span class="min-w-0 flex-1"><span class="row-title">Fee collection by class</span></span>
+      {% include "partials/_chevron.html" %}
+    </a>
+  {% endif %}
+
+  {% if hub.needs_attention %}
+    {% with row=hub.needs_attention %}
+      <section class="card p-4" aria-labelledby="attention-heading">
+        <div class="flex items-baseline justify-between">
+          <h2 id="attention-heading" class="card-heading mb-0">Needs attention</h2>
+          <span class="text-xs font-semibold text-ink-600">Most owed</span>
+        </div>
+        <a href="{% url 'students:student_detail' row.student.pk %}" class="list-row border-b-0 pb-0">
+          <span class="min-w-0 flex-1">
+            <span class="row-title">{{ row.student.full_name }}</span>
+            <span class="row-meta">{{ row.student.school_class.display_name }} &middot; {{ row.student.admission_number }}{% if row.position.arrears_outstanding %} &middot; owing from earlier terms{% endif %}</span>
+          </span>
+          <span class="text-right">
+            <span class="numeric block text-sm font-extrabold text-overdue-strong">{{ row.owed|naira }}</span>
+            <span class="block text-[11px] font-semibold text-ink-600">{{ row.position.pill_label }}</span>
+          </span>
+        </a>
+      </section>
+    {% endwith %}
+  {% endif %}
+
+  <section class="card overflow-hidden" aria-label="Students">
+    <nav class="pill-tabs m-3 mb-0" aria-label="Show">
+      <a href="?tab=recent" class="pill-tab"{% if hub_tab == "recent" %} aria-current="true"{% endif %}>Recent</a>
+      <a href="?tab=owing" class="pill-tab"{% if hub_tab == "owing" %} aria-current="true"{% endif %}>Owing</a>
+      {% if "view_families" in capabilities %}<a href="?tab=families" class="pill-tab"{% if hub_tab == "families" %} aria-current="true"{% endif %}>Families</a>{% endif %}
+    </nav>
+    <div class="px-4">
+      {% if hub_tab == "families" %}
+        {% for fam in hub.family_rows %}
+          <a href="{% url 'families:detail' fam.family.pk %}" class="list-row">
+            <span class="avatar avatar-sm" aria-hidden="true">{{ fam.family.name|slice:":2"|upper }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="row-title truncate">{{ fam.family.name }}</span>
+              <span class="row-meta">{{ fam.child_count }} child{{ fam.child_count|pluralize:"ren" }}</span>
+            </span>
+            {% if fam.total_owed %}<span class="numeric text-sm font-extrabold text-overdue-strong">{{ fam.total_owed|naira }}</span>{% else %}<span class="text-sm font-bold tone-text-paid">Paid</span>{% endif %}
+          </a>
+        {% empty %}
+          <p class="py-5 text-sm text-ink-600">No families yet.</p>
+        {% endfor %}
+      {% else %}
+        {% if hub_tab == "owing" %}{% with rows=hub.owing_top %}{% include "students/_student_rows.html" with empty="Nobody owes this term." show_class=True %}{% endwith %}
+        {% else %}{% with rows=hub.recent %}{% include "students/_student_rows.html" with empty="No students yet." show_class=True %}{% endwith %}{% endif %}
+      {% endif %}
+    </div>
+    <a href="?all=1" class="block border-t border-ink-200 px-4 py-3 text-center text-sm font-bold auth-link">View all</a>
+  </section>
+
+  {% if "manage_students" in capabilities %}
+    <h2 class="section-label">Add students</h2>
+    <div class="space-y-2.5">
+      <a href="{% url 'students:student_create' %}" class="method-row">
+        <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M19 8v6M16 11h6"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="row-title">Add one student</span><span class="row-meta">Name, class, parent phone and fees</span></span>
+        {% include "partials/_chevron.html" %}
+      </a>
+      <a href="{% url 'students:student_import' %}" class="method-row">
+        <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="row-title">Bulk import</span><span class="row-meta">Upload a class list from Excel or CSV</span></span>
+        {% include "partials/_chevron.html" %}
+      </a>
+      <a href="{% url 'students:promote' %}" class="method-row">
+        <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="row-title">Promote a class</span><span class="row-meta">Move a whole class up at session end</span></span>
+        {% include "partials/_chevron.html" %}
+      </a>
+    </div>
+  {% endif %}
+</div>

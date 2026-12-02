@@ -73,3 +73,56 @@ def summary_for(family) -> FamilySummary:
 def _unallocated(family) -> Decimal:
     received = PaymentTransaction.objects.filter(family=family, status=PaymentStatus.CONFIRMED)
     return sum((txn.unallocated for txn in received), ZERO)
+
+
+@dataclass(frozen=True)
+class FamilyBalance:
+    """One family's children and what they owe, for a list of families."""
+
+    family: object
+    children: tuple[ChildRow, ...]
+
+    @property
+    def total_owed(self) -> Decimal:
+        return sum((row.position.total_owed for row in self.children), ZERO)
+
+    @property
+    def child_count(self) -> int:
+        return len(self.children)
+
+
+def owed_by_family(families) -> dict:
+    """What each family in ``families`` owes, worked out in one batch.
+
+    The list screens' version of :func:`summary_for`: the same positions, from one
+    ``fees.load`` over every child on the page rather than one per family, so a
+    page of twenty-five families costs the same as a page of two. Scoped by the
+    tenant managers: a child the caller cannot see is not counted. Returns
+    ``{family_id: FamilyBalance}``, children in roster order.
+    """
+    families = list(families)
+    if not families:
+        return {}
+    memberships = list(
+        FamilyMembership.objects.filter(
+            family__in=families, ended_at__isnull=True
+        ).order_by("student__last_name", "student__first_name")
+    )
+    students = list(
+        Student.objects.filter(pk__in={m.student_id for m in memberships}).select_related(
+            "school_class", "branch"
+        )
+    )
+    by_id = {student.pk: student for student in students}
+    schedule = fees.load(students)
+    rows: dict = {family.pk: [] for family in families}
+    for membership in memberships:
+        student = by_id.get(membership.student_id)
+        if student is not None:
+            rows[membership.family_id].append(
+                ChildRow(membership, student, schedule.position_for(student))
+            )
+    return {
+        family.pk: FamilyBalance(family=family, children=tuple(rows[family.pk]))
+        for family in families
+    }

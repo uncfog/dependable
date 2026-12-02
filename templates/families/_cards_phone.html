@@ -1,0 +1,64 @@
+{% load money %}
+{% comment %}
+Families on a phone, as the redesign draws them: one card per family with what its
+children owe, opening to each child and the family's payment. The desktop table is
+hidden below lg. Takes `family_cards` (families.balances.FamilyBalance) and
+`first_owing`, the family shown open.
+{% endcomment %}
+<div class="space-y-3 lg:hidden">
+  <form method="get" role="search">
+    <label for="family-q" class="sr-only">Search parent name or phone</label>
+    <input id="family-q" type="search" name="q" value="{{ query }}" class="field-input" placeholder="Parent name or phone">
+  </form>
+  <p class="px-1 text-sm text-ink-600">
+    {{ paginator.count }} famil{{ paginator.count|pluralize:"y,ies" }}
+    &middot; children sharing a parent phone are grouped
+  </p>
+
+  {% for card in family_cards %}
+    <details class="family-card"{% if card.family.pk == first_owing %} open{% endif %}>
+      <summary class="flex cursor-pointer items-center gap-3 p-4">
+        <span class="avatar bg-mint-soft" aria-hidden="true">{{ card.family.name|slice:":2"|upper }}</span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title truncate text-base">{{ card.family.name }}</span>
+          <span class="row-meta">{% if card.family.contact_name %}{{ card.family.contact_name }} &middot; {% endif %}{{ card.child_count }} child{{ card.child_count|pluralize:"ren" }}</span>
+        </span>
+        {% if card.total_owed %}
+          <span class="numeric text-base font-extrabold tone-text-overdue">{{ card.total_owed|naira }}</span>
+        {% elif card.child_count %}
+          <span class="text-base font-bold tone-text-paid">Paid</span>
+        {% endif %}
+      </summary>
+      <div class="space-y-2 px-4 pb-4">
+        {% for child in card.children %}
+          <a href="{% url 'students:student_detail' child.student.pk %}" class="family-child">
+            <span class="truncate">{{ child.student.first_name }} &middot; {{ child.student.school_class.display_name }}</span>
+            {% if child.position.total_owed %}
+              <span class="numeric font-extrabold tone-text-overdue">{{ child.position.total_owed|naira }}</span>
+            {% else %}
+              <span class="font-bold tone-text-paid">Paid</span>
+            {% endif %}
+          </a>
+        {% empty %}
+          <p class="text-sm text-ink-600">No children linked yet.</p>
+        {% endfor %}
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <a href="{% url 'families:detail' card.family.pk %}" class="btn btn-full bg-mint-soft text-sm text-mint-ink hover:bg-mint-soft">Open family</a>
+          {% if "record_payments" in capabilities and card.child_count %}
+            <a href="{% url 'payments:shared_record' %}?family={{ card.family.pk }}" class="btn btn-primary btn-full text-sm">Record payment</a>
+          {% endif %}
+        </div>
+      </div>
+    </details>
+  {% empty %}
+    <p class="card p-5 text-sm text-ink-600">{% if query %}No family matches that.{% else %}No families yet.{% endif %}</p>
+  {% endfor %}
+
+  {% if page_obj.has_other_pages %}
+    <nav class="flex items-center justify-between pt-1 text-sm" aria-label="Pages">
+      {% if page_obj.has_previous %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" class="auth-link">Previous</a>{% else %}<span></span>{% endif %}
+      <span class="text-ink-600">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}" class="auth-link">Next</a>{% else %}<span></span>{% endif %}
+    </nav>
+  {% endif %}
+</div>

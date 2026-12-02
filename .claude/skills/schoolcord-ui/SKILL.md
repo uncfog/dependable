@@ -80,6 +80,27 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 - **Older patterns that still apply:** `.card`, `.btn` / `.btn-primary` / `.btn-secondary` / `.btn-ghost`, `.field-label` / `.field-input` / `.field-error`, `.status-pill`, `.table-cards` (tables become cards below `sm`), `data-filter-sheet` for phone filter panels, and `datepicker.js` for dates.
 - **Create sheet** (a bottom sheet with a segmented control): show only the records the account may create. Today that is Record a payment. Add a segment only when its flow exists.
 
+### Phone flows (follow the prototype's structure, not only its look)
+
+Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
+- **Students** (`students:student_list`, plain roster only): the hub in `students/_hub.html`.
+  - It holds a term banner, "Find a student" (a search, or a class select then Next, both going to `students:find`), Fee collection by class, Needs attention, Recent / Owing / Families tabs, and Add students.
+  - Any filter, `page` or `?all=1` shows the table on phones too: that is "View all".
+  - The data comes from `apps/students/overview.py`, one `fees.load()`. The query count must stay flat.
+- **Find a student** (`students:find`): class chips grouped by level, with rolls. The chosen class's students show Owing / Paid, and each opens the profile. The search matches names, admission number and parent name.
+- **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on Find a student.
+- **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
+- **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
+- **Record a payment form:** a "Paying for" card when a student is chosen, the reference label follows the method, and confirming reads "Record ₦X".
+- **Promote a class** (`students:promote`, `manage_students`): pick a class, check the suggested next class (or Graduated), untick anyone repeating, confirm. The rules are in `apps/students/promotion.py`; don't bypass them:
+  - It runs only when the campus's **1st Term is current**. Class-per-term records follow a student's class for the current term only, so promoting earlier would re-price the term that is ending.
+  - Each child moves at most once per term (`PromotionMove` is unique per student and term).
+  - The destination must be at the same campus. The whole promotion is all-or-nothing and audit-logged.
+  - Graduating marks students Graduated and removes their new-term enrolment. Anyone with a payment or adjustment in that term is refused.
+  - Unpaid fees carry over automatically as arrears.
+  - Undo (`students:promote_undo`) works while the term is current and nobody in the promotion has changed since.
+- **No parent-reminder buttons** on these screens (the owner's decision). The personal "Remind me" stays.
+
 ## 6. What exists and what does not
 
 **Built** (link where the role gets them): Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Outstanding, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
@@ -87,7 +108,7 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SCHOOLCORD; the owner dropped it for now.
 - Bank-statement bulk import, payment plans (instalments), WAEC result-checker PINs, the fee recovery calculator, and plan upgrade from the phone.
-- Promote a class, the bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
+- The bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
 - Attendance, grades, exams, assignments, library, gallery, events, notices, a calendar, and profile photos.
 
 **Nav entry with no app:** Plans & Billing (`billing:index`) for the platform owner shows as disabled. Leave it until billing exists.

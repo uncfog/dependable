@@ -10,6 +10,8 @@
 {% endblock %}
 
 {% block content %}
+  {% include "families/_cards_phone.html" %}
+  <div class="max-lg:hidden">
   <form method="get" class="card mb-5 flex flex-wrap items-end gap-3 p-4 sm:p-5">
     <div class="min-w-48 flex-1">
       <label for="family-search" class="field-label">Search</label>
@@ -70,4 +72,5 @@
       </p>
     </div>
   {% endif %}
+  </div>
 {% endblock %}

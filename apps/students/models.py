@@ -233,3 +233,79 @@ class Student(BranchScopedModel):
                 )
         if self.date_of_birth and self.date_of_birth > timezone.localdate():
             raise ValidationError({"date_of_birth": "That date is in the future."})
+
+
+class ClassPromotion(BranchScopedModel):
+    """One class moved up at the start of a session: who moved, to where, by whom.
+
+    Made in the campus's 1st Term, after it has become current, so the class each
+    child was billed through for the session that ended stays as it was (see
+    :mod:`apps.fees.enrolment`). ``to_class`` empty means the students graduated.
+    Undone by :func:`apps.students.promotion.undo` while the term is still current;
+    the record stays, marked undone, and its moves are removed.
+    """
+
+    term = models.ForeignKey(
+        "fees.Term", on_delete=models.PROTECT, related_name="class_promotions"
+    )
+    from_class = models.ForeignKey(
+        "academics.Class", on_delete=models.PROTECT, related_name="promotions_out"
+    )
+    to_class = models.ForeignKey(
+        "academics.Class", on_delete=models.PROTECT, related_name="promotions_in",
+        null=True, blank=True,
+    )
+    moved_count = models.PositiveIntegerField(default=0)
+    kept_back_count = models.PositiveIntegerField(default=0)
+    promoted_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+    undone_at = models.DateTimeField(null=True, blank=True)
+    undone_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+
+    class Meta(BranchScopedModel.Meta):
+        abstract = False
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        to = self.to_class.display_name if self.to_class_id else "graduated"
+        return f"{self.from_class.display_name} → {to} ({self.term})"
+
+    @property
+    def graduated(self) -> bool:
+        return self.to_class_id is None
+
+
+class PromotionMove(BranchScopedModel):
+    """One child moved by a :class:`ClassPromotion`.
+
+    At most one per child per term: a child already moved this session is never
+    moved again by accident, however many times the button is pressed.
+    """
+
+    promotion = models.ForeignKey(
+        ClassPromotion, on_delete=models.CASCADE, related_name="moves"
+    )
+    term = models.ForeignKey("fees.Term", on_delete=models.PROTECT, related_name="+")
+    student = models.ForeignKey(
+        Student, on_delete=models.PROTECT, related_name="promotion_moves"
+    )
+    from_class = models.ForeignKey(
+        "academics.Class", on_delete=models.PROTECT, related_name="+"
+    )
+    to_class = models.ForeignKey(
+        "academics.Class", on_delete=models.PROTECT, related_name="+",
+        null=True, blank=True,
+    )
+
+    class Meta(BranchScopedModel.Meta):
+        abstract = False
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "term"], name="one_promotion_per_student_per_term"
+            )
+        ]

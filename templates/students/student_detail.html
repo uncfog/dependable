@@ -9,8 +9,10 @@
   </p>
 {% endblock %}
 
+{% block back_href %}{% if student.school_class_id %}{% url 'students:find' %}?class={{ student.school_class_id }}{% else %}{% url 'students:student_list' %}{% endif %}{% endblock %}
+
 {% block page_actions %}
-  <a href="{% url 'students:student_list' %}" class="btn btn-ghost text-sm">
+  <a href="{% url 'students:student_list' %}" class="btn btn-ghost text-sm max-lg:hidden">
     <span class="hidden sm:inline">Back to roster</span>
     <span class="sm:hidden">Back</span>
   </a>
@@ -35,12 +37,13 @@
     </a>
   </div>
 {% endif %}
+{% include "students/_profile_phone.html" %}
 <div class="grid gap-5 lg:grid-cols-3">
 
   {# ===== Left: who they are ============================================== #}
   <div class="space-y-5 lg:col-span-2">
 
-    <section class="card overflow-hidden">
+    <section class="card overflow-hidden max-lg:hidden">
       <div class="flex items-center gap-4 border-b border-ink-200 px-5 py-4">
         <span class="grid size-12 shrink-0 place-items-center rounded-lg bg-brand-100
                      text-base font-semibold text-brand-800" aria-hidden="true">
@@ -108,7 +111,7 @@
       </dl>
     </section>
 
-    <section class="card overflow-hidden">
+    <section class="card overflow-hidden max-lg:hidden">
       <div class="border-b border-ink-200 px-5 py-3">
         <h2 class="text-sm font-semibold text-ink-900">Parent / guardian</h2>
       </div>
@@ -168,7 +171,7 @@
        The slot the students branch left for payments, now filled. The table
        is the shared partial, so this card and the full history screen can
        never show the same money two different ways. {% endcomment %}
-    <section class="card overflow-hidden">
+    <section class="card overflow-hidden max-lg:hidden">
       <div class="flex items-center justify-between gap-3 border-b border-ink-200 px-5 py-3">
         <h2 class="text-sm font-semibold text-ink-900">Payment history</h2>
         <div class="flex gap-2">
@@ -196,7 +199,7 @@
 
   {# ===== Right: what they owe ============================================ #}
   <div class="space-y-5">
-    <section class="card overflow-hidden">
+    <section class="card overflow-hidden max-lg:hidden">
       <div class="border-b border-ink-200 px-5 py-3">
         <h2 class="text-sm font-semibold text-ink-900">Fee position</h2>
         <p class="mt-0.5 text-xs text-ink-500">
@@ -336,7 +339,7 @@
     same at a desk and on a phone. Voided adjustments stay visible, struck through.
     {% endcomment %}
     {% if statement %}
-      <section class="card overflow-hidden">
+      <section class="card overflow-hidden scroll-mt-24" id="fee-history">
         <div class="flex items-center justify-between gap-3 border-b border-ink-200 px-5 py-3">
           <h2 class="text-sm font-semibold text-ink-900">Fee history</h2>
           {% if "manage_fees" in capabilities %}
