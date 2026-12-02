@@ -31,7 +31,8 @@ class StudentsHubTests(PaymentsTestCase):
             owing = balances.outstanding()
         self.assertEqual(hub["owing_count"], len(owing))
         self.assertEqual(hub["paid_count"], 1)
-        self.assertEqual(hub["needs_attention"].student, owing[0].student)
+        self.assertNotContains(response, "Needs attention")
+        self.assertNotContains(response, "Select class")
 
     def test_a_search_or_view_all_shows_the_table_instead(self):
         self.client.force_login(self.principal)
@@ -153,3 +154,21 @@ class FamilyBalanceTests(PaymentsTestCase):
         self.assertEqual(result[family.pk].child_count, 2)
         self.assertEqual(result[empty.pk].child_count, 0)
         self.assertEqual(owed_by_family([]), {})
+
+
+class FindSearchModeTests(PaymentsTestCase):
+    url = reverse("students:find")
+
+    def test_search_is_separate_from_class_lists(self):
+        self.client.force_login(self.principal)
+        response = self.client.get(self.url, {"q": ""})
+
+        self.assertTrue(response.context["searching"])
+        self.assertEqual(response.context["class_groups"], [])
+        self.assertEqual(response.context["rows"], [])
+        self.assertNotContains(response, "pick-heading")
+
+        response = self.client.get(self.url)
+        self.assertFalse(response.context["searching"])
+        self.assertContains(response, "pick-heading")
+        self.assertNotContains(response, 'id="find-q"')

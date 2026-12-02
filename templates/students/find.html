@@ -1,31 +1,36 @@
 {% extends "base.html" %}
 
 {% comment %}
-Find a student: search by the child's or the parent's name, or pick a class and see
-who in it owes. Each row opens the student's profile. Reached from the Students hub
-on a phone (Find a student, or Select class then Next). One fee lookup for whichever
-students are shown -- see students.views.StudentFindView.
+Two separate flows from the Students hub. Find a student (?q=): search by the child's
+or the parent's name. Class lists (no q): pick a class and see who in it owes. Each
+row opens the student's profile. One fee lookup for whichever students are shown --
+see students.views.StudentFindView.
 {% endcomment %}
 
 {% block back_href %}{% url 'students:student_list' %}{% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-3.5">
-  <form method="get" role="search">
+  {% if searching %}
+  <form method="get" role="search" class="flex gap-2">
     <label for="find-q" class="sr-only">Student name or parent's name</label>
-    <input id="find-q" name="q" value="{{ query }}" class="field-input" placeholder="Student name or parent's name" autocomplete="off">
+    <input id="find-q" name="q" value="{{ query }}" class="field-input flex-1" placeholder="Student name or parent's name" autocomplete="off" required{% if not query %} autofocus{% endif %}>
+    <button type="submit" class="btn btn-primary">Next</button>
   </form>
 
   {% if query %}
     <section class="card overflow-hidden" aria-labelledby="results-heading">
       <div class="flex items-center justify-between gap-3 border-b border-ink-200 px-4 py-3.5">
         <h2 id="results-heading" class="text-lg font-extrabold text-ink-900">Results for &ldquo;{{ query }}&rdquo;</h2>
-        <a href="{% url 'students:find' %}" class="auth-link text-sm">Clear</a>
+        <a href="{% url 'students:find' %}?q=" class="auth-link text-sm">Clear</a>
       </div>
       <div class="px-4">
         {% include "students/_student_rows.html" with empty="No student or parent matches that." show_class=True %}
       </div>
     </section>
+  {% else %}
+    <p class="px-1 text-sm text-ink-600">Type a student's name, admission number or parent's name, then tap Next.</p>
+  {% endif %}
   {% else %}
     <section class="card p-4" aria-labelledby="pick-heading">
       <div class="flex items-baseline justify-between gap-3">

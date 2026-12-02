@@ -925,7 +925,6 @@ def quick_access(request) -> list[dict]:
 #: day's actions; the round ones below are the rest of the school at a glance,
 #: ending in All services. Every tile is offered only where the sidebar would be.
 PHONE_ACTIONS = (
-    ("Record", "payments:new", "M12 5v14M5 12h14M4 4h16v16H4z"),
     ("Students", "students:student_list",
      "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"
      "M21 20v-1a4 4 0 0 0-3-3.9"),
@@ -938,7 +937,6 @@ PHONE_SERVICES = (
     ("Outstanding", "payments:outstanding", "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"),
     ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
     ("Daily payments", "payments:daily", "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4"),
-    ("Family payments", "payments:shared_list", "M4 7.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h10M15.5 13h.01"),
     ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
     ("Staff & Roles", "staff:list", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"),
     ("Fee list", "fees:structure_list", "M3 7h18v12H3zM3 11h18M7 15h3"),

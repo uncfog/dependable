@@ -1,8 +1,8 @@
 {% load money %}
 {% comment %}
-The Students hub on a phone, as the redesign draws it: the term at a glance, Find a
-student (by name, or pick a class and go Next), who needs attention, three short
-lists, and the ways to add students. The full table is "View all" (?all=1) and stays
+The Students hub on a phone: the term at a glance, Find a student (a name, then
+Next), Class lists (pick a class, a separate flow), three short lists, and the ways
+to add students. The full table is "View all" (?all=1) and stays
 the desktop view. Figures from students.overview.student_overview.
 {% endcomment %}
 <div class="space-y-3.5 lg:hidden">
@@ -16,23 +16,20 @@ the desktop view. Figures from students.overview.student_overview.
 
   <section class="card p-4" aria-labelledby="find-heading">
     <h2 id="find-heading" class="card-heading">Find a student</h2>
-    <form method="get" action="{% url 'students:find' %}" role="search">
+    <form method="get" action="{% url 'students:find' %}" role="search" class="flex gap-2">
       <label for="hub-q" class="sr-only">Student name or parent's name</label>
-      <input id="hub-q" name="q" class="field-input" placeholder="Student name or parent's name" autocomplete="off">
-    </form>
-    <form method="get" action="{% url 'students:find' %}" class="mt-2.5 flex gap-2">
-      <label for="hub-class" class="sr-only">Select class</label>
-      <select id="hub-class" name="class" class="field-input flex-1">
-        <option value="">Select class</option>
-        {% for group in hub.class_groups %}
-          <optgroup label="{{ group.label }}">
-            {% for klass in group.classes %}<option value="{{ klass.pk }}">{{ klass.display_name }} ({{ klass.roll }})</option>{% endfor %}
-          </optgroup>
-        {% endfor %}
-      </select>
+      <input id="hub-q" name="q" class="field-input flex-1" placeholder="Student name or parent's name" autocomplete="off" required>
       <button type="submit" class="btn btn-primary">Next</button>
     </form>
   </section>
+
+  <a href="{% url 'students:find' %}" class="method-row">
+    <span class="tile-icon">
+      <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+    </span>
+    <span class="min-w-0 flex-1"><span class="row-title">Class lists</span><span class="row-meta">Pick a class to see its students</span></span>
+    {% include "partials/_chevron.html" %}
+  </a>
 
   {% url 'reports:index' as reports_url %}
   {% if reports_url in nav_hrefs %}
@@ -43,27 +40,6 @@ the desktop view. Figures from students.overview.student_overview.
       <span class="min-w-0 flex-1"><span class="row-title">Fee collection by class</span></span>
       {% include "partials/_chevron.html" %}
     </a>
-  {% endif %}
-
-  {% if hub.needs_attention %}
-    {% with row=hub.needs_attention %}
-      <section class="card p-4" aria-labelledby="attention-heading">
-        <div class="flex items-baseline justify-between">
-          <h2 id="attention-heading" class="card-heading mb-0">Needs attention</h2>
-          <span class="text-xs font-semibold text-ink-600">Most owed</span>
-        </div>
-        <a href="{% url 'students:student_detail' row.student.pk %}" class="list-row border-b-0 pb-0">
-          <span class="min-w-0 flex-1">
-            <span class="row-title">{{ row.student.full_name }}</span>
-            <span class="row-meta">{{ row.student.school_class.display_name }} &middot; {{ row.student.admission_number }}{% if row.position.arrears_outstanding %} &middot; owing from earlier terms{% endif %}</span>
-          </span>
-          <span class="text-right">
-            <span class="numeric block text-sm font-extrabold text-overdue-strong">{{ row.owed|naira }}</span>
-            <span class="block text-[11px] font-semibold text-ink-600">{{ row.position.pill_label }}</span>
-          </span>
-        </a>
-      </section>
-    {% endwith %}
   {% endif %}
 
   <section class="card overflow-hidden" aria-label="Students">

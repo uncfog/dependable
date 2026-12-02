@@ -220,7 +220,10 @@ class PhoneHomeTests(PaymentsTestCase):
         self.assertContains(response, "Record Payment")
         self.assertContains(response, "Last transactions")
         labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertEqual(labels[:2], ["Record", "Students"])
+        self.assertEqual(labels[0], "Students")
+        self.assertNotIn("Record", labels)
+        self.assertNotIn("Family payments",
+                         [tile["label"] for tile in response.context["phone_services"]])
         self.assertEqual(response.context["phone_services"][-1]["href"],
                          reverse("core:services"))
         self.assertContains(response, "Hi, ")

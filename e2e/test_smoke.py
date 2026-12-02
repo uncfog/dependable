@@ -560,9 +560,10 @@ class StudentFlowTests(BrowserTestCase):
         self.sign_in(page, "bursar")
         self.go(page, "/students/")
 
-        page.locator("#hub-class").select_option(label="JSS 1A (12)")
-        page.get_by_role("button", name="Next").click()
+        page.get_by_role("link", name="Class lists").click()
         page.wait_for_url("**/students/find/**")
+        page.locator(".class-chip", has_text="JSS 1A").click()
+        page.wait_for_url("**/students/find/?class=*")
         self.assertIn("12 students", page.locator("#class-heading + p").inner_text())
 
         page.locator(".list-row").first.click()

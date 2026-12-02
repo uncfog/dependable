@@ -280,10 +280,12 @@ class PromotionUndoView(ManageStudentsMixin, View):
 
 
 class StudentFindView(ReadStudentsMixin, TemplateView):
-    """Find a student: pick a class and see who in it owes, or search by name.
+    """Two separate phone flows from the Students hub, on one URL.
 
-    The phone flow from the Students hub (Find a student, or Select class then
-    Next). Searches the student's names, admission number and the parent's name.
+    - Find a student (``?q=``, from the hub's search and Next): searches the
+      student's names, admission number and the parent's name.
+    - Class lists (no ``q``): pick a class and see who in it owes.
+
     One fee lookup for whichever students are shown.
     """
 
@@ -293,7 +295,8 @@ class StudentFindView(ReadStudentsMixin, TemplateView):
         from .overview import classes_with_counts, rows_for
 
         context = super().get_context_data(**kwargs)
-        groups = classes_with_counts()
+        searching = "q" in self.request.GET
+        groups = [] if searching else classes_with_counts()
         classes = [klass for group in groups for klass in group["classes"]]
         query = " ".join(self.request.GET.get("q", "").split())
         chosen = None
@@ -310,6 +313,8 @@ class StudentFindView(ReadStudentsMixin, TemplateView):
                     | Q(parent_name__icontains=word)
                 )
             students = students.order_by("last_name", "first_name")[:50]
+        elif searching:
+            students = students.none()
         else:
             wanted = self.request.GET.get("class", "")
             by_pk = {str(klass.pk): klass for klass in classes}
@@ -322,10 +327,11 @@ class StudentFindView(ReadStudentsMixin, TemplateView):
         context.update({
             "class_groups": groups,
             "chosen": chosen,
+            "searching": searching,
             "query": query,
             "rows": rows,
             "owing_count": sum(1 for row in rows if row.owes),
-            "page_title": "Find a student",
+            "page_title": "Find a student" if searching else "Class lists",
         })
         return context
 
