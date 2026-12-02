@@ -521,6 +521,24 @@ class PhoneLayoutTests(BrowserTestCase):
                 self.assertEqual(found["barWidth"], 0)
                 self.assertTrue(found["bar"], "page content shows around the bottom bar")
 
+    def test_the_notifications_panel_opens_in_front_of_the_page(self):
+        probe = """() => {
+            const panel = document.querySelector('#bell-panel');
+            const r = panel.getBoundingClientRect();
+            return [[r.left + 20, r.top + 20], [r.left + r.width / 2, r.top + r.height / 2],
+                    [r.right - 20, r.bottom - 20]]
+                .every(([x, y]) => panel.contains(document.elementFromPoint(x, y)));
+        }"""
+        self.page.emulate_media(color_scheme="dark")
+        self.sign_in(self.page, "principal")
+        for path in ("/branch/", "/students/", "/me/"):
+            with self.subTest(path=path):
+                self.go(self.page, path)
+                self.page.wait_for_load_state("load")
+                self.page.locator("[data-bell-button]").first.click()
+                self.page.locator("#bell-panel").wait_for(state="visible")
+                self.assertTrue(self.page.evaluate(probe), "the page covers the panel")
+
 
 class DeskLayoutTests(BrowserTestCase):
     def test_the_phone_only_parts_are_gone_at_a_desk(self):
