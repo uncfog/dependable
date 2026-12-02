@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 
 from apps.core.roles import Role
 
-from .models import Notification, NotificationPreference
+from .models import Notification
 
 User = get_user_model()
 
@@ -72,15 +72,10 @@ def notify(recipients: Iterable, *, kind: str, title: str, body: str = "", url: 
     if not people:
         return []
 
-    muted = {
-        pref.user_id: pref
-        for pref in NotificationPreference.objects.filter(user_id__in=seen)
-    }
+    # Everyone is told everything meant for them: there are no per-kind switches
+    # (NotificationPreference is kept, unread, so no table has to go).
     written = []
     for person in people:
-        pref = muted.get(person.pk)
-        if pref is not None and pref.is_muted(kind):
-            continue
         if dedupe_key and Notification.objects.filter(
             recipient=person, dedupe_key=dedupe_key
         ).exists():

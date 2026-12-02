@@ -1572,18 +1572,103 @@
     }
   }
 
-  function liveToast(item) {
-    var text = item.body ? item.title + '. ' + item.body : item.title;
-    var el = showToast(text, 'info');
-    if (!el || !item.url) return;
-    var message = el.querySelector('.toast-message');
-    if (!message) return;
-    var link = document.createElement('a');
-    link.href = item.url; // notifications:open, which marks it read and goes there
-    link.className = 'font-semibold underline';
-    link.textContent = 'Open';
-    message.appendChild(document.createTextNode(' '));
-    message.appendChild(link);
+  /* A new notification drops down from the top as a banner, like a phone's own:
+   * tap it to open, swipe it up or press x to put it away, or leave it and it
+   * goes after a few seconds. No permission is needed: it is part of the page. */
+  var BANNER_STAYS = 6000;
+  var BANNER_MAX = 2;
+
+  function bannerStack() {
+    var stack = document.querySelector('.live-banners');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.className = 'live-banners';
+      stack.setAttribute('role', 'status');
+      stack.setAttribute('aria-live', 'polite');
+      document.body.appendChild(stack);
+    }
+    return stack;
+  }
+
+  function liveBanner(item) {
+    var stack = bannerStack();
+    while (stack.children.length >= BANNER_MAX) stack.removeChild(stack.firstChild);
+
+    var banner = document.createElement('div');
+    banner.className = 'live-banner';
+    var open = document.createElement(item.url ? 'a' : 'div');
+    open.className = 'live-banner-body';
+    if (item.url) open.href = item.url; // notifications:open marks it read and goes there
+    var mark = document.createElement('span');
+    mark.className = 'live-banner-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+    var words = document.createElement('span');
+    words.className = 'live-banner-words';
+    var title = document.createElement('span');
+    title.className = 'live-banner-title';
+    title.textContent = item.title;
+    words.appendChild(title);
+    if (item.body) {
+      var body = document.createElement('span');
+      body.className = 'live-banner-text';
+      body.textContent = item.body;
+      words.appendChild(body);
+    }
+    open.appendChild(mark);
+    open.appendChild(words);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'live-banner-close';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    banner.appendChild(open);
+    banner.appendChild(close);
+    stack.appendChild(banner);
+
+    var timer = null;
+    function away() {
+      window.clearTimeout(timer);
+      if (banner.classList.contains('is-leaving')) return;
+      banner.classList.add('is-leaving');
+      window.setTimeout(function () {
+        if (banner.parentNode) banner.parentNode.removeChild(banner);
+      }, 250);
+    }
+    function wait() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(away, BANNER_STAYS);
+    }
+    close.addEventListener('click', away);
+    banner.addEventListener('mouseenter', function () { window.clearTimeout(timer); });
+    banner.addEventListener('mouseleave', wait);
+
+    // Swipe up to dismiss.
+    var startY = null;
+    banner.addEventListener('touchstart', function (e) {
+      startY = e.touches[0].clientY;
+      window.clearTimeout(timer);
+    }, { passive: true });
+    banner.addEventListener('touchmove', function (e) {
+      if (startY === null) return;
+      var dy = Math.min(0, e.touches[0].clientY - startY);
+      banner.style.transform = 'translateY(' + dy + 'px)';
+    }, { passive: true });
+    banner.addEventListener('touchend', function (e) {
+      if (startY === null) return;
+      var dy = e.changedTouches[0].clientY - startY;
+      startY = null;
+      if (dy < -30) { away(); return; }
+      banner.style.transform = '';
+      wait();
+    });
+
+    window.requestAnimationFrame(function () { banner.classList.add('is-in'); });
+    wait();
+    if (navigator.vibrate) {
+      try { navigator.vibrate(60); } catch (error) { /* not allowed before a tap */ }
+    }
+    return banner;
   }
 
   function initLiveNotifications() {
@@ -1616,7 +1701,7 @@
           if (!data) return;
           latest = Math.max(latest, data.latest || 0);
           bell.setAttribute('data-latest', String(latest));
-          (data.items || []).forEach(liveToast);
+          (data.items || []).forEach(liveBanner);
           setBellCount(bell, data.unread || 0);
           if (data.items && data.items.length) {
             // The panel's list is out of date now: fetch it afresh next time it opens.
