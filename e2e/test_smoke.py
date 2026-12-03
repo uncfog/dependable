@@ -616,13 +616,12 @@ class StudentFlowTests(BrowserTestCase):
         self.sign_in(page, "bursar")
         self.go(page, "/students/")
 
-        page.get_by_role("link", name="Class lists").click()
-        page.wait_for_url("**/students/find/**")
+        # The class list is on the Students screen itself.
         page.locator(".class-chip", has_text="JSS 1A").click()
-        page.wait_for_url("**/students/find/?class=*")
+        page.wait_for_url("**/students/?class=*")
         self.assertIn("12 students", page.locator("#class-heading + p").inner_text())
 
-        page.locator(".list-row").first.click()
+        page.locator("#class-lists .list-row").first.click()
         page.wait_for_url("**/students/*/")
         self.assertTrue(page.get_by_role("link", name="Record Payment").is_visible())
         self.assertLessEqual(page.evaluate(

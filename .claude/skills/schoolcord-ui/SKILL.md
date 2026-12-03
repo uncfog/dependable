@@ -83,12 +83,12 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 ### Phone flows (follow the prototype's structure, not only its look)
 
 Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
-- **Students** (`students:student_list`, plain roster only): the hub in `students/_hub.html`.
-  - It holds a term banner, "Find a student" (a search, or a class select then Next, both going to `students:find`), Fee collection by class, Needs attention, Recent / Owing / Families tabs, and Add students.
-  - Any filter, `page` or `?all=1` shows the table on phones too: that is "View all".
-  - The data comes from `apps/students/overview.py`, one `fees.load()`. The query count must stay flat.
-- **Find a student** (`students:find`): class chips grouped by level, with rolls. The chosen class's students show Owing / Paid, and each opens the profile. The search matches names, admission number and parent name.
-- **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on Find a student.
+- **Students** (`students:student_list`, plain roster only): the hub in `students/_hub.html`, kept to finding a student (the owner's decision).
+  - It holds only the term banner, "Find a student" (a name, then Next, to `students:find?q=`), the class list (`students/_class_list.html`: chips by band in number order, `?class=` picks one, its students show Owing / Paid), and Add students. No Fee collection row, no Needs attention, no Recent / Owing / Families tabs.
+  - `?class=` keeps the hub. Any filter, `page` or `?all=1` shows the table on phones too.
+  - The data comes from `apps/students/overview.py` (`student_overview` + `class_list`), one `fees.load()`. The query count must stay flat.
+- **Find a student** (`students:find`): `?q=` is the search (names, admission number, parent name). Without `q` it shows the same class list, for older links.
+- **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on the Students screen.
 - **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
 - **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
 - **Record a payment form:** a "Paying for" card when a student is chosen, the reference label follows the method, and confirming reads "Record ₦X".

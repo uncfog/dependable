@@ -32,7 +32,12 @@ class StudentsHubTests(PaymentsTestCase):
         self.assertEqual(hub["owing_count"], len(owing))
         self.assertEqual(hub["paid_count"], 1)
         self.assertNotContains(response, "Needs attention")
-        self.assertNotContains(response, "Select class")
+        # Only the term, the search and the class list (plus Add students).
+        self.assertContains(response, "Select class")
+        self.assertNotContains(response, "?tab=")
+        self.assertNotContains(response, "View all")
+        # The desktop table keeps its Fee collection row; the phone hub has none.
+        self.assertEqual(response.content.decode().count(reverse("reports:by_class")), 1)
 
     def test_a_search_or_view_all_shows_the_table_instead(self):
         self.client.force_login(self.principal)
@@ -42,27 +47,52 @@ class StudentsHubTests(PaymentsTestCase):
                 self.assertFalse(response.context["show_hub"])
                 self.assertNotIn("hub", response.context)
 
-    def test_the_owing_tab_lists_who_owes_most(self):
-        self.pay(self.ada, "40000")
+    def test_the_hub_shows_a_class_and_who_in_it_owes(self):
+        self.pay(self.ada, "50000")
         self.client.force_login(self.principal)
-        response = self.client.get(self.url, {"tab": "owing"})
+        response = self.client.get(self.url, {"class": self.jss1.pk})
 
-        rows = response.context["hub"]["owing_top"]
-        self.assertEqual(response.context["hub_tab"], "owing")
-        self.assertNotEqual(rows[0].student, self.ada)
-        self.assertEqual(rows[-1].student, self.ada)
+        self.assertTrue(response.context["show_hub"])
+        listing = response.context["class_list"]
+        self.assertEqual(listing["chosen"], self.jss1)
+        states = {row.student: row.owes for row in listing["rows"]}
+        self.assertEqual(states, {self.ada: False, self.bola: True, self.chidi: True})
+        self.assertEqual(listing["owing_count"], 2)
+        self.assertContains(response, f'href="{self.url}?class={self.jss1.pk}#class-lists"')
+        self.assertContains(response, reverse("students:student_detail", args=[self.bola.pk]))
 
-    def test_an_unknown_tab_falls_back_to_recent(self):
+    def test_the_hub_defaults_to_a_class_and_ignores_another_campus(self):
         self.client.force_login(self.principal)
-        response = self.client.get(self.url, {"tab": "bogus"})
+        response = self.client.get(self.url, {"class": self.south_p1.pk})
 
-        self.assertEqual(response.context["hub_tab"], "recent")
+        listing = response.context["class_list"]
+        self.assertIsNotNone(listing["chosen"])
+        self.assertNotEqual(listing["chosen"], self.south_p1)
+        self.assertNotIn(self.south_kid, [row.student for row in listing["rows"]])
 
-    def test_the_families_tab_is_for_those_who_may_see_families(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url)
+    def test_the_hub_costs_the_same_however_big_the_class(self):
+        self.client.force_login(self.principal)
+        url = f"{self.url}?class={self.jss1.pk}"
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        for index in range(8):
+            self.make_student(f"N/2{index:02d}", f"More{index}", "Pupil", self.jss1)
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(url)
 
-        self.assertNotContains(response, "?tab=families")
+        self.assertEqual(len(many), len(few))
+
+    def test_classes_are_in_number_order_inside_a_band(self):
+        from types import SimpleNamespace
+
+        from .overview import _class_sort_key
+
+        names = ["Primary 10", "Primary 5", "Pre-KG", "Primary 1", "JSS 1B", "JSS 1A"]
+        ordered = sorted((SimpleNamespace(display_name=n) for n in names), key=_class_sort_key)
+        self.assertEqual(
+            [k.display_name for k in ordered],
+            ["Pre-KG", "JSS 1A", "JSS 1B", "Primary 1", "Primary 5", "Primary 10"],
+        )
 
 
 class FindStudentTests(PaymentsTestCase):
@@ -127,8 +157,10 @@ class StudentProfilePhoneTests(PaymentsTestCase):
         self.assertContains(response, f'{reverse("payments:record")}?student={self.ada.pk}')
         self.assertContains(response, reverse("payments:student_history", args=[self.ada.pk]))
         self.assertContains(response, "Fee breakdown")
-        # Back goes to the student's class on Find a student.
-        self.assertContains(response, f'{reverse("students:find")}?class={self.jss1.pk}')
+        # Back goes to the student's class on the Students screen.
+        self.assertContains(
+            response, f'{reverse("students:student_list")}?class={self.jss1.pk}#class-lists'
+        )
         # The bursar may not set a discount.
         self.assertNotContains(response, reverse("fees:adjustment_create", args=[self.ada.pk]))
 

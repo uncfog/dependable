@@ -9,7 +9,7 @@
   </p>
 {% endblock %}
 
-{% block back_href %}{% if student.school_class_id %}{% url 'students:find' %}?class={{ student.school_class_id }}{% else %}{% url 'students:student_list' %}{% endif %}{% endblock %}
+{% block back_href %}{% if student.school_class_id %}{% url 'students:student_list' %}?class={{ student.school_class_id }}#class-lists{% else %}{% url 'students:student_list' %}{% endif %}{% endblock %}
 
 {% block page_actions %}
   <a href="{% url 'students:student_list' %}" class="btn btn-ghost text-sm max-lg:hidden">
