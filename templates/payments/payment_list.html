@@ -10,7 +10,6 @@
 
 {% block page_actions %}
   <a href="{% url 'payments:ledger_pdf' %}{% if download_query %}?{{ download_query }}{% endif %}" class="btn btn-secondary text-sm header-link-btn">Download</a>
-  <a href="{% url 'payments:outstanding' %}" class="btn btn-ghost text-sm max-sm:hidden">Outstanding</a>
   {% if "record_payments" in capabilities %}
     <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm max-sm:hidden">Record a payment</a>
   {% endif %}

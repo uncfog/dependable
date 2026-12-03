@@ -87,7 +87,7 @@ report is a thing you open on purpose.
           <p class="text-sm font-semibold text-ink-600">Collected</p>
           <p class="numeric mt-1 text-xl font-extrabold tone-text-paid sm:text-2xl">{{ o.collected|naira }}</p>
         </div>
-        <a href="{% url 'payments:outstanding' %}" class="card card-interactive p-4">
+        <a href="{% url 'students:student_list' %}" class="card card-interactive p-4">
           <p class="text-sm font-semibold text-ink-600">Outstanding</p>
           <p class="numeric mt-1 text-xl font-extrabold tone-text-overdue sm:text-2xl">{{ o.outstanding|naira }}</p>
         </a>

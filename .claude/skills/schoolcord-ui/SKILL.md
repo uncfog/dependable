@@ -59,7 +59,7 @@ These are `dashboard_school.html`, `dashboard_branch.html` and `dashboard_bursar
 1. **Greeting**: an initial avatar, "Hi, {first name}" and a role chip. There are no profile photos yet.
 2. **Hero card** (`.hero-card`): "Collected this term" with an eye that hides the amounts, plus an outlined "Record Payment" pill linking to `payments:new`. Below that: the collected figure, "Outstanding", a mint progress bar, and "{n}% collected · {n} receipts to check". A darker footer, "Last transactions", shows two recent payments and a "See all" link.
    - The eye is `data-amount-toggle` in `ui.js`. It toggles `amounts-hidden` on the nearest `[data-amounts]`, which swaps each `.amount-real` for its `.amount-mask`, and is remembered per device. Amounts show by default.
-3. **Action card**: four mint tiles (`.action-card` / `.action-tile` / `.action-icon`), from `PHONE_ACTIONS`.
+3. **Action card**: up to four mint tiles (`.action-card` / `.action-tile` / `.action-icon`), from `PHONE_ACTIONS`: Students, Remind, Families, Receipts.
 4. **Service grid**: round tiles (`.service-card` / `.service-tile` / `.service-icon`) from `PHONE_SERVICES`, always ending in More, which links to `core:services`.
 5. **Today's to-dos** (`.todo-card`): "Check {n} receipts" when receipts are pending, and "Remind {n} families" when students owe and messaging is permitted. The card is hidden when there is neither.
 
@@ -90,6 +90,8 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Find a student** (`students:find`): `?q=` is the search (names, admission number, parent name). Without `q` it shows the same class list, for older links.
 - **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on the Students screen.
 - **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
+- **Family profile** (`families:detail`): `families/_profile_phone.html`, laid out like the student profile: identity, navy card with what the children owe and Record family payment, tiles (Payments, Children, Add child, Edit), parent card, children rows (Remove for `manage_families`) and a payment history that merges family payments with each child's own (`FamilyDetailView` `history`). Desktop cards are `max-lg:hidden`; Add a child is shared.
+- **No Outstanding page** (the owner's decision): who owes is on the Students class list. `/payments/outstanding/` redirects there, and Families took its tile in the phone home's action card.
 - **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
 - **Record a payment form:** a "Paying for" card when a student is chosen, the reference label follows the method, and confirming reads "Record ₦X".
 - **Promote a class** (`students:promote`, `manage_students`): pick a class, check the suggested next class (or Graduated), untick anyone repeating, confirm. The rules are in `apps/students/promotion.py`; don't bypass them:
@@ -127,7 +129,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 
 ## 6. What exists and what does not
 
-**Built** (link where the role gets them): Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Outstanding, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
+**Built** (link where the role gets them): Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
 
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SCHOOLCORD; the owner dropped it for now.

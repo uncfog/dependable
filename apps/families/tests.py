@@ -190,6 +190,61 @@ class ScreenTests(FamilyTestCase):
             self.client.get(reverse("families:detail", args=[self.family.pk])), "Sade"
         )
 
+    def test_families_takes_outstandings_place_on_the_phone_home(self):
+        self.client.force_login(self.bursar)
+
+        response = self.client.get(reverse("core:bursar_dashboard"))
+
+        labels = [tile["label"] for tile in response.context["phone_actions"]]
+        self.assertIn("Families", labels)
+        self.assertNotIn("Outstanding", labels)
+        services = [tile["label"] for tile in response.context["phone_services"]]
+        self.assertNotIn("Families", services)
+
+    def test_the_profile_is_a_hub_like_the_students(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("families:detail", args=[self.family.pk]))
+
+        self.assertContains(response, 'aria-label="For this family"')
+        self.assertContains(response, 'class="hero-card"')
+        self.assertContains(response, "Owed by these children")
+        self.assertContains(
+            response, f'{reverse("payments:shared_record")}?family={self.family.pk}'
+        )
+        self.assertContains(response, reverse("families:update", args=[self.family.pk]))
+        self.assertContains(response, "Payment history")
+        self.assertContains(response, f'href="{reverse("families:list")}"')
+
+    def test_the_hub_offers_no_editing_or_recording_to_a_reader(self):
+        # A bursar records payments but does not manage families.
+        self.client.force_login(self.bursar)
+
+        response = self.client.get(reverse("families:detail", args=[self.family.pk]))
+
+        self.assertContains(response, "Record family payment")
+        self.assertNotContains(response, reverse("families:update", args=[self.family.pk]))
+        self.assertNotContains(response, "from this family")
+
+    def test_the_history_lists_family_payments_and_each_childs_own(self):
+        shared_txn = allocation.receive(
+            amount=D("10000"), date_paid=timezone.localdate(), method="cash",
+            actor=self.bursar, branch=self.north, family=self.family,
+        )
+        own = Payment.all_objects.create(
+            branch=self.north, student=self.ada, term=self.n_term, amount=D("20000")
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("families:detail", args=[self.family.pk]))
+
+        urls = [row.url for row in response.context["history"]]
+        self.assertIn(shared_txn.get_absolute_url(), urls)
+        self.assertIn(own.get_absolute_url(), urls)
+        self.assertContains(response, f"Receipt {own.receipt_number}")
+        self.assertContains(response, "not yet allocated")
+        self.assertEqual(response.context["paid_total"], D("20000"))
+
     def test_the_list_finds_by_name_or_code(self):
         self.client.force_login(self.bursar)
         url = reverse("families:list")

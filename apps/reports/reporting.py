@@ -73,8 +73,8 @@ from .structure import (
 
 ZERO = Decimal("0")
 
-#: How many students to name on the report's outstanding table. The full list
-#: lives at ``/payments/outstanding/``, paginated; a report is a summary, and
+#: How many students to name on the report's outstanding table. Everyone who
+#: owes is on the Students class list; a report is a summary, and
 #: forty pages of names printed behind it would be a roster instead.
 OUTSTANDING_LIMIT = 20
 
@@ -963,7 +963,7 @@ def _outstanding_table(students) -> Table:
         rows=tuple(rows),
         note=note,
         empty="Nobody in a priced class owes anything for the current term.",
-        link=_link("Full list", "payments:outstanding"),
+        link=_link("By class", "students:student_list"),
     )
 
 

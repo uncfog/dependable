@@ -887,7 +887,6 @@ def waiting_receipts(request) -> list:
 #: The phone overview's quick-access tiles. Each colour marks the section it opens.
 QUICK_ACCESS = (
     ("Daily payments", "payments:daily", "blue", "calendar"),
-    ("Outstanding", "payments:outstanding", "red", "alert"),
     ("Students", "students:student_list", "purple", "person"),
     ("Payments", "payments:index", "green", "lines"),
     ("Families", "families:list", "purple", "family"),
@@ -929,12 +928,11 @@ PHONE_ACTIONS = (
      "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"
      "M21 20v-1a4 4 0 0 0-3-3.9"),
     ("Remind", "messaging:fee_reminder", "M4 18l1.2-3.6A8 8 0 1 1 9 18.8L4 20zM12 8v4M12 15h.01"),
-    ("Outstanding", "payments:outstanding", "M12 8v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"),
+    ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
     ("Receipts", "payments:index", "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"),
 )
 PHONE_SERVICES = (
     ("Fees by Class", "reports:by_class", "M3 4h18v16H3zM3 10h18M9 10v10"),
-    ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
     ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
     ("Staff & Roles", "staff:list", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"),
     ("Fee list", "fees:structure_list", "M3 7h18v12H3zM3 11h18M7 15h3"),

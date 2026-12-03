@@ -1,4 +1,5 @@
-from django.urls import path
+from django.urls import path, reverse_lazy
+from django.views.generic import RedirectView
 
 from . import shared_views, views
 
@@ -14,7 +15,12 @@ urlpatterns = [
     path("daily/", views.DailyPaymentsView.as_view(), name="daily"),
     path("position/", views.StudentPositionView.as_view(), name="student_position"),
     path("students/search/", views.StudentSearchView.as_view(), name="student_search"),
-    path("outstanding/", views.OutstandingView.as_view(), name="outstanding"),
+    # The Outstanding list is gone: the Students class list shows who owes. Old
+    # links (notifications, bookmarks) land there instead.
+    path(
+        "outstanding/",
+        RedirectView.as_view(url=reverse_lazy("students:student_list"), permanent=True),
+    ),
     path(
         "student/<int:pk>/",
         views.StudentPaymentHistoryView.as_view(),

@@ -1402,7 +1402,7 @@ which keeps the history and stops the billing.
 | `/payments/` | Branch-wide list, filterable by label, status, method and date, with confirmed and pending totals for the filter. |
 | `/payments/record/` | Record a payment. Student picked by typing; balance shown beside the amount. |
 | `/payments/pending/` | The receipt queue: the slip alongside the figures it has to agree with. |
-| `/payments/outstanding/` | Who owes, most owed first, with one click to message them. |
+| `/payments/outstanding/` | Retired. Redirects to the Students screen, whose class list shows who owes. |
 | `/payments/<id>/` | One payment, its attachment, its trail, and the balance it moved. |
 | `/payments/<id>/receipt/` | A printable receipt with the running balance. |
 | `/payments/<id>/void/` | Reverse it, with a reason. |
@@ -3128,7 +3128,7 @@ and blocks the back-forward cache.
 `_resolve` marks an item active when the path starts with its href — right for
 `/students/41/` lighting up Students, wrong when one entry's href is a prefix
 of another's. Four pairs here are (`/fees/` and `/fees/terms/`, `/payments/`
-and `/payments/outstanding/`, …), so opening Terms lit Fee Structures too and
+and `/payments/family/`, …), so opening Terms lit Fee Structures too and
 read exactly like a row that had failed to clear. Signed-out pages fill `{% block anonymous_content %}` and
 skip the shell entirely.
 

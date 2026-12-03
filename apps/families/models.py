@@ -81,6 +81,24 @@ class Family(TimeStampedModel):
     def get_absolute_url(self) -> str:
         return reverse("families:detail", args=[self.pk])
 
+    @property
+    def initials(self) -> str:
+        """For the profile's avatar: "The Okonkwo family" reads as "O"."""
+        words = [w for w in self.name.split() if w.lower() not in {"the", "family"}]
+        return (words[0][:1] if words else self.name[:1] or "?").upper()
+
+    @property
+    def contact_phone_display(self) -> str:
+        from apps.students.validators import format_phone
+
+        return format_phone(self.contact_phone)
+
+    @property
+    def contact_phone_link(self) -> str:
+        from apps.students.validators import to_international
+
+        return f"tel:{to_international(self.contact_phone)}" if self.contact_phone else ""
+
 
 class FamilyMembership(BranchScopedModel):
     """A child's place in a family, for as long as it lasts.

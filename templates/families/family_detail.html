@@ -1,23 +1,27 @@
 {% extends "base.html" %}
 {% load money %}
 
+{% block back_href %}{% url 'families:list' %}{% endblock %}
+
 {% block page_subtitle %}
   {% if family.family_code %}
-    <p class="truncate text-sm text-ink-600">Family ID {{ family.family_code }}</p>
+    <p class="truncate text-sm text-ink-600 max-lg:hidden">Family ID {{ family.family_code }}</p>
   {% endif %}
 {% endblock %}
 
 {% block page_actions %}
   {% if "record_payments" in capabilities %}
-    <a href="{% url 'payments:shared_record' %}?family={{ family.pk }}" class="btn btn-primary text-sm">Record family payment</a>
+    <a href="{% url 'payments:shared_record' %}?family={{ family.pk }}" class="btn btn-primary text-sm max-lg:hidden">Record family payment</a>
   {% endif %}
   {% if "manage_families" in capabilities %}
-    <a href="{% url 'families:update' family.pk %}" class="btn btn-secondary text-sm">Edit</a>
+    <a href="{% url 'families:update' family.pk %}" class="btn btn-secondary text-sm max-lg:hidden">Edit</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
-  <div class="stat-row mb-5">
+  {% include "families/_profile_phone.html" %}
+
+  <div class="stat-row mb-5 max-lg:hidden">
     <div class="card p-5">
       <div class="text-sm font-medium text-ink-600">Owed by these children</div>
       <div class="numeric mt-2 text-3xl font-semibold {% if summary.total_owed %}text-overdue-strong{% else %}text-paid-strong{% endif %}">
@@ -37,13 +41,13 @@
   </div>
 
   {% if summary.has_children_elsewhere %}
-    <p class="card mb-5 px-5 py-3 text-sm text-ink-700">
+    <p class="card mb-5 px-5 py-3 text-sm text-ink-700 max-lg:hidden">
       This family also has children at another campus. They aren't shown here or
       included in these figures.
     </p>
   {% endif %}
 
-  <section class="card mb-5 overflow-hidden">
+  <section class="card mb-5 overflow-hidden max-lg:hidden">
     <div class="border-b border-ink-200 px-5 py-3">
       <h2 class="text-sm font-semibold text-ink-900">Children</h2>
     </div>
@@ -94,7 +98,7 @@
   </section>
 
   {% if payments %}
-    <section class="card mb-5 overflow-hidden">
+    <section class="card mb-5 overflow-hidden max-lg:hidden">
       <div class="border-b border-ink-200 px-5 py-3">
         <h2 class="text-sm font-semibold text-ink-900">Family payments</h2>
       </div>

@@ -343,7 +343,7 @@ class NavigationTests(TestCase):
         It was not a stale highlight: `_resolve` marks an item active when the
         path *starts with* its href, and four entries in this menu are prefixes
         of another -- /fees/ of /fees/terms/, /payments/ of
-        /payments/outstanding/, and so on. Opening Terms lit up Fee Structures
+        /payments/family/, and so on. Opening Terms lit up Fee Structures
         as well, which reads exactly like a row that failed to clear.
         """
         from apps.core.permissions import capabilities_for
@@ -353,7 +353,7 @@ class NavigationTests(TestCase):
         capabilities = {c.value for c in capabilities_for(Role.SCHOOL_OWNER)}
         nested = [
             "/fees/terms/",
-            "/payments/outstanding/",
+            "/payments/family/",
             "/admissions/new/",
             "/messaging/identity/",
         ]
