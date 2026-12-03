@@ -576,8 +576,7 @@ class ViewPermissionTests(PaymentsTestCase):
 
     def test_a_bursar_reaches_the_screens_they_work_on(self):
         self.client.force_login(self.bursar)
-        for name in ("payments:index", "payments:record", "payments:pending",
-                     "payments:outstanding"):
+        for name in ("payments:index", "payments:record", "payments:pending"):
             with self.subTest(url=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
@@ -901,16 +900,14 @@ class ScreenTests(PaymentsTestCase):
         self.assertEqual(response.context["pending_total"], Decimal("20000"))
         self.assertEqual(response.context["position"].outstanding, FIFTY_K)
 
-    def test_the_outstanding_screen_lists_who_owes(self):
-        self.pay(self.ada, FIFTY_K)
-
+    def test_the_old_outstanding_address_goes_to_the_students_class_list(self):
+        """The Outstanding screen is gone; the Students class list shows who owes."""
         self.client.force_login(self.bursar)
-        response = self.client.get(reverse("payments:outstanding"))
+        response = self.client.get("/payments/outstanding/")
 
-        listed = [row.student.pk for row in response.context["rows"]]
-        self.assertNotIn(self.ada.pk, listed)
-        self.assertIn(self.bola.pk, listed)
-        self.assertEqual(response.context["owed_total"], FIFTY_K * 2)
+        self.assertRedirects(
+            response, reverse("students:student_list"), status_code=301,
+        )
 
     def test_the_bursar_dashboard_reports_real_collections(self):
         self.pay(self.ada, "20000")
@@ -1003,7 +1000,8 @@ class NavigationTests(TestCase):
                 self.assertEqual(
                     items["Payments"].href, reverse("payments:index")
                 )
-                self.assertTrue(items["Outstanding"].available)
+                # Who owes is on the Students class list; there is no Outstanding page.
+                self.assertNotIn("Outstanding", items)
 
 
 class VoidFormTests(TestCase):

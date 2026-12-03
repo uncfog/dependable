@@ -41,7 +41,7 @@ class DashboardLinkTests(PaymentsTestCase):
             href("schools:branch_list"),
             href("students:student_list"),
             href("academics:class_list"),
-            href("payments:outstanding"),
+            href("students:student_list"),
             href("reports:index"),
         ])
 
@@ -51,7 +51,7 @@ class DashboardLinkTests(PaymentsTestCase):
             href("students:student_list"),
             href("academics:class_list"),
             href("academics:subject_list"),
-            href("payments:outstanding"),
+            href("students:student_list"),
             href("reports:index"),
         ])
 
@@ -61,20 +61,20 @@ class DashboardLinkTests(PaymentsTestCase):
             href("fees:structure_list"),
             href("payments:index", "?status=confirmed"),
             href("payments:index"),
-            href("payments:outstanding"),
+            href("students:student_list"),
             href("reports:index"),
         ])
 
     def test_every_link_opens_for_the_role_it_is_shown_to(self):
         cases = [
             (self.owner, ["schools:branch_list", "students:student_list",
-                          "academics:class_list", "payments:outstanding",
+                          "academics:class_list", "students:student_list",
                           "reports:index"]),
             (self.principal, ["students:student_list", "academics:class_list",
-                              "academics:subject_list", "payments:outstanding",
+                              "academics:subject_list", "students:student_list",
                               "reports:index"]),
             (self.bursar, ["fees:structure_list", "payments:index",
-                           "payments:outstanding", "reports:index"]),
+                           "students:student_list", "reports:index"]),
         ]
         for user, names in cases:
             self.client.force_login(user)

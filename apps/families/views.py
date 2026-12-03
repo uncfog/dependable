@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from decimal import Decimal
+
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
@@ -11,13 +14,17 @@ from django.urls import reverse
 from django.views.generic import CreateView, DetailView, ListView, UpdateView, View
 
 from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
+from apps.core.templatetags.money import naira
 from apps.payments import shared
+from apps.payments.models import PaymentStatus
 
 from .balances import summary_for
 from .forms import AddChildForm, FamilyDetailsForm, FamilyForm
 from .models import Family, FamilyMembership
 from . import search, suggestions
 from .services import FamilyLinkError, link, unlink
+
+ZERO = Decimal("0")
 
 
 class ViewFamiliesMixin(CapabilityRequiredMixin):
@@ -77,12 +84,86 @@ class FamilyDetailView(ViewFamiliesMixin, DetailView):
         context["summary"] = summary_for(self.object)
         context["add_form"] = AddChildForm()
         context["show_campus"] = _shows_campus(self.request.user)
+        summary = context["summary"]
+        context["paid_total"] = sum((row.position.paid for row in summary.children), ZERO)
+        context["expected_total"] = sum(
+            (row.position.expected for row in summary.children), ZERO
+        )
+        context["can_record_payments"] = has_capability(
+            self.request.user, Capability.RECORD_PAYMENTS
+        )
         if has_capability(self.request.user, Capability.VIEW_PAYMENTS):
             context["payments"] = shared.transactions().filter(family=self.object).order_by(
                 "-date_paid", "-id"
-            )[:10]
+            )[:HISTORY_LIMIT]
+            context["history"] = _history(
+                context["payments"], [row.student.pk for row in summary.children]
+            )
         context["page_title"] = self.object.name
         return context
+
+
+#: How many payments the family profile lists before "See all".
+HISTORY_LIMIT = 10
+
+
+@dataclass(frozen=True)
+class HistoryRow:
+    """One line of the family's payment history: a family payment or one child's."""
+
+    url: str
+    title: str
+    meta: str
+    date_paid: object
+    amount: Decimal
+    status: str
+    status_label: str
+    sort_key: tuple
+
+
+def _history(family_payments, child_ids) -> list[HistoryRow]:
+    """The family's payments and its children's own payments, newest first.
+
+    A share of a family payment is not listed again under the child: the family
+    payment it came from is already a row.
+    """
+    from apps.payments.models import Payment, TransactionKind
+
+    rows = []
+    for txn in family_payments:
+        if txn.status == PaymentStatus.VOID:
+            note = "Voided"
+        elif txn.left:
+            note = f"{naira(txn.left)} not yet allocated"
+        else:
+            note = "Fully shared"
+        rows.append(HistoryRow(
+            url=txn.get_absolute_url(), title=f"Family payment \u00b7 {txn.number}",
+            meta=note, date_paid=txn.date_paid, amount=txn.amount, status=txn.status,
+            status_label=_status_label(txn.status, txn.get_status_display()),
+            sort_key=(txn.date_paid, 1, txn.pk),
+        ))
+    own = (
+        Payment.objects.filter(student_id__in=child_ids)
+        .exclude(transaction__kind=TransactionKind.FAMILY)
+        .select_related("student")
+        .order_by("-date_paid", "-id")[:HISTORY_LIMIT]
+    )
+    for payment in own:
+        rows.append(HistoryRow(
+            url=payment.get_absolute_url(),
+            title=f"{payment.student.first_name} \u00b7 Receipt {payment.receipt_number}",
+            meta=payment.get_method_display(), date_paid=payment.date_paid,
+            amount=payment.amount, status=payment.status,
+            status_label=payment.status_label,
+            sort_key=(payment.date_paid, 0, payment.pk),
+        ))
+    rows.sort(key=lambda row: row.sort_key, reverse=True)
+    return rows[:HISTORY_LIMIT]
+
+
+def _status_label(status: str, display: str) -> str:
+    return "Pending check" if status == PaymentStatus.PENDING else display
 
 
 def _shows_campus(user) -> bool:

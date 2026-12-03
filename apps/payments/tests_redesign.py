@@ -225,9 +225,11 @@ class PhoneHomeTests(PaymentsTestCase):
         services = [tile["label"] for tile in response.context["phone_services"]]
         self.assertNotIn("Family payments", services)
         self.assertNotIn("Daily payments", services)
-        # Outstanding is in the action row, so it is not repeated in the grid.
-        self.assertIn("Outstanding", labels)
+        # The Outstanding page is gone: the Students class list shows who owes.
+        self.assertNotIn("Outstanding", labels)
         self.assertNotIn("Outstanding", services)
+        # Families moved up to the action row, so it is never in the grid.
+        self.assertNotIn("Families", services)
         self.assertEqual(response.context["phone_services"][-1]["href"],
                          reverse("core:services"))
         self.assertContains(response, "Hi, ")

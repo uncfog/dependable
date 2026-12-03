@@ -1,0 +1,135 @@
+{% load money %}
+{% comment %}
+The family profile on a phone, laid out like the student profile: who the family is,
+what its children owe on the navy card with Record family payment, quick actions, the
+contact, the children and the payment history. The desktop cards for the same facts
+are hidden below lg; Add a child is shared and follows underneath.
+Uses the FamilyDetailView context: family, summary, paid_total, expected_total,
+history, can_record_payments.
+{% endcomment %}
+<div class="mb-4 space-y-3.5 lg:hidden">
+  <section class="flex items-center gap-3.5" aria-label="Family">
+    <span class="avatar avatar-lg bg-mint-soft" aria-hidden="true">{{ family.initials }}</span>
+    <div class="min-w-0">
+      <p class="truncate text-xl font-extrabold text-ink-900">{{ family.name }}</p>
+      <p class="row-meta">
+        {{ summary.children|length }} child{{ summary.children|length|pluralize:"ren" }}{% if family.family_code %} &middot; <span class="numeric">{{ family.family_code }}</span>{% endif %}
+      </p>
+    </div>
+  </section>
+
+  <section class="hero-card" aria-label="Balance">
+    <div class="hero-card-body">
+      <p class="hero-label">Owed by these children</p>
+      <p class="hero-figure numeric">{{ summary.total_owed|naira }}</p>
+      {% if expected_total %}
+        <span class="progress" role="img" aria-label="Paid {{ paid_total|naira }} of {{ expected_total|naira }}">
+          <i style="width: {% widthratio paid_total expected_total 100 %}%; max-width: 100%"></i>
+        </span>
+      {% endif %}
+      <p class="hero-note text-[13px]">
+        {% if expected_total %}Confirmed {{ paid_total|naira }} of {{ expected_total|naira }}{% endif %}
+        {% if summary.total_credit %}{% if expected_total %} &middot; {% endif %}{{ summary.total_credit|naira }} credit{% endif %}
+        {% if summary.unallocated %}<br>{{ summary.unallocated|naira }} received, not yet shared between children{% endif %}
+      </p>
+      {% if can_record_payments and summary.children %}
+        <a href="{% url 'payments:shared_record' %}?family={{ family.pk }}" class="btn btn-full mt-4 bg-mint text-on-mint hover:bg-mint">Record family payment</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <nav class="service-card" aria-label="For this family">
+    {% if "view_payments" in capabilities %}
+      <a href="{% url 'payments:shared_list' %}?family={{ family.pk }}" class="service-tile">
+        <span class="service-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"/></svg></span>
+        <span>Payments</span>
+      </a>
+    {% endif %}
+    <a href="#family-children" class="service-tile">
+      <span class="service-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 20v-1a4 4 0 0 0-3-3.9"/></svg></span>
+      <span>Children</span>
+    </a>
+    {% if "manage_families" in capabilities %}
+      <a href="#add-child-heading" class="service-tile">
+        <span class="service-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span>Add child</span>
+      </a>
+      <a href="{% url 'families:update' family.pk %}" class="service-tile">
+        <span class="service-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></span>
+        <span>Edit</span>
+      </a>
+    {% endif %}
+  </nav>
+
+  {% if summary.has_children_elsewhere %}
+    <p class="note-banner text-sm">This family also has children at another campus. They aren't shown here or included in these figures.</p>
+  {% endif %}
+
+  <section class="card p-4" aria-labelledby="phone-contact-heading">
+    <h2 id="phone-contact-heading" class="section-label p-0">Parent / guardian</h2>
+    <div class="mt-2 flex items-center gap-3">
+      <div class="min-w-0 flex-1">
+        <p class="row-title text-base">{{ family.contact_name|default:"Not recorded" }}</p>
+        {% if family.contact_phone %}<p class="row-meta numeric">{{ family.contact_phone_display }}</p>{% endif %}
+        {% if family.contact_email %}<p class="row-meta truncate">{{ family.contact_email }}</p>{% endif %}
+      </div>
+      {% if family.contact_phone %}
+        <a href="{{ family.contact_phone_link }}" class="grid size-12 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-900" aria-label="Call {{ family.contact_name|default:'the parent' }}">
+          <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>
+        </a>
+      {% endif %}
+    </div>
+    {% if family.note %}<p class="mt-2 text-sm text-ink-600">{{ family.note }}</p>{% endif %}
+  </section>
+
+  <section class="card p-4" id="family-children" aria-labelledby="phone-children-heading">
+    <h2 id="phone-children-heading" class="card-heading mb-0">Children</h2>
+    {% for row in summary.children %}
+      <div class="list-row">
+        <a href="{{ row.student.get_absolute_url }}" class="min-w-0 flex-1">
+          <span class="row-title block truncate">{{ row.student.full_name }}</span>
+          <span class="row-meta">{{ row.student.school_class.display_name }} &middot; <span class="numeric">{{ row.student.admission_number }}</span></span>
+        </a>
+        <span class="shrink-0 text-right">
+          {% if row.position.total_owed %}
+            <span class="numeric block text-sm font-extrabold tone-text-overdue">{{ row.position.total_owed|naira }}</span>
+          {% endif %}
+          <span class="status-pill {{ row.position.pill_class }}">{{ row.position.pill_label }}</span>
+        </span>
+        {% if "manage_families" in capabilities %}
+          <form method="post" action="{% url 'families:remove_child' row.membership.pk %}" class="shrink-0">
+            {% csrf_token %}
+            <button type="submit" class="header-icon-btn text-overdue-strong" aria-label="Remove {{ row.student.first_name }} from this family">
+              <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="mt-3 text-sm text-ink-600">No children to show here yet.</p>
+    {% endfor %}
+  </section>
+
+  {% if "view_payments" in capabilities %}
+    <section class="card p-4" aria-labelledby="phone-history-heading">
+      <div class="flex items-center justify-between">
+        <h2 id="phone-history-heading" class="card-heading mb-0">Payment history</h2>
+        <a href="{% url 'payments:shared_list' %}?family={{ family.pk }}" class="auth-link text-sm">See all</a>
+      </div>
+      {% for item in history %}
+        <a href="{{ item.url }}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block truncate">{{ item.title }}</span>
+            <span class="row-meta">{{ item.date_paid|date:"j M Y" }} &middot; {{ item.meta }}</span>
+          </span>
+          <span class="shrink-0 text-right">
+            <span class="numeric block text-sm font-extrabold {% if item.status == 'void' %}text-ink-500 line-through{% else %}text-ink-900{% endif %}">{{ item.amount|naira }}</span>
+            <span class="block text-[11px] font-semibold {% if item.status == 'confirmed' %}tone-text-paid{% elif item.status == 'pending' %}tone-text-partial{% else %}text-ink-600{% endif %}">{{ item.status_label }}</span>
+          </span>
+        </a>
+      {% empty %}
+        <p class="mt-3 text-sm text-ink-600">No payments recorded yet.</p>
+      {% endfor %}
+    </section>
+  {% endif %}
+</div>

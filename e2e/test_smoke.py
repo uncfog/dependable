@@ -53,14 +53,14 @@ ROLES = {
     "platform": ("/platform/", ["/platform/schools/", "/staff/"]),
     "owner": ("/school/", ["/students/", "/payments/", "/reports/", "/fees/"]),
     "principal": ("/branch/", ["/students/", "/payments/", "/reports/"]),
-    "bursar": ("/finance/", ["/payments/", "/payments/record/", "/payments/outstanding/",
+    "bursar": ("/finance/", ["/payments/", "/payments/record/",
                              "/payments/family/", "/payments/family/record/", "/families/"]),
 }
 
 
 #: Open to every role, and the screens most likely to be wide.
 EVERY_ROLE_ALSO_OPENS = ["/students/", "/payments/", "/payments/record/",
-                         "/payments/outstanding/", "/payments/pending/", "/fees/",
+                         "/payments/pending/", "/fees/",
                          "/academics/classes/", "/academics/subjects/",
                          "/accounts/settings/"]
 
@@ -399,8 +399,8 @@ class PhoneLayoutTests(BrowserTestCase):
         self.check_every_screen("bursar")
 
     def test_a_table_becomes_labelled_cards(self):
-        # Payments is a list of rows on a phone now; Outstanding is still a table.
-        page = self.open("bursar", "/payments/outstanding/")
+        # Payments is a list of rows on a phone now; Daily payments is still a table.
+        page = self.open("bursar", "/payments/daily/")
 
         # Kept for screen readers, in a one-pixel box, rather than removed.
         self.assertLessEqual(page.locator("#main thead").bounding_box()["height"], 1)
@@ -424,7 +424,7 @@ class PhoneLayoutTests(BrowserTestCase):
 
     def test_long_lists_stay_short_enough_to_work_through(self):
         self.sign_in(self.page, "bursar")
-        for path, most in (("/payments/outstanding/", 220), ("/payments/", 160), ("/students/", 190)):
+        for path, most in (("/payments/daily/", 220), ("/payments/", 160), ("/students/", 190)):
             with self.subTest(path=path):
                 self.go(self.page, path)
                 self.assertLessEqual(self.row_height(), most)
@@ -441,7 +441,7 @@ class PhoneLayoutTests(BrowserTestCase):
 
     def test_links_in_a_list_are_big_enough_to_press(self):
         self.sign_in(self.page, "bursar")
-        for path in ("/payments/outstanding/", "/payments/", "/students/"):
+        for path in ("/payments/daily/", "/payments/", "/students/"):
             with self.subTest(path=path):
                 self.go(self.page, path)
                 smallest = self.page.evaluate(

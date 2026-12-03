@@ -330,7 +330,6 @@ NAVIGATION: tuple[NavSection, ...] = (
                     tour="nav-payments"),
             NavItem("Family payments", "payments:shared_list", "money", ALL_ROLES,
                     capability="view_payments", module="families"),
-            NavItem("Outstanding", "payments:outstanding", "chart", ALL_ROLES),
         ),
     ),
     NavSection(
@@ -550,9 +549,9 @@ def _keep_only_the_closest_match(sections: list[ResolvedSection]) -> None:
 
     ``_resolve`` marks an item active when the current path *starts with* its
     href, which is right for "/students/41/" lighting up Students, and wrong
-    whenever one entry's href is a prefix of another's. Four pairs in this menu
+    whenever one entry's href is a prefix of another's. Pairs in this menu
     are exactly that -- ``/fees/`` and ``/fees/terms/``, ``/payments/`` and
-    ``/payments/outstanding/``, ``/admissions/`` and ``/admissions/new/``,
+    ``/payments/family/``, ``/admissions/`` and ``/admissions/new/``,
     ``/messaging/`` and ``/messaging/identity/`` -- so opening Terms lit up
     Fee Structures as well and read as the previous row having failed to clear.
 

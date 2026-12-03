@@ -251,7 +251,7 @@ marked up to read as compact rows, on the table's own cells, with no effect at a
 `card-row` on the row, `card-title` for what leads it, `card-half` to share a line,
 `card-end` to align right, `card-bare` to drop a label the value makes obvious, and
 `card-secondary` for what waits on the record's own page. Use Tailwind's `order-*` to
-rearrange. The browser tests set a limit on row height for Outstanding, Payments and
+rearrange. The browser tests set a limit on row height for Daily payments, Payments and
 Students, and require 44px links in those lists.
 
 ### Installing to a phone (`apps/core/pwa.py`)
@@ -460,7 +460,7 @@ terms; negative is credit), `arrears_outstanding`, `credit` and `total_owed`. Th
 - **Adjustments are never edited.** The owner adds or voids them from the child's page,
   and every change is in the audit log.
 - **Reports keep their meaning.** Expected, collected, outstanding and collection rate
-  are still this term's, with arrears as their own figure. The Outstanding screen and
+  are still this term's, with arrears as their own figure. The Students class list and
   fee reminders use `total_owed`, so a child whose only debt is from last term is chased.
 
 ### Shared payments and families (`apps/payments/allocation.py`, `apps/families/`)

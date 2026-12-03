@@ -824,56 +824,6 @@ class PaymentVoidView(VoidPaymentsMixin, FormView):
 # ===========================================================================
 
 
-class OutstandingView(ViewPaymentsMixin, TermMixin, ListView):
-    """Who still owes, most owed first -- and one click to message them.
-
-    Deliberately the same derivation messaging's "parents who owe" resolves to,
-    so the list a bursar chases and the parents a reminder reaches can never be
-    different people.
-    """
-
-    template_name = "payments/outstanding.html"
-    context_object_name = "rows"
-    paginate_by = 50
-
-    def get_queryset(self):
-        return balances.outstanding()
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        rows = context["rows"]
-        # Everyone who owes, not just this page: the tiles answer "how much is still
-        # out there?", and pagination must not change the answer.
-        everyone = context["paginator"].object_list if context["paginator"] else rows
-        context["owed_total"] = sum((row.owed for row in everyone), ZERO)
-        context["owing_count"] = len(everyone)
-        context["paid_nothing_count"] = sum(1 for row in everyone if not row.position.paid)
-        context["part_paid_count"] = context["owing_count"] - context["paid_nothing_count"]
-        context["expected_total"] = sum(
-            (row.position.expected for row in rows), ZERO
-        )
-        context["any_overdue"] = any(row.position.is_overdue for row in everyone)
-        context["shows_arrears"] = any(row.position.arrears_outstanding for row in rows)
-        # One bar per row, so the width is worked out here rather than in a template.
-        context["bars"] = [
-            {
-                "row": row,
-                "percent": (
-                    min(int(row.position.paid * 100 / row.position.expected), 100)
-                    if row.position.expected
-                    else 0
-                ),
-            }
-            for row in rows
-        ]
-        context["term"] = self.current_term()
-        context["can_set_due_date"] = "manage_fees" in _capabilities(self.request)
-        context["can_send"] = "send_messages" in _capabilities(self.request)
-        context["can_record"] = "record_payments" in _capabilities(self.request)
-        context["page_title"] = "Outstanding"
-        return context
-
-
 class ReceiptView(ViewPaymentsMixin, DetailView):
     """A printable receipt for a confirmed payment.
 

@@ -93,7 +93,7 @@ def fees_due_soon(today: date, summary: Summary) -> None:
             kind=Kind.REMINDER_DUE,
             title=f"{term.name} fees are due on {due_on.day} {due_on:%b}",
             body=f"{_plural(owing, 'student still owes', 'students still owe')} at {term.branch.name}.",
-            url=reverse("payments:outstanding"), school_id=term.school_id,
+            url=reverse("students:student_list"), school_id=term.school_id,
             branch_id=term.branch_id, dedupe_key=f"due:{term.pk}:{due_on.isoformat()}",
         )
         summary.add(written, f"fees due for term {term.pk}")

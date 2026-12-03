@@ -9,13 +9,13 @@ gets a tile only when somebody is overdue: red is kept for that fact alone.
   </a>
   {% for bucket in status.buckets %}
     {% if bucket.key == "paid" %}
-      <a href="{% url 'payments:outstanding' %}" class="tile tint-green"><span>Paid in full</span><b>{{ bucket.count }}</b></a>
+      <a href="{% url 'students:student_list' %}" class="tile tint-green"><span>Paid in full</span><b>{{ bucket.count }}</b></a>
     {% elif bucket.key == "partial" %}
-      <a href="{% url 'payments:outstanding' %}" class="tile tint-amber"><span>Part paid</span><b>{{ bucket.count }}</b></a>
+      <a href="{% url 'students:student_list' %}" class="tile tint-amber"><span>Part paid</span><b>{{ bucket.count }}</b></a>
     {% elif bucket.key == "unpaid" %}
-      <a href="{% url 'payments:outstanding' %}" class="tile tint-grey"><span>Unpaid</span><b>{{ bucket.count }}</b></a>
+      <a href="{% url 'students:student_list' %}" class="tile tint-grey"><span>Unpaid</span><b>{{ bucket.count }}</b></a>
     {% elif bucket.key == "overdue" and bucket.count %}
-      <a href="{% url 'payments:outstanding' %}" class="tile tint-red"><span>Overdue</span><b>{{ bucket.count }}</b></a>
+      <a href="{% url 'students:student_list' %}" class="tile tint-red"><span>Overdue</span><b>{{ bucket.count }}</b></a>
     {% endif %}
   {% endfor %}
 </div>

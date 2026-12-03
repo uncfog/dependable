@@ -567,15 +567,6 @@ class StatementScreenTests(LedgerTestCase):
         self.assertContains(response, "Staff child")
         self.assertContains(response, "Voided")
 
-    def test_the_outstanding_screen_shows_arrears(self):
-        self.start(self.second)
-        self.client.force_login(self.bursar)
-
-        response = self.client.get(reverse("payments:outstanding"))
-
-        self.assertContains(response, "Arrears")
-        self.assertEqual(response.context["owed_total"], D("100000"))
-
     def test_the_report_shows_arrears_only_when_there_are_some(self):
         self.client.force_login(self.owner)
         self.assertNotContains(self.client.get(reverse("reports:index")), "From earlier terms")

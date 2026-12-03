@@ -1,11 +1,10 @@
 {% comment %}
-The ways into fee money, as the redesign's Fees tab draws them: by class, who still
-owes, and payment plans (not built yet, so marked soon). Each link shows only where
-the sidebar offers the page behind it.
+The ways into fee money, as the redesign's Fees tab draws them: by class and payment
+plans (not built yet, so marked soon). Who still owes is on the Students class
+list. Each link shows only where the sidebar offers the page behind it.
 {% endcomment %}
-{% url 'reports:index' as reports_url %}{% url 'payments:outstanding' as outstanding_url %}
+{% url 'reports:index' as reports_url %}
 <nav class="chip-row mb-4" aria-label="Fee views">
   {% if reports_url in nav_hrefs %}<a href="{% url 'reports:by_class' %}" class="filter-chip">Fees by class</a>{% endif %}
-  {% if outstanding_url in nav_hrefs %}<a href="{{ outstanding_url }}" class="filter-chip">Outstanding</a>{% endif %}
   <span class="filter-chip cursor-default opacity-60" aria-disabled="true">Payment plans <span class="ml-1 text-[11px]">soon</span></span>
 </nav>
