@@ -1,9 +1,10 @@
 {% load money %}
 {% comment %}
-The Students hub on a phone: the term at a glance, Find a student (a name, then
-Next), Class lists (pick a class, a separate flow), three short lists, and the ways
-to add students. The full table is "View all" (?all=1) and stays
-the desktop view. Figures from students.overview.student_overview.
+The Students hub on a phone, kept to what finding a student needs: the term at a
+glance, Find a student (a name, then Next), and the class list (tap a class to see
+its students), then the ways to add students. The full table stays the desktop view
+(and ?all=1). Figures from students.overview.student_overview and class_list, from
+one fee lookup.
 {% endcomment %}
 <div class="space-y-3.5 lg:hidden">
   <section class="page-hero flex items-center justify-between gap-3" aria-label="This term">
@@ -23,52 +24,8 @@ the desktop view. Figures from students.overview.student_overview.
     </form>
   </section>
 
-  <a href="{% url 'students:find' %}" class="method-row">
-    <span class="tile-icon">
-      <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
-    </span>
-    <span class="min-w-0 flex-1"><span class="row-title">Class lists</span><span class="row-meta">Pick a class to see its students</span></span>
-    {% include "partials/_chevron.html" %}
-  </a>
-
-  {% url 'reports:index' as reports_url %}
-  {% if reports_url in nav_hrefs %}
-    <a href="{% url 'reports:by_class' %}" class="method-row">
-      <span class="tile-icon">
-        <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>
-      </span>
-      <span class="min-w-0 flex-1"><span class="row-title">Fee collection by class</span></span>
-      {% include "partials/_chevron.html" %}
-    </a>
-  {% endif %}
-
-  <section class="card overflow-hidden" aria-label="Students">
-    <nav class="pill-tabs m-3 mb-0" aria-label="Show">
-      <a href="?tab=recent" class="pill-tab"{% if hub_tab == "recent" %} aria-current="true"{% endif %}>Recent</a>
-      <a href="?tab=owing" class="pill-tab"{% if hub_tab == "owing" %} aria-current="true"{% endif %}>Owing</a>
-      {% if "view_families" in capabilities %}<a href="?tab=families" class="pill-tab"{% if hub_tab == "families" %} aria-current="true"{% endif %}>Families</a>{% endif %}
-    </nav>
-    <div class="px-4">
-      {% if hub_tab == "families" %}
-        {% for fam in hub.family_rows %}
-          <a href="{% url 'families:detail' fam.family.pk %}" class="list-row">
-            <span class="avatar avatar-sm" aria-hidden="true">{{ fam.family.name|slice:":2"|upper }}</span>
-            <span class="min-w-0 flex-1">
-              <span class="row-title truncate">{{ fam.family.name }}</span>
-              <span class="row-meta">{{ fam.child_count }} child{{ fam.child_count|pluralize:"ren" }}</span>
-            </span>
-            {% if fam.total_owed %}<span class="numeric text-sm font-extrabold text-overdue-strong">{{ fam.total_owed|naira }}</span>{% else %}<span class="text-sm font-bold tone-text-paid">Paid</span>{% endif %}
-          </a>
-        {% empty %}
-          <p class="py-5 text-sm text-ink-600">No families yet.</p>
-        {% endfor %}
-      {% else %}
-        {% if hub_tab == "owing" %}{% with rows=hub.owing_top %}{% include "students/_student_rows.html" with empty="Nobody owes this term." show_class=True %}{% endwith %}
-        {% else %}{% with rows=hub.recent %}{% include "students/_student_rows.html" with empty="No students yet." show_class=True %}{% endwith %}{% endif %}
-      {% endif %}
-    </div>
-    <a href="?all=1" class="block border-t border-ink-200 px-4 py-3 text-center text-sm font-bold auth-link">View all</a>
-  </section>
+  {% url 'students:student_list' as chip_base %}
+  {% include "students/_class_list.html" with chip_base=chip_base class_groups=class_list.class_groups chosen=class_list.chosen rows=class_list.rows owing_count=class_list.owing_count %}
 
   {% if "manage_students" in capabilities %}
     <h2 class="section-label">Add students</h2>

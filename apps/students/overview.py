@@ -8,6 +8,7 @@ their campus, a proprietor every campus.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -19,9 +20,6 @@ from . import fees
 from .models import Student, StudentStatus
 
 ZERO = Decimal("0")
-
-#: How many rows each hub tab shows before "View all".
-TAB_SIZE = 5
 
 #: The class picker's groups, in ladder order.
 LEVEL_GROUPS = (
@@ -59,6 +57,17 @@ def rows_for(students) -> list[StudentRow]:
     return [StudentRow(student, schedule.position_for(student)) for student in students]
 
 
+def _class_sort_key(klass) -> tuple:
+    """Number order inside a band: Pre-KG, KG 1, KG 2 ... Primary 2 before Primary 10.
+
+    Taken from the name, so the chips are in order even where a school never set
+    each class's position in its level.
+    """
+    name = klass.display_name
+    number = re.search(r"\d+", name)
+    return (int(number.group()) if number else 0, name)
+
+
 def classes_with_counts() -> list[dict]:
     """Every active class the caller can see, with its active roll, grouped by band."""
     classes = list(
@@ -68,39 +77,43 @@ def classes_with_counts() -> list[dict]:
     )
     groups = []
     for level, label in LEVEL_GROUPS:
-        members = [klass for klass in classes if klass.level == level]
+        members = sorted((k for k in classes if k.level == level), key=_class_sort_key)
         if members:
             groups.append({"label": label, "classes": members})
     return groups
 
 
-def student_overview(*, include_families: bool = False) -> dict:
-    """What the phone Students hub shows: the term at a glance and three short lists."""
+def class_list(groups: list[dict], wanted, rows: list[StudentRow]) -> dict:
+    """The class picker and the chosen class's students, from rows already priced.
+
+    ``wanted`` is the ``?class=`` value; without a valid one, the first class with
+    anyone in it is shown.
+    """
+    classes = [klass for group in groups for klass in group["classes"]]
+    by_pk = {str(klass.pk): klass for klass in classes}
+    chosen = by_pk.get(str(wanted or "")) or next((k for k in classes if k.roll), None)
+    members = sorted(
+        (row for row in rows if chosen and row.student.school_class_id == chosen.pk),
+        key=lambda row: (row.student.last_name.lower(), row.student.first_name.lower()),
+    )
+    return {
+        "class_groups": groups,
+        "chosen": chosen,
+        "rows": members,
+        "owing_count": sum(1 for row in members if row.owes),
+    }
+
+
+def student_overview() -> dict:
+    """What the phone Students hub shows: the term at a glance, and every active
+    student priced once (``rows``) for the class list beneath it."""
     rows = rows_for(_active())
     priced = [row for row in rows if row.position.is_priced or row.position.arrears]
-    owing = sorted((row for row in rows if row.owes), key=lambda r: r.owed, reverse=True)
     terms = {row.position.term for row in rows if row.position.term is not None}
-    recent = sorted(rows, key=lambda r: (r.student.date_admitted, r.student.pk), reverse=True)
-
-    family_rows = []
-    if include_families:
-        from apps.families.balances import owed_by_family
-        from apps.families.models import Family
-
-        families = list(Family.objects.all()[:50])
-        balances = owed_by_family(families)
-        family_rows = sorted(
-            (b for b in balances.values() if b.child_count),
-            key=lambda b: b.total_owed,
-            reverse=True,
-        )[:TAB_SIZE]
-
     return {
         "student_total": len(rows),
-        "owing_count": len(owing),
+        "owing_count": sum(1 for row in rows if row.owes),
         "paid_count": sum(1 for row in priced if not row.owes),
         "term": next(iter(terms)) if len(terms) == 1 else None,
-        "owing_top": owing[:TAB_SIZE],
-        "recent": recent[:TAB_SIZE],
-        "family_rows": family_rows,
+        "rows": rows,
     }
