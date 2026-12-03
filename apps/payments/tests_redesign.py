@@ -220,7 +220,14 @@ class PhoneHomeTests(PaymentsTestCase):
         self.assertContains(response, "Record Payment")
         self.assertContains(response, "Last transactions")
         labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertEqual(labels[:2], ["Record", "Students"])
+        self.assertEqual(labels[0], "Students")
+        self.assertNotIn("Record", labels)
+        services = [tile["label"] for tile in response.context["phone_services"]]
+        self.assertNotIn("Family payments", services)
+        self.assertNotIn("Daily payments", services)
+        # Outstanding is in the action row, so it is not repeated in the grid.
+        self.assertIn("Outstanding", labels)
+        self.assertNotIn("Outstanding", services)
         self.assertEqual(response.context["phone_services"][-1]["href"],
                          reverse("core:services"))
         self.assertContains(response, "Hi, ")

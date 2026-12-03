@@ -100,9 +100,7 @@ def student_overview(*, include_families: bool = False) -> dict:
         "owing_count": len(owing),
         "paid_count": sum(1 for row in priced if not row.owes),
         "term": next(iter(terms)) if len(terms) == 1 else None,
-        "needs_attention": owing[0] if owing else None,
         "owing_top": owing[:TAB_SIZE],
         "recent": recent[:TAB_SIZE],
         "family_rows": family_rows,
-        "class_groups": classes_with_counts(),
     }

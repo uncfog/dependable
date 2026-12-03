@@ -1,8 +1,8 @@
 {% comment %}
-The floating pill bar at the bottom of a phone screen: the screens this role opens
+The tab bar docked to the bottom of a phone screen: the screens this role opens
 every day, then Me. The entries come from navigation.bottom_nav_for, so they pass the
 sidebar's own gates. The current one is a filled pill. Gone from the sidebar's
-breakpoint up. The full menu opens from the More button in the page header.
+breakpoint up. There is no side menu on a phone: Me leads to All services.
 {% endcomment %}
 <nav class="bottom-nav lg:hidden" aria-label="Quick links">
   {% for item in bottom_nav %}

@@ -106,8 +106,10 @@ class BottomNavTests(ResponsiveTestCase):
         response = self.client.get(reverse("core:bursar_dashboard"))
 
         self.assertContains(response, 'class="bottom-nav')
-        self.assertContains(response, 'id="mobile-nav-open"')
-        self.assertContains(response, "More")
+        # No side menu on a phone: Me and the home's More lead to All services.
+        self.assertNotContains(response, 'id="mobile-nav')
+        self.assertContains(response, f'href="{reverse("core:me")}"')
+        self.assertContains(response, f'href="{reverse("core:services")}"')
 
     def test_the_current_screen_is_marked(self):
         self.client.force_login(self.bursar)

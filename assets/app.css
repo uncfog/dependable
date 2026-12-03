@@ -3687,8 +3687,10 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 @media (max-width: 1023.98px) {
   .app-header,
   .band-overlap .app-header {
+    /* Pinned and solid, above the page: content scrolls under it, never over it. */
     position: sticky;
     top: 0;
+    z-index: 30;
     min-height: 4rem;
     padding: 0.625rem 1rem;
     border-bottom: 1px solid var(--color-ink-200);
@@ -3736,22 +3738,25 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 
 /* --- The floating pill bar ------------------------------------------------ */
-:root { --bottom-nav-h: 5.75rem; }
-
+:root { --bottom-nav-h: 5rem; }
+/* Docked to the bottom edge like a native tab bar: full width and solid, so the page
+   scrolls behind it and nothing shows around or below it. */
 .bottom-nav {
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: calc(0.875rem + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: center;
-  height: 4rem;
-  padding: 0 0.375rem;
-  border: 1px solid var(--color-ink-200);
-  border-radius: 2rem;
+  min-height: 4.25rem;
+  padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-top: 1px solid var(--color-ink-200);
+  border-radius: 0;
   background-color: var(--color-surface);
-  box-shadow: 0 8px 24px rgb(15 37 71 / 0.12);
+  box-shadow: 0 -4px 16px rgb(15 37 71 / 0.06);
 }
 .bottom-nav-link {
   height: 3.25rem;
@@ -3861,7 +3866,14 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
   border-radius: 20px;
   background-color: var(--color-surface);
 }
-.action-card { gap: 0.25rem; padding: 1rem 0.5rem; }
+.action-card {
+  /* As many equal columns as there are actions (three or four). */
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding: 1rem 0.5rem;
+}
 .service-card { row-gap: 1rem; padding: 1.125rem 0.5rem 0.375rem; }
 .action-tile,
 .service-tile {
@@ -5064,4 +5076,12 @@ h2.auth-title {
 @media (min-width: 1024px) {
   .alerts-sheet { left: auto; right: 24px; bottom: 24px; transform: translateY(140%); }
   .alerts-sheet.is-in { transform: translateY(0); }
+}
+
+/* The bell's panel opens over cards of the same colour, so it carries a stronger
+   edge than a card (ink-400 meets 3:1 on the surface in both themes) and a deeper
+   shadow, to read as a layer in front of the page. */
+.bell-panel.card {
+  border: 1.5px solid var(--color-ink-400);
+  box-shadow: 0 12px 32px rgb(8 17 31 / 0.28);
 }

@@ -464,14 +464,16 @@ class PhoneLayoutTests(BrowserTestCase):
 
         self.assertTrue(page.locator('#id_q').is_visible())
 
-    def test_the_bottom_bar_is_there_and_more_opens_the_menu(self):
+    def test_the_bottom_bar_is_there_and_me_leads_to_everything(self):
         page = self.open("bursar", "/finance/")
 
         self.assertTrue(page.locator(".bottom-nav").is_visible())
-        page.locator("#mobile-nav-open").click()
-        link = page.locator('#mobile-nav-content a[href="/fees/"]')
-        link.wait_for(state="visible")
-        self.assertTrue(link.is_visible())
+        self.assertEqual(page.locator("#mobile-nav-open").count(), 0)
+        page.locator('.bottom-nav a[href="/me/"]').click()
+        page.wait_for_url("**/me/")
+        page.locator('main a[href="/services/"]').first.click()
+        page.wait_for_url("**/services/")
+        self.assertTrue(page.locator('main a[href="/fees/"]').first.is_visible())
 
     def test_the_bottom_bar_does_not_hide_the_end_of_a_page(self):
         page = self.open("owner", "/students/new/")
@@ -482,6 +484,60 @@ class PhoneLayoutTests(BrowserTestCase):
             button.bounding_box()["y"] + button.bounding_box()["height"],
             page.locator(".bottom-nav").bounding_box()["y"],
         )
+
+    def test_the_header_and_bottom_bar_cover_the_page_as_it_scrolls(self):
+        # Like a native app: content scrolls under the pinned header and the docked
+        # bottom bar, never over them, and never shows around or below the bar.
+        probe = """() => {
+            window.scrollTo(0, 240);
+            const w = window.innerWidth, h = window.innerHeight;
+            const header = document.querySelector('.app-header');
+            const bar = document.querySelector('.bottom-nav');
+            const hb = header.getBoundingClientRect(), bb = bar.getBoundingClientRect();
+            const hit = (x, y, el) => el.contains(document.elementFromPoint(x, y));
+            return {
+                headerTop: hb.top,
+                // Without its own layer, a later card can paint over the header in
+                // some engines (dark-mode cards on iOS) even where hit-testing misses it.
+                headerLayer: Number(getComputedStyle(header).zIndex) || 0,
+                header: [8, w / 2, w - 8].every(x => hit(x, hb.top + 4, header)),
+                barBottom: Math.round(h - bb.bottom),
+                barWidth: Math.round(bb.width - w),
+                bar: [2, w / 2, w - 2].every(x => hit(x, h - 2, bar)),
+            };
+        }"""
+        self.page.emulate_media(color_scheme="dark")
+        self.sign_in(self.page, "owner")
+        for path in ("/school/", "/students/", "/students/find/", "/payments/",
+                     "/reports/", "/fees/", "/me/", "/services/"):
+            with self.subTest(path=path):
+                self.go(self.page, path)
+                self.page.wait_for_load_state("load")
+                found = self.page.evaluate(probe)
+                self.assertEqual(found["headerTop"], 0)
+                self.assertGreaterEqual(found["headerLayer"], 30)
+                self.assertTrue(found["header"], "page content paints over the header")
+                self.assertEqual(found["barBottom"], 0)
+                self.assertEqual(found["barWidth"], 0)
+                self.assertTrue(found["bar"], "page content shows around the bottom bar")
+
+    def test_the_notifications_panel_opens_in_front_of_the_page(self):
+        probe = """() => {
+            const panel = document.querySelector('#bell-panel');
+            const r = panel.getBoundingClientRect();
+            return [[r.left + 20, r.top + 20], [r.left + r.width / 2, r.top + r.height / 2],
+                    [r.right - 20, r.bottom - 20]]
+                .every(([x, y]) => panel.contains(document.elementFromPoint(x, y)));
+        }"""
+        self.page.emulate_media(color_scheme="dark")
+        self.sign_in(self.page, "principal")
+        for path in ("/branch/", "/students/", "/me/"):
+            with self.subTest(path=path):
+                self.go(self.page, path)
+                self.page.wait_for_load_state("load")
+                self.page.locator("[data-bell-button]").first.click()
+                self.page.locator("#bell-panel").wait_for(state="visible")
+                self.assertTrue(self.page.evaluate(probe), "the page covers the panel")
 
 
 class DeskLayoutTests(BrowserTestCase):
@@ -560,9 +616,10 @@ class StudentFlowTests(BrowserTestCase):
         self.sign_in(page, "bursar")
         self.go(page, "/students/")
 
-        page.locator("#hub-class").select_option(label="JSS 1A (12)")
-        page.get_by_role("button", name="Next").click()
+        page.get_by_role("link", name="Class lists").click()
         page.wait_for_url("**/students/find/**")
+        page.locator(".class-chip", has_text="JSS 1A").click()
+        page.wait_for_url("**/students/find/?class=*")
         self.assertIn("12 students", page.locator("#class-heading + p").inner_text())
 
         page.locator(".list-row").first.click()
