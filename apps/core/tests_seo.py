@@ -247,9 +247,9 @@ class PublicPageHeadTests(TestCase):
         self.assertIn(PRODUCT_NAME, head.title)
         self.assertIn("nigerian schools", head.title.lower())
         self.assertTrue(
-            head.meta["description"].startswith("Run Your School. Not Your Paperwork.")
+            head.meta["description"].startswith("Know Your School’s Records. Track Every Payment.")
         )
-        for phrase in ["school fees", "student records", "outstanding balance",
+        for phrase in ["school fees", "student records", "outstanding payments",
                        "Nigerian schools"]:
             self.assertIn(phrase, head.meta["description"])
 
@@ -284,7 +284,7 @@ class PublicPageHeadTests(TestCase):
             # The hero headline. The snippet is here to prove the copy is in
             # the HTML a crawler receives, so it has to be the copy that is
             # actually on the page.
-            "/": ["Run Your School. Not Your Paperwork.",
+            "/": ["Know Your School’s Records. Track Every Payment.",
                   "One school term, without the paperwork.",
                   "How much could your school recover?"],
             "/signup/": ["Create your school account", 'name="school_name"'],

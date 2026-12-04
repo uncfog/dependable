@@ -34,7 +34,7 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.views.generic import TemplateView
 
-from .branding import PRODUCT_DESCRIPTION, PRODUCT_NAME
+from .branding import PRODUCT_DESCRIPTION, PRODUCT_NAME, PRODUCT_TAGLINE
 
 # ===========================================================================
 # The tables
@@ -73,7 +73,7 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         label="About",
         title=f"About {PRODUCT_NAME}",
         description=(
-            f"Run Your School. Not Your Paperwork. Who builds {PRODUCT_NAME}, "
+            f"{PRODUCT_TAGLINE} Who builds {PRODUCT_NAME}, "
             "why, and how to reach us. School management software for Nigerian "
             "schools."
         ),
