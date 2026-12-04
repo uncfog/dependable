@@ -161,7 +161,7 @@ class TruthfulCopyTests(LandingTestCase):
                 self.assertNotIn(claim, lowered)
 
     def test_it_says_what_the_bursar_does(self):
-        self.assertIn("checks it against the bank", self.html)
+        self.assertIn("only once it is checked against the bank", self.html)
         self.assertIn("Checked, then receipted", self.html)
 
 
