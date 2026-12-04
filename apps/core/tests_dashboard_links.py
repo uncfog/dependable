@@ -128,8 +128,8 @@ class TaglineTests(TestCase):
         self.assertEqual(PRODUCT_TAGLINE, "Run Your School. Not Your Paperwork.")
         self.assertEqual(
             PRODUCT_SUBHEAD,
-            "Track school fees, manage student records and communicate with "
-            "parents, all in one place.",
+            "Manage student records, school fees and payment records, and see "
+            "every outstanding balance, all in one place.",
         )
 
     def test_public_pages_carry_the_new_tagline_and_not_the_old(self):

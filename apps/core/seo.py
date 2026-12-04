@@ -177,11 +177,6 @@ FEATURES: tuple[tuple[str, str], ...] = (
         "student list.",
     ),
     (
-        "Parent messaging",
-        "SMS to parents -- for example, a reminder to every parent who still "
-        "owes -- sent under the school's own registered Sender ID.",
-    ),
-    (
         "Multiple campuses",
         "One school account runs as many branches as the school has.",
     ),

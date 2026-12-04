@@ -249,7 +249,7 @@ class PublicPageHeadTests(TestCase):
         self.assertTrue(
             head.meta["description"].startswith("Run Your School. Not Your Paperwork.")
         )
-        for phrase in ["school fees", "student records", "communicate with parents",
+        for phrase in ["school fees", "student records", "outstanding balance",
                        "Nigerian schools"]:
             self.assertIn(phrase, head.meta["description"])
 

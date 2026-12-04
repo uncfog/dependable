@@ -150,6 +150,16 @@ class TruthfulCopyTests(LandingTestCase):
         self.assertNotIn("long vacation", lowered)
         self.assertNotIn("not the holiday", lowered)
 
+    def test_no_parent_reminder_promise(self):
+        """Parent reminders and notifications are not part of what the page
+        sells: no reminder step, demo button, dialog or plan feature."""
+        lowered = self.html.lower()
+        for claim in ("reminder", "whatsapp-modal", "data-demo-remind",
+                      "receipt sent to", "goes to the parent",
+                      "communicate with parents"):
+            with self.subTest(claim=claim):
+                self.assertNotIn(claim, lowered)
+
     def test_it_says_what_the_bursar_does(self):
         self.assertIn("checks it against the bank", self.html)
         self.assertIn("Checked, then receipted", self.html)
@@ -195,11 +205,10 @@ class DemoIsADemoTests(LandingTestCase):
             with self.subTest(route=name):
                 self.assertNotIn(f'href="{reverse(name)}"', demo)
 
-    def test_the_whatsapp_button_shows_the_message_instead_of_opening_whatsapp(self):
+    def test_it_opens_no_messaging_app(self):
         demo = self.demo()
         self.assertNotIn("wa.me", demo)
         self.assertNotIn("window.open", demo)
-        self.assertIn('id="whatsapp-modal"', demo)
 
     def test_every_demo_button_is_a_plain_button(self):
         demo = self.demo()

@@ -24,8 +24,8 @@ PRODUCT_TAGLINE = "Run Your School. Not Your Paperwork."
 
 #: The sentence that sits under the tagline wherever the tagline is a headline.
 PRODUCT_SUBHEAD = (
-    "Track school fees, manage student records and communicate with parents, "
-    "all in one place."
+    "Manage student records, school fees and payment records, and see every "
+    "outstanding balance, all in one place."
 )
 
 #: What it is, for someone who has never heard of it: the meta description on
