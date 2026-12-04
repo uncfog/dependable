@@ -93,8 +93,8 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         label="Sign in",
         title=f"Sign in · {PRODUCT_NAME}",
         description=(
-            f"Sign in to {PRODUCT_NAME} to manage your school's fees, student "
-            "records and parent messages."
+            f"Sign in to {PRODUCT_NAME} to manage your school's student records, "
+            "fees, payment records and outstanding balances."
         ),
     ),
 )
