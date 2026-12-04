@@ -1,7 +1,7 @@
 Django==5.2.19
 # Resend's API, as a Django email backend. The [resend] extra adds the
 # signature verification Anymail uses for Resend's status webhooks.
-django-anymail[resend]==15.2
+django-anymail[resend]==15.3
 gunicorn==27.0.1
 openpyxl==3.1.5
 # Uploaded files -- school logos and payment receipts -- live in an
