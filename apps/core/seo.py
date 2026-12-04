@@ -34,7 +34,7 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.views.generic import TemplateView
 
-from .branding import PRODUCT_DESCRIPTION, PRODUCT_NAME
+from .branding import PRODUCT_DESCRIPTION, PRODUCT_NAME, PRODUCT_TAGLINE
 
 # ===========================================================================
 # The tables
@@ -73,7 +73,7 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         label="About",
         title=f"About {PRODUCT_NAME}",
         description=(
-            f"Run Your School. Not Your Paperwork. Who builds {PRODUCT_NAME}, "
+            f"{PRODUCT_TAGLINE} Who builds {PRODUCT_NAME}, "
             "why, and how to reach us. School management software for Nigerian "
             "schools."
         ),
@@ -93,8 +93,8 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         label="Sign in",
         title=f"Sign in · {PRODUCT_NAME}",
         description=(
-            f"Sign in to {PRODUCT_NAME} to manage your school's fees, student "
-            "records and parent messages."
+            f"Sign in to {PRODUCT_NAME} to manage your school's student records, "
+            "fees, payment records and outstanding balances."
         ),
     ),
 )
@@ -175,11 +175,6 @@ FEATURES: tuple[tuple[str, str], ...] = (
         "Student records",
         "One roster per campus, with Excel import for a school's existing "
         "student list.",
-    ),
-    (
-        "Parent messaging",
-        "SMS to parents -- for example, a reminder to every parent who still "
-        "owes -- sent under the school's own registered Sender ID.",
     ),
     (
         "Multiple campuses",

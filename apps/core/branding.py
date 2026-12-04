@@ -20,12 +20,12 @@ PRODUCT_NAME = "SCHOOLCORD"
 #: One line: the landing-page headline, the sign-in panel, the footer and the
 #: email sign-off. It carries its own full stops, so templates print it as-is
 #: and never add one after it.
-PRODUCT_TAGLINE = "Run Your School. Not Your Paperwork."
+PRODUCT_TAGLINE = "Know Your School’s Records. Track Every Payment."
 
 #: The sentence that sits under the tagline wherever the tagline is a headline.
 PRODUCT_SUBHEAD = (
-    "Track school fees, manage student records and communicate with parents, "
-    "all in one place."
+    "Manage student records, track school fees and monitor outstanding "
+    "payments from one organised platform."
 )
 
 #: What it is, for someone who has never heard of it: the meta description on

@@ -32,6 +32,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from apps.core.branding import PRODUCT_TAGLINE
 from apps.core.modules import ALL_KEYS
 from apps.core.navigation import nav_for
 from apps.core.permissions import Capability, capabilities_for
@@ -474,7 +475,7 @@ class AboutPageTests(UITestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("core:about"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Run Your School. Not Your Paperwork.")
+        self.assertContains(response, PRODUCT_TAGLINE)
 
     def test_it_describes_the_product_from_the_one_source(self):
         from apps.core.branding import PRODUCT_SUBHEAD

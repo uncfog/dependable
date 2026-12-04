@@ -16,8 +16,7 @@ the billing screen charges from, so the page and the checkout cannot disagree.
 
 The "Try it" section is a client-side demo with made-up records. It is labelled as
 such, it contains no form, and its script never calls the server: recording a
-payment only edits an array in the page, and "WhatsApp" shows the message it would
-send instead of opening WhatsApp to a stranger's number.
+payment only edits an array in the page and shows a printable sample receipt.
 
 Nothing on the page animates: no scroll reveal, no moving background. Each
 plan's button goes to sign-up with `?plan=`, which opens Plans & billing on
@@ -25,9 +24,9 @@ that plan before onboarding (core.views.SignupView). The demo has a guided
 tour (static/js/demo-tour.js).
 
 The page follows one school term, in the order a bursar does the work: fees set,
-transfers arriving, each one checked and receipted, reminders, the owner's end of
-term. The hero is a sample receipt drawn in HTML, not a dashboard: it is the thing
-a parent actually holds. Every name, figure and reference on it is invented.
+transfers arriving, each one checked and receipted, outstanding balances, the
+owner's end of term. The hero is a sample receipt drawn in HTML, not a dashboard:
+the record every payment leaves behind. Every name, figure and reference on it is invented.
 Under each step, where the owner's copy had one, is how the same step goes on
 paper. Title, meta description and JSON-LD come from apps/core/seo.py.
 {% endcomment %}
@@ -105,8 +104,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
       <div>
         <h1 class="lp-display text-white">{{ product_tagline }}</h1>
         <p class="mt-6 max-w-xl text-lg leading-relaxed text-panel-copy sm:text-xl">
-          {{ product_subhead }} Your bursar records each payment, checks it against the bank
-          and sends the parent a receipt on WhatsApp. Built for Nigerian private schools.
+          {{ product_subhead }}
         </p>
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-lime lp-btn-lg">Set up my school</a>
@@ -114,10 +112,10 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         </div>
       </div>
 
-      {# The thing a parent holds: a receipt, checked and sent. Sample data only. #}
+      {# The record a payment leaves: a receipt, checked and balanced. Sample data only. #}
       <div class="relative mx-auto w-full max-w-[25rem] pb-10 lg:mr-0"
            role="img"
-           aria-label="A sample fee receipt from Fulfilled Academy, Ekete Inland, Udu: Amara Nwachukwu, JSS 1, paid 58,500 naira by bank transfer, checked against the bank and sent to her mother on WhatsApp. 12,000 naira left to pay.">
+           aria-label="A sample fee receipt from Fulfilled Academy, Ekete Inland, Udu: Amara Nwachukwu, JSS 1, paid 58,500 naira by bank transfer, checked against the bank and recorded. 12,000 naira left to pay.">
         <div class="lp-receipt" aria-hidden="true">
           <div class="flex items-start justify-between gap-4 border-b border-dashed border-ink-200 pb-4">
             <div>
@@ -140,8 +138,8 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
           <p class="lp-stamp">Checked against<br>the bank</p>
         </div>
         <p class="lp-bubble" aria-hidden="true">
-          Receipt sent to Mrs Nwachukwu on WhatsApp
-          <span class="mt-1 block text-xs text-ink-600">10:51 &middot; delivered</span>
+          Balance updated: &#8358;12,000 left to pay
+          <span class="mt-1 block text-xs text-ink-600">10:51 &middot; recorded by the bursar</span>
         </p>
       </div>
     </section>
@@ -210,7 +208,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         <p class="lp-term-when">The same day</p>
         <div>
           <h3 class="lp-term-title">Checked, then receipted</h3>
-          <p class="lp-term-copy">A payment counts toward a balance only once it is checked against the bank. Then the receipt goes to the parent, with what is still owed printed on it.</p>
+          <p class="lp-term-copy">A payment counts toward a balance only once it is checked against the bank. Then a receipt is issued, with what is still owed printed on it.</p>
           <p class="lp-term-paper"><span>On paper:</span> &ldquo;I paid last month,&rdquo; in the exam hall, with no quick way to check.</p>
         </div>
         <div class="lp-art" aria-hidden="true">
@@ -229,11 +227,21 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
       <li class="lp-term-step">
         <p class="lp-term-when">Mid-term</p>
         <div>
-          <h3 class="lp-term-title">Reminders for what is still owed</h3>
-          <p class="lp-term-copy">Outstanding balances, oldest debt first. Send each parent a polite, itemised reminder in your school's name, with your bank details so they can pay from their banking app.</p>
-          <p class="lp-term-paper"><span>On paper:</span> letters home that never leave the school bag.</p>
+          <h3 class="lp-term-title">See exactly what is still owed</h3>
+          <p class="lp-term-copy">Outstanding balances, oldest debt first, by class and by student. Each balance is worked out from the fees you set and the payments checked, so nobody types it in, and any student's record and payment history is a tap away.</p>
+          <p class="lp-term-paper"><span>On paper:</span> balances worked out by hand across registers and scattered spreadsheets.</p>
         </div>
-        <p class="lp-art lp-bubble-flat" aria-hidden="true">&ldquo;Dear Chief Adebayo, kindly note Emeka's JSS1 term balance is &#8358;40,000&hellip;&rdquo;</p>
+        <div class="lp-art" aria-hidden="true">
+          <p class="text-sm font-extrabold">Still owed, oldest first</p>
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <span><b class="block">Chioma Okonkwo</b><span class="text-xs text-ink-600">SSS 1 &middot; nothing paid</span></span>
+            <span class="font-bold tabular-nums">&#8358;95,000</span>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-3 border-t border-ink-100 pt-2"> {# taste-skill-ignore: a real table, receipt or footer rule #}
+            <span><b class="block">Emeka Adebayo</b><span class="text-xs text-ink-600">JSS 1 &middot; part paid</span></span>
+            <span class="font-bold tabular-nums">&#8358;40,000</span>
+          </div>
+        </div>
       </li>
 
       <li class="lp-term-step">
@@ -281,7 +289,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         </div>
 
         <p class="note-banner">
-          <span><strong>Proprietor insight:</strong> uncollected fees in Nigerian private schools typically run at 18% to 25% a term without reminders.</span>
+          <span><strong>Proprietor insight:</strong> uncollected fees in Nigerian private schools typically run at 18% to 25% a term when balances live in paper registers.</span>
         </p>
       </div>
 
@@ -394,7 +402,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         <li class="lp-check">Student records, classes and term fees</li>
         <li class="lp-check">Payments with receipts and an audit trail</li>
         <li class="lp-check">Outstanding balances, oldest debt first</li>
-        <li class="lp-check">Fee reminders to parents</li>
+        <li class="lp-check">Each student's record and payment history</li>
         <li class="lp-check">Owner, principal and bursar roles</li>
         <li class="lp-check">Works on any phone; add it to your home screen</li>
       </ul>
@@ -433,13 +441,6 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
           <span class="lp-faq-mark" aria-hidden="true">+</span>
         </summary>
         <p class="mt-2 max-w-2xl text-ink-600">SCHOOLCORD uses very little data and works on 3G and 4G. It needs a connection to save an entry. Nothing is kept on the phone, so a lost phone does not lose or leak your records.</p>
-      </details>
-      <details class="lp-faq py-4">
-        <summary class="flex cursor-pointer items-center justify-between gap-4 text-base font-bold text-ink-900">
-          <span>Can parents pay from the reminder?</span>
-          <span class="lp-faq-mark" aria-hidden="true">+</span>
-        </summary>
-        <p class="mt-2 max-w-2xl text-ink-600">Reminders carry the child's balance and your school's bank details, so a parent can transfer straight from their banking app. You record the payment when it arrives.</p>
       </details>
       <details class="lp-faq py-4">
         <summary class="flex cursor-pointer items-center justify-between gap-4 text-base font-bold text-ink-900">
@@ -550,23 +551,6 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
     </div>
   </div>
 
-  <!-- DEMO DIALOG: THE WHATSAPP MESSAGE (shown, never sent) -->
-  <div id="whatsapp-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/70 p-4"
-       role="dialog" aria-modal="true" aria-labelledby="whatsapp-heading">
-    <div class="relative w-full max-w-md space-y-4 rounded-[24px] bg-white p-6 text-ink-900 shadow-panel">
-      <button type="button" data-demo-close class="absolute right-4 top-4 grid size-11 place-items-center rounded-xl text-xl font-bold text-ink-600 hover:bg-ink-100" aria-label="Close">&times;</button>
-      <div>
-        <span class="status-pill status-partial">Demo</span>
-        <h3 id="whatsapp-heading" class="mt-2 text-lg font-extrabold">WhatsApp reminder preview</h3>
-        <p class="text-sm text-ink-600">In the real app this goes to the parent's phone. Here it is only shown.</p>
-      </div>
-      <p id="whatsapp-message" class="rounded-2xl bg-paid-soft p-4 text-sm leading-relaxed text-ink-900"></p>
-      <button type="button" data-demo-close class="lp-btn lp-btn-line w-full">
-        Close
-      </button>
-    </div>
-  </div>
-
 
   <script>
     // The landing page's behaviour: the mobile menu, the calculator, the
@@ -666,7 +650,6 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
             '<td class="px-4 py-3">' + TAGS[statusOf(s)] + '</td>' +
             '<td class="demo-actions px-4 py-3"><div class="flex items-center justify-end gap-2">' +
               '<button type="button" data-demo-pay="' + s.id + '" class="lp-btn lp-btn-lime lp-btn-sm">Record</button>' +
-              '<button type="button" data-demo-remind="' + s.id + '" class="lp-btn lp-btn-line lp-btn-sm">WhatsApp</button>' +
             '</div></td>';
           for (var c = 0; c < tr.cells.length - 1; c++) {
             if (LABELS[c]) tr.cells[c].setAttribute('data-label', LABELS[c]);
@@ -704,7 +687,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         var focusable = modal.querySelector('input, select, button');
         if (focusable) focusable.focus();
       }
-      var MODALS = ['payment-modal', 'receipt-modal', 'whatsapp-modal'];
+      var MODALS = ['payment-modal', 'receipt-modal'];
       function anyModalOpen() {
         return MODALS.some(function (id) { return !byId(id).classList.contains('hidden'); });
       }
@@ -754,19 +737,6 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         openModal('receipt-modal');
       }
 
-      // Shows the message instead of opening WhatsApp: the sample phone numbers
-      // could belong to real people, and a demo must not message anyone.
-      function showWhatsAppReminder(id) {
-        var s = findStudent(id);
-        var balance = s.total - s.paid;
-        byId('whatsapp-message').textContent = balance <= 0
-          ? title(s.name) + ' has fully settled their fees.'
-          : 'Dear ' + s.parent + ', this is a gentle fee reminder from Fulfilled Academy regarding ' +
-            title(s.name) + ' (' + s.class + '). Unpaid Term Balance: ' + naira(balance) +
-            '. Kindly make payment to School Bank Account: 1012345678 (Zenith Bank). Thank you!';
-        openModal('whatsapp-modal');
-      }
-
       function filterStatus(status) {
         currentStatus = status;
         document.querySelectorAll('.demo-tab').forEach(function (btn) {
@@ -785,9 +755,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
       });
       byId('demo-table-body').addEventListener('click', function (e) {
         var pay = e.target.closest('[data-demo-pay]');
-        if (pay) return openPaymentModal(parseInt(pay.getAttribute('data-demo-pay'), 10));
-        var remind = e.target.closest('[data-demo-remind]');
-        if (remind) showWhatsAppReminder(parseInt(remind.getAttribute('data-demo-remind'), 10));
+        if (pay) openPaymentModal(parseInt(pay.getAttribute('data-demo-pay'), 10));
       });
       byId('demo-submit-payment').addEventListener('click', submitPayment);
       byId('demo-print').addEventListener('click', function () {
