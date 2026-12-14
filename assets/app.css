@@ -76,7 +76,7 @@
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
 /* ==========================================================================
-   SCHOOLCORD design tokens
+   CORD design tokens
    Declared in @theme so every token is available both as a Tailwind utility
    (bg-brand-700, text-paid, rounded-md, min-h-touch) and as a raw CSS custom
    property (var(--color-brand-700)) for anything hand-written.
@@ -244,7 +244,7 @@
   --hero-photo-dim: 0.38;
 
   /* The app's navy: the sidebar, the hero balance card and the primary action.
-     The SCHOOLCORD app style is navy and mint (the OPay-style redesign canvas);
+     The CORD app style is navy and mint (the OPay-style redesign canvas);
      the brand ramp above still drives the landing page. */
   --color-panel: #0f2547;
   --color-panel-fg: #ffffff;
@@ -5175,7 +5175,7 @@ h2.auth-title {
   border-radius: 14px;
   background-color: rgb(255 255 255 / 0.08);
 }
-/* The sign-in code SCHOOLCORD shows on screen (nothing is texted). */
+/* The sign-in code CORD shows on screen (nothing is texted). */
 .shown-code {
   display: flex;
   flex-direction: column;

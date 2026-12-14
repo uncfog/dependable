@@ -1,6 +1,6 @@
-# SCHOOLCORD — Database backup & restore
+# CORD — Database backup & restore
 
-How to take a full copy of SCHOOLCORD's data and bring it up in a fresh
+How to take a full copy of CORD's data and bring it up in a fresh
 PostgreSQL or Supabase instance. Two things make up "the data":
 
 | What | Where | Tool |
@@ -99,7 +99,7 @@ with `server version mismatch`.
 
 ## 2. Back up the database
 
-All of SCHOOLCORD's tables are in the `public` schema (the app uses Django's
+All of CORD's tables are in the `public` schema (the app uses Django's
 own auth, not Supabase Auth). Dumping `public` is therefore a complete copy of
 the application, and it is the dump that restores cleanly into **any**
 Postgres — a new Supabase project or a plain server.
@@ -249,7 +249,7 @@ Use a server of the same or a newer major version than the source.
 export TARGET_DB_URL='postgresql://…target…:5432/postgres'
 ```
 
-The target database must be **empty of SCHOOLCORD tables**. Do not run
+The target database must be **empty of CORD tables**. Do not run
 `manage.py migrate` against it first; the dump creates the tables and its own
 `django_migrations` history.
 

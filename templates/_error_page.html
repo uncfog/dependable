@@ -8,7 +8,7 @@ those may be why it is showing. Follows the device's light or dark setting.
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>{% block title %}{% endblock %} · {{ product_name|default:"SCHOOLCORD" }}</title>
+  <title>{% block title %}{% endblock %} · {{ product_name|default:"CORD" }}</title>
   <style>
     :root { color-scheme: light dark; --bg: #f5f7fb; --card: #fff; --ink: #0f2547; --muted: #4b5b75; --line: #d9e0ec; --accent: #1d3f79; --accent-ink: #fff; }
     @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@ those may be why it is showing. Follows the device's light or dark setting.
 </head>
 <body>
   <main>
-    <p class="brand">{{ product_name|default:"SCHOOLCORD" }}</p>
+    <p class="brand">{{ product_name|default:"CORD" }}</p>
     {% block body %}{% endblock %}
   </main>
 </body>

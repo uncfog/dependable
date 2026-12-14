@@ -17,7 +17,7 @@ Two rules this file follows, both borrowed from
   is not sent at all rather than sent with links that go nowhere, and the log says
   which it was.
 
-Unlike the admissions mail, this one is *ours*: it is signed SCHOOLCORD, uses the
+Unlike the admissions mail, this one is *ours*: it is signed CORD, uses the
 platform's own shell at ``templates/email/_base.html``, and goes out under
 ``DEFAULT_FROM_EMAIL`` with no display-name substitution.
 """

@@ -218,7 +218,7 @@ class ErrorPageTests(ResponsiveTestCase):
         response = self.client.get("/no-such-page/")
 
         self.assertEqual(response.status_code, 404)
-        self.assertContains(response, "SCHOOLCORD", status_code=404)
+        self.assertContains(response, "CORD", status_code=404)
         self.assertContains(response, "name=\"viewport\"", status_code=404)
 
     def test_a_crash_is_ours_and_needs_no_database(self):
@@ -229,7 +229,7 @@ class ErrorPageTests(ResponsiveTestCase):
             response = client.get(reverse("core:landing"))
 
         self.assertEqual(response.status_code, 500)
-        self.assertContains(response, "SCHOOLCORD", status_code=500)
+        self.assertContains(response, "CORD", status_code=500)
         self.assertNotIn("boom", response.content.decode())
 
     def test_an_expired_form_explains_itself(self):
@@ -238,7 +238,7 @@ class ErrorPageTests(ResponsiveTestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, "expired", status_code=403)
-        self.assertContains(response, "SCHOOLCORD", status_code=403)
+        self.assertContains(response, "CORD", status_code=403)
 
 
 class SelfHostedFontTests(ResponsiveTestCase):

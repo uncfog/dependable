@@ -1,6 +1,6 @@
 """The parent app's screens, in the order a parent meets them.
 
-1 Sign in (a code SCHOOLCORD shows) → 2 Find your child's school → 3 Find your child →
+1 Sign in (a code CORD shows) → 2 Find your child's school → 3 Find your child →
 4 Is this your child? (the last three digits of the number on file) → 5 Home →
 6 Fees, in full or in part → 7 How to pay → 8 Transfer, then the receipt.
 
@@ -154,7 +154,7 @@ class SignInView(ParentPage):
                 "next": next_url,
             }, status=429)
         request.session["parent_pending_phone"] = phone
-        # SCHOOLCORD shows the code on the next screen; nothing is texted.
+        # CORD shows the code on the next screen; nothing is texted.
         request.session["parent_shown_code"] = code
         return redirect(f"{reverse('parents:signin')}?next={next_url}")
 
@@ -631,7 +631,7 @@ class ReceiptView(ParentPage):
 def _whatsapp_share(report, payments) -> str:
     """A wa.me link that opens WhatsApp with the receipt's summary, for the payer to send.
 
-    Nothing is sent by SCHOOLCORD; the payer picks who gets it. First names only,
+    Nothing is sent by CORD; the payer picks who gets it. First names only,
     as on the pay-code screens, and no link: the receipt page is the payer's own.
     """
     names = [p.student.first_name for p in payments]
@@ -640,7 +640,7 @@ def _whatsapp_share(report, payments) -> str:
     else:
         who = names[0] if names else ""
     lines = [
-        f"SCHOOLCORD receipt {report.reference}",
+        f"CORD receipt {report.reference}",
         f"{naira(report.amount)} to {report.school.name}" + (f" for {who}" if who else ""),
         f"Bank transfer, {report.created_at:%d %b %Y}",
         f"Status: {report.status_label}",

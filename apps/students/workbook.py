@@ -55,7 +55,7 @@ def references(class_names: list[str] | None) -> tuple[Reference, ...]:
             column="school_class",
             error=(
                 "That class does not exist at this branch. Pick one from the "
-                "list, or set the class up in SCHOOLCORD first."
+                "list, or set the class up in CORD first."
             ),
             error_title="Unknown class",
         ),

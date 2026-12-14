@@ -1,4 +1,4 @@
-/* SCHOOLCORD interaction layer.
+/* CORD interaction layer.
  *
  * No dependencies and no build step: this file is served as written. Every
  * behaviour here is an enhancement over markup that already works without it,
@@ -611,7 +611,7 @@
           window.history.pushState({ authPanel: panel }, '', URLS[panel]);
         } catch (e) { /* file:// and the like -- the panel still switches */ }
       }
-      document.title = TITLES[panel] + ' · SCHOOLCORD';
+      document.title = TITLES[panel] + ' · CORD';
 
       // The first field of whatever just arrived, so the keyboard follows the
       // eye instead of staying on a form that is no longer on screen.

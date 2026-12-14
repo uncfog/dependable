@@ -145,7 +145,7 @@ class SchoolFromSlugMixin:
         school = self.get_school()
         context["school"] = school
         # The page is the school's, not the platform's: its name is the title,
-        # its logo is the mark, and SCHOOLCORD appears nowhere on it.
+        # its logo is the mark, and CORD appears nowhere on it.
         context["page_title"] = school.name
         return context
 

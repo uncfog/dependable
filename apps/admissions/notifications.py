@@ -2,7 +2,7 @@
 
 Three emails, and one rule behind all of them -- **the school writes, not the
 platform**. A parent who found the school on Instagram has never heard of
-SCHOOLCORD, and an email signed by a piece of software they did not know their
+CORD, and an email signed by a piece of software they did not know their
 child's school used is at best confusing and at worst reads as a scam. So the
 subject, the body and the signature are the school's; the platform appears
 nowhere in what is sent.

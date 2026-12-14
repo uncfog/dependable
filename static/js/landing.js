@@ -108,7 +108,7 @@ export function start(engines) {
       typewriter.classList.add("sc-typewriter-live");
       return engines.typewriter.createTypewriter(typewriter, {
         text, color: "#2E63B0", speed: 16, columns: 30, hold: 3200,
-        label: "SCHOOLCORD", sound: false,
+        label: "CORD", sound: false,
       });
     });
   }

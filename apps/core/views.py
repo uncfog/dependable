@@ -290,7 +290,7 @@ class BrandedPasswordResetView(PasswordResetView):
     The HTML half is sent multipart alongside the plain-text body Django has
     always sent, so a client that refuses HTML -- or a reader who prefers it --
     still gets a complete message rather than a blank one. It is built on
-    ``templates/email/_base.html``, the shared shell for mail SCHOOLCORD sends as
+    ``templates/email/_base.html``, the shared shell for mail CORD sends as
     itself -- distinct from the admissions mail, which is signed by the school and
     where the platform appears nowhere.
 

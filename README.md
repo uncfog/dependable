@@ -1,11 +1,11 @@
 
-# SCHOOLCORD
+# CORD
 
 Multi-tenant school management SaaS.
 
 > **On the name.** This was built under two earlier names — "Dependable" (an
 > internal codename) and "Fulfilled Lite" (a working title). Both are gone from
-> everything a user or an admin sees. The product is **SCHOOLCORD**, and the
+> everything a user or an admin sees. The product is **CORD**, and the
 > name now lives in exactly one file: `apps/core/branding.py`. A handful of
 > internal identifiers still carry the codename — the Postgres database name,
 > a contextvar, and `DependableUserManager`, which is serialised into
@@ -1119,7 +1119,7 @@ load and the form still sends — the endpoint only saves a round trip.
 
 ### Each school sends under its own name
 
-The platform (SCHOOLCORD) holds the account with the SMS gateway and pays for
+The platform (CORD) holds the account with the SMS gateway and pays for
 the units. Each school registers its **own** alphanumeric Sender ID against it,
 so a parent at Dap Group of Schools sees a message from `Dapgroup`, not from the
 platform and not from another school.
@@ -1128,7 +1128,7 @@ platform and not from another school.
 registered with, an approval status, and optional credentials.
 
 ```
-Platform:   SCHOOLCORD  (holds the Termii master account)
+Platform:   CORD  (holds the Termii master account)
 School:     Dap Group of Schools
 Sender ID:  Dapgroup
 Provider:   Termii
@@ -1896,7 +1896,7 @@ school's branch or class id is refused rather than honoured.
 `base.html`, because that template puts the product name in the title and the
 product mark in the header — right for staff, wrong for a parent who has come to
 enquire about *their school*. The school's name is the title, its uploaded logo
-is the mark, and SCHOOLCORD appears nowhere. A test asserts that.
+is the mark, and CORD appears nowhere. A test asserts that.
 
 The form is deliberately light — top of funnel only. Child's name, date of
 birth, sex, campus, class wanted, parent name, phone, email, previous school and
@@ -2261,7 +2261,7 @@ link is single-use.
 ### The privacy policy
 
 `/privacy/` is written for Nigeria's NDPA: the **school is the data
-controller**, SCHOOLCORD is the **processor**, plus what is held, who it is
+controller**, CORD is the **processor**, plus what is held, who it is
 shared with, how long it is kept and how to ask to see, correct or delete it.
 The text lives in `templates/core/_privacy_body.html` and is included twice by
 `core/privacy.html` — once inside the signed-in shell, once on the signed-out
@@ -2532,13 +2532,13 @@ who chose a replacement and left the box checked meant to replace it.
 
 ### Logos
 
-Two different marks, never interchangeable: **SCHOOLCORD's**, which says whose
+Two different marks, never interchangeable: **CORD's**, which says whose
 software this is, and **the school's**, which says whose school you are looking
 at.
 
 | Partial | What it draws |
 | --- | --- |
-| `partials/_brand_mark.html` | SCHOOLCORD's official logo, from `static/img/`. |
+| `partials/_brand_mark.html` | CORD's official logo, from `static/img/`. |
 | `partials/_school_logo.html` | A tenant's uploaded logo, or its initial square. |
 
 #### The product mark
@@ -2594,7 +2594,7 @@ request timed out and read to the user as a broken site.
 | --- | --- |
 | `EMAIL_BACKEND` | `anymail.backends.resend.EmailBackend` (production) |
 | `ANYMAIL["RESEND_API_KEY"]` | From `RESEND_API_KEY` in the environment. |
-| `DEFAULT_FROM_EMAIL` | `SCHOOLCORD <noreply@send.theschoolcord.com>` |
+| `DEFAULT_FROM_EMAIL` | `CORD <noreply@send.theschoolcord.com>` |
 
 The From: address must be on **`send.theschoolcord.com`** — the subdomain
 verified in Resend. The root domain is not verified, and Resend refuses to send
@@ -2613,7 +2613,7 @@ the test if anything reaches for a socket.
 
 ### Branded system email
 
-`templates/email/_base.html` is the shell for every message SCHOOLCORD sends **as
+`templates/email/_base.html` is the shell for every message CORD sends **as
 itself** — a password reset, an invitation, anything about somebody's own account.
 Deliberately not the same base as `templates/admissions/email/_base.html`, which is
 signed by the *school* and where the platform appears nowhere: a parent who found a
@@ -2636,7 +2636,7 @@ The header is a brand-navy band with the **logo as a PNG at an absolute URL**. S
 is unsupported in almost every mail client, and a relative path has no site to
 resolve against once the message has left. The address is built from `protocol` and
 `domain`, which every sender supplies. The wordmark sits beside it as live text and
-the alt text reads "SCHOOLCORD" rather than "logo", so a client that blocks remote
+the alt text reads "CORD" rather than "logo", so a client that blocks remote
 images still leaves the brand on the page.
 
 Mobile: one 560px column that shrinks to the viewport, 16px body copy (anything
@@ -2645,7 +2645,7 @@ area built the `mso-padding-alt` way so Outlook gets the same rounded fill.
 
 Every message stays **multipart** — the text half is the body, the HTML is the
 alternative — so a client that refuses HTML gets a complete message rather than a
-blank one. The sender name stays `SCHOOLCORD`.
+blank one. The sender name stays `CORD`.
 
 ### When mail does not arrive
 
@@ -2721,7 +2721,7 @@ layout, every style inline, palette as literal hex, because mail clients strip
 `<style>` blocks and Outlook does not do flexbox.
 
 Clients that block remote images fall back to the `alt`, which is why it reads
-`SCHOOLCORD` and not "logo".
+`CORD` and not "logo".
 
 It is a `FileField` with an image validator rather than an `ImageField`, which
 would pull in Pillow to read a header. The receipt upload on `payments.Payment`
@@ -3237,5 +3237,5 @@ templates/           base.html, 403.html, partials/ (including _toasts.html,
                      and email/ for the three parent emails)
 assets/app.css       design tokens and components (Tailwind source)
 static/css/app.css   compiled output (committed)
-static/img/          the SCHOOLCORD logo, SVG and PNG
+static/img/          the CORD logo, SVG and PNG
 ```

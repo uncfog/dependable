@@ -73,7 +73,7 @@ class CallToActionTests(LandingTestCase):
         self.assertEqual(SUPPORT_WHATSAPP_URL, "https://wa.me/2348135513401")
         self.assertIn('<a href="tel:+2348135513401"', self.html)
         self.assertIn("+234 813 551 3401", self.html)
-        self.assertNotIn("800 SCHOOLCORD", self.html)
+        self.assertNotIn("800 CORD", self.html)
 
     def test_no_call_to_action_dead_ends_on_the_demo_anchor(self):
         """The design pointed every button at #live-demo; only demo links may."""
@@ -134,7 +134,7 @@ class DesignCleanupTests(LandingTestCase):
 
 
 class TruthfulCopyTests(LandingTestCase):
-    """The prototype this page came from promised features SCHOOLCORD does not
+    """The prototype this page came from promised features CORD does not
     have. None of those promises reaches the live page."""
 
     def test_no_bank_account_per_student_or_automatic_matching(self):

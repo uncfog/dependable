@@ -515,7 +515,7 @@ class FeeImportFlow(ImportFlow):
                 column="school_class",
                 error=(
                     "That class does not exist at this campus. Pick one from the "
-                    "list, or set the class up in SCHOOLCORD first."
+                    "list, or set the class up in CORD first."
                 ),
                 error_title="Unknown class",
             ),

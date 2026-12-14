@@ -197,7 +197,7 @@ class ShownCodeTests(ParentAppTestCase):
                     reverse("parents:signin"), {"phone": "08031112345"}, follow=True
                 )
         provider.assert_not_called()
-        self.assertContains(response, "Your SCHOOLCORD code")
+        self.assertContains(response, "Your CORD code")
         self.assertContains(response, str(CODE))
         self.assertNotContains(response, "SMS")
 
@@ -243,7 +243,7 @@ class ShownCodeTests(ParentAppTestCase):
         self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
         response = self.client.post(reverse("parents:transfer"), {}, follow=True)
         self.assertContains(response, "Share on WhatsApp")
-        self.assertContains(response, "https://wa.me/?text=SCHOOLCORD%20receipt%20PP-")
+        self.assertContains(response, "https://wa.me/?text=CORD%20receipt%20PP-")
         self.assertContains(response, "Ejiro")
 
 
