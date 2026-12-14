@@ -72,6 +72,7 @@ Uses the StudentDetailView context: student, position, payments, pending_total.
         <p class="row-title text-base">{{ student.parent_name|default:"Not recorded" }}</p>
         {% if student.parent_phone %}<p class="row-meta numeric">{{ student.parent_phone_display }}</p>{% endif %}
         {% if student.parent_phone_alt %}<p class="row-meta">Second phone <span class="numeric">{{ student.parent_phone_alt_display }}</span></p>{% endif %}
+        {% if pay_code %}<p class="row-meta">Pay code <span class="numeric font-bold text-ink-900">{{ pay_code }}</span> &middot; {% if parents_linked %}in the parent app{% else %}not in the parent app yet{% endif %}</p>{% endif %}
       </div>
       {% if student.parent_phone %}
         <a href="{{ student.parent_phone_link }}" class="grid size-12 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-900" aria-label="Call {{ student.parent_name|default:'the parent' }}">

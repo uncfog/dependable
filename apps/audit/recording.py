@@ -18,7 +18,7 @@ from typing import Callable
 from django.apps import apps as django_apps
 from django.db.models.signals import post_delete, post_save, pre_save
 
-from .context import current_actor
+from .context import current_actor, current_actor_name
 from .models import AuditEvent, Category
 
 HIDDEN = "(hidden)"
@@ -137,7 +137,7 @@ def record(*, action, category, target_type, target_id, target_label="", school_
         school_id=school_id,
         branch_id=branch_id,
         actor_id=actor.pk if actor is not None else None,
-        actor_name=actor.get_username() if actor is not None else "",
+        actor_name=actor.get_username() if actor is not None else current_actor_name(),
         source=source,
         ip_address=address,
         category=category,

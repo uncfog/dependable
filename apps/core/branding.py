@@ -1,7 +1,7 @@
 """The product's own name and mark, in one place.
 
 The platform has been called three things during development -- an internal
-codename, a working title, and now SCHOOLCORD -- and the last rename left the
+codename, a working title, and now CORD -- and the last rename left the
 old names scattered across page titles, the sidebar, password-reset email and
 the admin header. One constant, read by settings, the admin and every template
 through a context processor, is what stops that happening a fourth time.
@@ -15,7 +15,7 @@ signing in wants to know whose software they are signing in to.
 from __future__ import annotations
 
 #: What every user-facing surface calls this software.
-PRODUCT_NAME = "SCHOOLCORD"
+PRODUCT_NAME = "CORD"
 
 #: One line: the landing-page headline, the sign-in panel, the footer and the
 #: email sign-off. It carries its own full stops, so templates print it as-is
@@ -36,7 +36,7 @@ PRODUCT_DESCRIPTION = (
 )
 
 #: The letter in the brand mark when the full logo will not fit.
-PRODUCT_INITIAL = "S"
+PRODUCT_INITIAL = "C"
 
 #: The general way in: the footer, the About page, and anywhere a school is
 #: invited to get in touch. A real mailbox a person reads, unlike the no-reply

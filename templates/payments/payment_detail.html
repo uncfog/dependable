@@ -134,6 +134,17 @@
           </dt>
           <dd class="mt-1 text-sm text-ink-900">{{ payment.get_source_display }}</dd>
         </div>
+        {% if payment.source == "parent" %}
+          {# Reported by a parent: what to look for in the school account. #}
+          <div>
+            <dt class="text-xs font-semibold text-ink-500">Paid by</dt>
+            <dd class="mt-1 text-sm text-ink-900">{{ payment.transaction.payer_name|default:"A parent" }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-ink-500">Narration to look for</dt>
+            <dd class="numeric mt-1 text-sm text-ink-900">{{ payment.reference|default:"—" }}</dd>
+          </div>
+        {% endif %}
         {% if payment.gateway_reference %}
           <div>
             <dt class="text-xs font-semibold text-ink-500">

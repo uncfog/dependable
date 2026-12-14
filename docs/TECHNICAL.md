@@ -1,4 +1,4 @@
-# SCHOOLCORD — Technical documentation
+# CORD — Technical documentation
 
 The handover reference: how the system is put together, where each piece lives,
 how it is deployed, and every setting it reads. It describes the code as of the
@@ -30,7 +30,7 @@ have their own guide: [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md).
 
 ## 1. Architecture overview
 
-SCHOOLCORD is a multi-tenant school-management SaaS: one deployment serves many
+CORD is a multi-tenant school-management SaaS: one deployment serves many
 schools, each with one or more branches (campuses). It is a server-rendered
 Django monolith. There is no separate frontend app and no public API.
 
@@ -204,7 +204,7 @@ students 2, messaging 5, payments 1, admissions 3.
   `templates/registration/_auth_base.html` is the signed-out split panel.
   `templates/admissions/public_base.html` is the **school-branded** public shell
   and deliberately does not extend `base.html`.
-- **Email templates**: `templates/email/` (platform mail, signed SCHOOLCORD) and
+- **Email templates**: `templates/email/` (platform mail, signed CORD) and
   `templates/admissions/email/` (parent mail, signed by the school). Each has an
   `.html` and a `.txt` half; mail is always multipart.
 - **Tailwind CSS v4.** Source: `assets/app.css` (design tokens, components,
@@ -496,6 +496,55 @@ worked out, and no figure can be counted twice.
   One sheet covers the sum the parent handed over, and each child still has a receipt.
 - **Checking it.** `check_payment_transactions` exits 1 if anything disagrees.
 
+### The parent app (`apps/parents/`)
+
+Parents pay a school's fees from their phones. The design is the "SCHOOLCORD Parent
+App" canvas. Off per school (the `parents` module); switching it on is what lists the
+school to parents as verified.
+
+- **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
+  CORD shows on the screen (no SMS or WhatsApp is sent) → find the school
+  (only schools with the module on) → find the child by the parent's name and the
+  child's first name and surname → "Is this your child?": the last 3 digits of the
+  number on file → home (one child, or a household per school) → pay in full or in part
+  → how to pay → the transfer → the receipt. Anyone else pays with a **pay code**
+  (`/parents/code/`), with no sign-in, and sees only the child's first name, class,
+  school and what is due. The receipt has **Share on WhatsApp**: a `wa.me` link that
+  opens WhatsApp with the receipt's summary for the payer to send; CORD sends
+  nothing.
+- **A phone number is not proof.** The shown code proves a person is there, not that
+  they hold the phone. So a browser sees an account's children only once it is a
+  `ParentDevice` of that account (a signed, httponly cookie; only a hash is stored),
+  which it becomes by passing "Is this your child?" on that browser. A new phone signed
+  in to an account that already has children sees none until it confirms one.
+  Siblings are added from the school's families, or from the same number on file as
+  the child just proved, never from the number typed at sign-in.
+- **Parents are not staff.** `ParentAccount` is its own small table, signed in under its
+  own session key; it never becomes a `User`, has no role and no tenant, and the staff
+  shell is never drawn for it. What a parent may see is `ParentLink` and nothing else,
+  made only after the digit check. Siblings join without a second check only from the
+  school's own Families links, or when their number on file is the very number the
+  parent signed in with. Nothing matches on surnames, and no page lists pupils.
+- **Money.** There is no gateway: Card and USSD show as "soon". A parent transfers to the
+  school's own account (`School.bank_*`, set on School account) with the child's pay
+  code, or for several children the payment's `PP-…` reference, in the narration, then
+  says so. That report becomes one **pending** `Payment` per child, `source=parent`,
+  which waits in **Pending receipts** for the bursar to find it in the account and
+  confirm, exactly like a slip handed in. Nothing counts until then. `ParentPayment`
+  only groups the rows for the parent's receipt, whose status is read from them.
+- **Part payments.** For one child, any amount; above the balance is their credit. For
+  several, the school's payment rule (`ParentAppSettings`, on the staff page) shares it:
+  in proportion to what each owes (the default), equally, or oldest debt first, all
+  through `allocation.plan_split`, in whole naira. Several children are never paid more
+  than they owe together.
+- **Staff side** (`/parent-app/`, every school role reads it, the owner changes the
+  rule): parent payments to check, pay codes by class for fee slips, the links to give
+  parents. The student profile shows the child's pay code. The bursar's notification
+  says who sent the money and which narration to look for.
+- **Limits.** Codes, digit checks, searches and pay-code look-ups are rate limited
+  (`signin.py`). Parents are not messaged when a payment is confirmed: the receipt and
+  home page show it on their next visit.
+
 ### Records import (`apps/onboarding/`)
 
 One workbook brings a school's existing records in. Any of its six sheets can be left
@@ -550,7 +599,7 @@ enquiry reminders.
 
 | Role (`User.role`) | Scope | Typical person |
 | --- | --- | --- |
-| `platform_owner` | every school | SCHOOLCORD staff. Also every Django superuser. Has no school. |
+| `platform_owner` | every school | CORD staff. Also every Django superuser. Has no school. |
 | `school_owner` | one school, all branches | The proprietor. One per school. |
 | `principal` | one branch | Branch admin. Reads setup, runs day-to-day work. |
 | `bursar` | one branch | Records payments. Reads setup, changes none of it. |
@@ -604,6 +653,9 @@ Account creation:
 | `fees` | Fees, payments and reports | always on |
 | `messaging` | Parent messaging | **off** |
 | `admissions` | Admissions and enquiries | **off** |
+| `families` | Families | **off** |
+| `onboarding` | Records import | **off** |
+| `parents` | Parent app | **off** |
 
 Only a platform owner can switch modules, on `/platform/schools/<id>/`. A switched-off module answers 403 on every URL under its prefix
 (`ModuleAccessMiddleware`), its capabilities are withdrawn, its navigation is
@@ -694,7 +746,7 @@ CSRF_TRUSTED_ORIGINS=https://theschoolcord.com,https://www.theschoolcord.com
 PUBLIC_BASE_URL=https://www.theschoolcord.com
 TIME_ZONE=Africa/Lagos
 RESEND_API_KEY=re_…
-DEFAULT_FROM_EMAIL=SCHOOLCORD <noreply@send.theschoolcord.com>
+DEFAULT_FROM_EMAIL=CORD <noreply@send.theschoolcord.com>
 MEDIA_BUCKET_NAME=media
 MEDIA_S3_ENDPOINT_URL=https://<project-ref>.supabase.co/storage/v1/s3
 MEDIA_ACCESS_KEY_ID=…
@@ -757,7 +809,7 @@ environment; on Railway, service variables take its place. Nothing else is read.
 | Variable | Where | Default | Purpose |
 | --- | --- | --- | --- |
 | `RESEND_API_KEY` | prod | empty | Resend API key for Anymail. Empty → check `schoolcord.W002`, and mail fails. Dev uses the console backend and ignores it. |
-| `DEFAULT_FROM_EMAIL` | all | `SCHOOLCORD <noreply@send.theschoolcord.com>` | From: on all mail. Must be on the Resend-verified domain `send.theschoolcord.com`. |
+| `DEFAULT_FROM_EMAIL` | all | `CORD <noreply@send.theschoolcord.com>` | From: on all mail. Must be on the Resend-verified domain `send.theschoolcord.com`. |
 
 There are **no** `EMAIL_HOST`/`EMAIL_PORT`/SMTP variables; any left on the host
 are ignored.
@@ -881,7 +933,7 @@ lives in the database on its `SchoolMessagingConfig`.
   `MESSAGING_PROVIDER=console` until Termii clears the Sender IDs. While that is
   set, **no SMS leaves the platform** — messages are logged and marked
   delivered. To go live: get the Sender ID approved at Termii, approve it in
-  SCHOOLCORD, set `TERMII_API_KEY`, and set `MESSAGING_PROVIDER` to empty.
+  CORD, set `TERMII_API_KEY`, and set `MESSAGING_PROVIDER` to empty.
   Confirm the current value in Railway before assuming either way.
 - **Not wired**: Termii delivery-report webhook (no endpoint exists), so
   statuses stay at `SENT`.

@@ -1,4 +1,4 @@
-"""What search engines and AI assistants are told about SCHOOLCORD.
+"""What search engines and AI assistants are told about CORD.
 
 Four surfaces describe the public site to machines -- the ``<head>`` of each
 public page, ``robots.txt``, ``sitemap.xml`` and ``llms.txt`` -- and each of
@@ -132,6 +132,9 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/reports/",
     # Each person's own notifications and reminders.
     "/notifications/",
+    # The parent app: a parent's own children and payments, and the school's side.
+    "/parents/",
+    "/parent-app/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.

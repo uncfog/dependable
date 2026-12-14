@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %} Each child's pay code, by class, for fee slips. Prints as a plain list. {% endcomment %}
+
+{% block extra_head %}<script src="{% static 'js/parents.js' %}" defer></script>{% endblock %}
+
+{% block back_href %}{% url 'parent_app:index' %}{% endblock %}
+
+{% block page_actions %}
+  <button type="button" class="btn btn-secondary" data-print>Print</button>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if classes %}
+    <nav class="flex flex-wrap gap-2 print:hidden" aria-label="Classes">
+      {% for klass in classes %}
+        <a href="?class={{ klass.pk }}" class="filter-chip{% if klass == chosen %} filter-chip-lime{% endif %}"{% if klass == chosen %} aria-current="true"{% endif %}>{{ klass.display_name }}</a>
+      {% endfor %}
+    </nav>
+    <section class="card p-4" aria-labelledby="codes-heading">
+      <h2 id="codes-heading" class="card-heading">{{ chosen.display_name }}{% if chosen.branch %} &middot; {{ chosen.branch.name }}{% endif %}</h2>
+      <table class="w-full text-sm" data-no-cards>
+        <thead><tr class="text-left text-xs text-ink-600"><th class="py-2 font-semibold">Student</th><th class="py-2 font-semibold">Admission no.</th><th class="py-2 text-right font-semibold">Pay code</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="border-t border-ink-200">
+              <td class="py-2.5 font-semibold text-ink-900">{{ row.student.formal_name }}</td>
+              <td class="numeric py-2.5 text-ink-600">{{ row.student.admission_number }}</td>
+              <td class="numeric py-2.5 text-right font-bold tracking-wider text-ink-900">{{ row.code }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% else %}
+    <p class="card p-4 text-sm text-ink-600">No class has students yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

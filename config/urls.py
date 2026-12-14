@@ -72,6 +72,9 @@ urlpatterns = [
     path("admissions/", include("apps.admissions.urls")),
     path("reports/", include("apps.reports.urls")),
     path("notifications/", include("apps.notifications.urls")),
+    # The parent app: parents' own pages, and the school's side of it.
+    path("parents/", include("apps.parents.urls")),
+    path("parent-app/", include("apps.parents.staff_urls")),
     # The school's own public enquiry page, at /<school-slug>/enquiry/. Before
     # the core include so a two-segment public route can never be shadowed by a
     # catch-all added there later.

@@ -1,0 +1,47 @@
+{% extends "parents/base.html" %}
+{% comment %} 2 Find your child's school: only schools with the parent app switched on. {% endcomment %}
+{% block parent_title %}Find your child's school{% endblock %}
+{% block parent_back %}{% if has_children %}{% url 'parents:home' %}{% else %}{% url 'parents:signin' %}{% endif %}{% endblock %}
+{% block parent_step %}{% if not has_children %}Step 1 of 3{% endif %}{% endblock %}
+
+{% block parent_body %}
+<h1 class="auth-title mt-2">Find your child's school</h1>
+<p class="parent-lead">Only schools verified by {{ product_name }} are listed.</p>
+{% if new_device %}
+  <p class="note-banner mt-4">Your children are already on this number. To see them on this phone, find one of them and confirm it's you. You only do this once on each phone.</p>
+{% endif %}
+
+<form method="get" class="mt-6" role="search">
+  <label for="q" class="field-label">School name, town or state</label>
+  <div class="flex gap-2">
+    <input id="q" name="q" type="search" value="{{ query }}" class="field-input flex-1" placeholder="Search for a school" autocomplete="off">
+    <button type="submit" class="btn btn-primary">Search</button>
+  </div>
+</form>
+
+<h2 class="section-label mt-6">{% if query %}Matching schools{% else %}Verified schools{% endif %}</h2>
+{% if schools %}
+  <div class="list-card mt-2">
+    {% for school in schools %}
+      <a href="{% url 'parents:find_child' school.slug %}" class="list-row">
+        <span class="tile-icon" aria-hidden="true">
+          <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title">{{ school.name }}</span>
+          {% if school.town %}<span class="row-meta">{{ school.town }}</span>{% endif %}
+        </span>
+        {% include "partials/_chevron.html" %}
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="mt-3 text-sm text-ink-600">{% if query %}No verified school matches &ldquo;{{ query }}&rdquo;.{% else %}No schools are taking payments here yet.{% endif %}</p>
+{% endif %}
+
+<div class="card mt-6 p-4">
+  <p class="row-title">Can't find your school?</p>
+  <p class="row-meta">Ask the bursar to switch on the {{ product_name }} parent app, or ask them for your child's pay code.</p>
+  <a href="{% url 'parents:paycode' %}" class="auth-link mt-2 inline-flex min-h-11 items-center text-sm">Pay with a pay code</a>
+</div>
+{% endblock %}

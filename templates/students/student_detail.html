@@ -164,6 +164,15 @@
             {% else %}<span class="text-ink-400">Not recorded</span>{% endif %}
           </dd>
         </div>
+        {% if pay_code %}
+          <div class="sm:col-span-2">
+            <dt class="text-xs font-semibold text-ink-500">Pay code</dt>
+            <dd class="mt-1 text-sm text-ink-900">
+              <span class="numeric font-bold">{{ pay_code }}</span>
+              <span class="text-ink-600">&middot; {% if parents_linked %}a parent pays in the parent app{% else %}no parent in the parent app yet{% endif %}</span>
+            </dd>
+          </div>
+        {% endif %}
       </dl>
     </section>
 

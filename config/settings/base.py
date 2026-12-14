@@ -95,6 +95,8 @@ INSTALLED_APPS = [
     "apps.messaging",
     # Money received, recorded against a student. Balances derive from here.
     "apps.payments",
+    # Parents paying from their phones. Reads students, fees and payments.
+    "apps.parents",
     # The append-only record of changes to money and access. See apps/audit/models.py.
     "apps.audit",
     # In-app notifications and reminders, read off the audit log. Never emailed or texted.

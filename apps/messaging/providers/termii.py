@@ -9,7 +9,7 @@ is the entire point of this package -- it is simply no longer what a new
 school's config defaults to.
 
 **The account model** is unchanged, which is why nothing above this file moved.
-SCHOOLCORD holds one Termii account and pays for the units; each school
+CORD holds one Termii account and pays for the units; each school
 registers its own alphanumeric Sender ID against it, and ``from`` on every
 request is that school's, resolved per send from its ``SchoolMessagingConfig``.
 There is deliberately no platform-wide sender: a school with no approved Sender

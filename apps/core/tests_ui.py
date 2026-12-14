@@ -495,7 +495,7 @@ class AboutPageTests(UITestCase):
 
     def test_it_has_its_own_title_and_description(self):
         response = self.client.get(reverse("core:about"))
-        self.assertContains(response, "<title>About SCHOOLCORD</title>")
+        self.assertContains(response, "<title>About CORD</title>")
         self.assertContains(response, 'name="description"')
 
     def test_it_links_on_to_the_privacy_policy_and_signup(self):
@@ -1221,19 +1221,19 @@ class SystemEmailTests(UITestCase):
         message = self.send()
         self.assertTrue(message.body.strip())
         self.assertIn("Somebody asked to set a password", message.body)
-        self.assertIn("SCHOOLCORD", message.body)
+        self.assertIn("CORD", message.body)
         # No markup in the text half -- that is the point of it.
         self.assertNotIn("<table", message.body)
         self.assertEqual(message.alternatives[0][1], "text/html")
 
     def test_the_sender_name_is_the_product(self):
-        self.assertIn("SCHOOLCORD", self.send().from_email)
+        self.assertIn("CORD", self.send().from_email)
 
     def test_the_subject_reads_for_an_invitation_as_well_as_a_reset(self):
         """The same message goes to a brand-new account, which has never had a
         password to reset."""
         self.assertEqual(
-            self.send().subject, "Choose a new SCHOOLCORD password"
+            self.send().subject, "Choose a new CORD password"
         )
 
     def test_the_logo_is_a_png_at_an_absolute_url(self):
@@ -1254,13 +1254,13 @@ class SystemEmailTests(UITestCase):
         html = self.html()
         self.assertIn("#0f2547", html)   # the header band
         self.assertIn("#1d3f79", html)   # the button
-        self.assertIn("SCHOOLCORD", html)
+        self.assertIn("CORD", html)
 
     def test_a_blocked_image_still_leaves_the_brand_on_the_page(self):
         """The wordmark is live text beside the logo, and the alt text names the
         product rather than saying "logo"."""
         html = self.html()
-        self.assertIn('alt="SCHOOLCORD"', html)
+        self.assertIn('alt="CORD"', html)
 
     def test_it_reads_on_a_phone(self):
         html = self.html()

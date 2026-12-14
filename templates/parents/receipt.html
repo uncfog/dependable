@@ -1,0 +1,87 @@
+{% extends "parents/base.html" %}
+{% load money %}
+{% comment %}
+8 / 10 / F / H The receipt. Its status is read from the payments themselves, so it
+says "waiting" until the bursar confirms the transfer, and "paid" after.
+{% endcomment %}
+{% block parent_title %}Receipt {{ report.reference }}{% endblock %}
+{% block parent_back %}{{ home }}{% endblock %}
+
+{% block parent_body %}
+<div class="parent-form">
+  <section class="receipt-head" aria-live="polite">
+    <span class="receipt-icon {% if confirmed %}is-ok{% elif void %}is-void{% else %}is-wait{% endif %}" aria-hidden="true">
+      {% if confirmed %}
+        <svg class="size-8" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      {% elif void %}
+        <svg class="size-8" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor"><path stroke-linecap="round" d="M12 8v5M12 16h.01"/></svg>
+      {% else %}
+        <svg class="size-8" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"/></svg>
+      {% endif %}
+    </span>
+    <h1 class="auth-title mt-4 text-center text-[1.5rem]">
+      {% if confirmed %}
+        {% if rows|length == 1 %}
+          {% with row=rows.0 %}
+            {% if row.balance.owed %}Part payment received. {{ row.payment.student.first_name }}'s balance is now {{ row.balance.owed|naira }}.
+            {% else %}{{ row.payment.student.first_name }}'s {% if term %}{{ term.name }} {% endif %}fees are paid.{% endif %}
+          {% endwith %}
+        {% elif report.is_part %}Part payment received and shared across all {{ rows|length }}.
+        {% else %}Fees for {{ rows|length }} children are paid.{% endif %}
+      {% elif void %}
+        {{ report.school.name }} couldn't find this payment.
+      {% else %}
+        Sent. {{ report.school.name }} will confirm it.
+      {% endif %}
+    </h1>
+    <p class="numeric mt-3 text-center text-3xl font-extrabold text-ink-900">{{ report.amount|naira }}</p>
+    <p class="mt-1 text-center text-sm text-ink-600">
+      {% if confirmed %}Received by {{ report.school.name }}{% elif void %}Ask the bursar, with reference {{ report.reference }}.{% else %}Waiting for {{ report.school.name }} to find it in its account{% endif %}
+    </p>
+  </section>
+
+  {% if rows|length > 1 %}
+    <h2 class="section-label mt-6">Where it went</h2>
+    <div class="list-card mt-2">
+      {% for row in rows %}
+        <div class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title">{{ row.payment.student.full_name }}</span>
+            <span class="row-meta">{{ row.payment.student.school_class.display_name }}</span>
+          </span>
+          <span class="text-right">
+            <span class="numeric block text-sm font-bold text-ink-900">{{ row.payment.amount|naira }}</span>
+            {% if row.balance %}<span class="row-meta numeric">{{ row.balance.owed|naira }} left</span>{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <dl class="list-card mt-5">
+    {% if rows|length == 1 %}
+      {% with row=rows.0 %}
+        <div class="list-row"><dt class="row-meta mt-0 flex-1">Student</dt><dd class="text-sm font-bold">{{ row.payment.student.full_name }} &middot; {{ row.payment.student.school_class.display_name }}</dd></div>
+      {% endwith %}
+    {% endif %}
+    {% if term %}<div class="list-row"><dt class="row-meta mt-0 flex-1">Term</dt><dd class="text-sm font-bold">{{ term.name }}</dd></div>{% endif %}
+    <div class="list-row"><dt class="row-meta mt-0 flex-1">Date</dt><dd class="text-sm font-bold">{{ report.created_at|date:"j M Y" }}</dd></div>
+    <div class="list-row"><dt class="row-meta mt-0 flex-1">Method</dt><dd class="text-sm font-bold">Bank transfer</dd></div>
+    {% if report.narration and report.narration != report.reference %}<div class="list-row"><dt class="row-meta mt-0 flex-1">Narration</dt><dd class="numeric text-sm font-bold">{{ report.narration }}</dd></div>{% endif %}
+    <div class="list-row"><dt class="row-meta mt-0 flex-1">Reference</dt><dd class="numeric text-sm font-bold">{{ report.reference }}</dd></div>
+    <div class="list-row"><dt class="row-meta mt-0 flex-1">Status</dt><dd><span class="status-pill {{ report.pill_class }}">{{ report.status_label }}</span></dd></div>
+    {% if rows|length == 1 and confirmed %}
+      {% with row=rows.0 %}<div class="list-row"><dt class="row-meta mt-0 flex-1">Balance remaining</dt><dd class="numeric text-sm font-bold">{{ row.balance.owed|naira }}</dd></div>{% endwith %}
+    {% endif %}
+  </dl>
+
+  <div class="parent-cta">
+    <button type="button" class="btn btn-secondary btn-full" data-print>Print or save as PDF</button>
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-full" data-share-whatsapp>
+      <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"/></svg>
+      Share on WhatsApp
+    </a>
+    <a href="{{ home }}" class="btn btn-primary btn-full">Back to home</a>
+  </div>
+</div>
+{% endblock %}

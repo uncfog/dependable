@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load money %}
+{% comment %}
+The school's side of the parent app. Where parents go, whether they can pay, what
+parents have reported that waits for a check, and the payment rule.
+{% endcomment %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  <section class="page-hero" aria-label="Parent app">
+    <p class="page-hero-label">Children with a parent in the app</p>
+    <p class="page-hero-figure">{{ linked_count }} <span class="text-base font-semibold text-panel-muted">of {{ student_count }} children</span></p>
+    <p class="mt-1 text-[13px] text-panel-muted">Parents find {{ school.name|default:"the school" }}, confirm their child with the last digits of the number on file, and report their transfers.</p>
+  </section>
+
+  {% if school and not school.has_bank_account %}
+    <div class="card border-overdue/30 p-4" role="status">
+      <p class="row-title">Parents can't pay yet</p>
+      <p class="row-meta">Add the account parents pay into. Until then the parent app shows your fees but no way to pay.</p>
+      {% if can_set_account %}<a href="{% url 'core:payment_account' %}" class="btn btn-primary mt-3">Add the school account</a>{% endif %}
+    </div>
+  {% endif %}
+
+  <a href="{% url 'payments:pending' %}" class="method-row">
+    <span class="tile-icon tile-icon-lg" aria-hidden="true">
+      <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"/></svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="row-title">{% if waiting_count %}{{ waiting_count }} parent payment{{ waiting_count|pluralize }} to check{% else %}Nothing from parents to check{% endif %}</span>
+      <span class="row-meta">{% if waiting_count %}{{ waiting_total|naira }} reported. Find each in the school account, then confirm it in Pending receipts.{% else %}What parents report waits in Pending receipts.{% endif %}</span>
+    </span>
+    {% include "partials/_chevron.html" %}
+  </a>
+
+  <a href="{% url 'parent_app:pay_codes' %}" class="method-row">
+    <span class="tile-icon tile-icon-lg" aria-hidden="true">
+      <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="row-title">Pay codes</span>
+      <span class="row-meta">Each child's code, by class. Print it on the fee slip: parents put it in the transfer narration.</span>
+    </span>
+    {% include "partials/_chevron.html" %}
+  </a>
+
+  <section class="card p-4" aria-labelledby="share-heading">
+    <h2 id="share-heading" class="card-heading">Share with parents</h2>
+    <dl class="space-y-3 text-sm">
+      <div>
+        <dt class="row-meta mt-0">The parent app</dt>
+        <dd class="numeric break-all font-bold text-ink-900">{{ parents_url }}</dd>
+      </div>
+      <div>
+        <dt class="row-meta mt-0">Anyone paying with a pay code, no sign-in</dt>
+        <dd class="numeric break-all font-bold text-ink-900">{{ paycode_url }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card p-4" aria-labelledby="rules-heading">
+    <h2 id="rules-heading" class="card-heading">Payment rules</h2>
+    <p class="text-sm text-ink-600">When a parent pays part of what several children owe, this decides each child's share. Parents only type an amount. A single child can be paid more than they owe; the extra is their credit.</p>
+    {% if can_manage %}
+      <form method="post" class="mt-4 space-y-2.5">
+        {% csrf_token %}
+        <fieldset class="space-y-2.5">
+          <legend class="sr-only">Between children</legend>
+          {% for rule in rules %}
+            <label class="pick-row">
+              <input type="radio" name="split_rule" value="{{ rule.value }}" {% if rule.checked %}checked{% endif %}>
+              <span class="pick-dot" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1">
+                <span class="row-title">{{ rule.label }}</span>
+                <span class="row-meta">{{ rule.hint }}</span>
+              </span>
+            </label>
+          {% endfor %}
+        </fieldset>
+        <button type="submit" class="btn btn-primary">Save rules</button>
+      </form>
+    {% else %}
+      {% for rule in rules %}{% if rule.checked %}<p class="mt-3 text-sm"><b>{{ rule.label }}.</b> {{ rule.hint }}</p>{% endif %}{% endfor %}
+      <p class="mt-1 text-xs text-ink-600">The school owner sets this.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

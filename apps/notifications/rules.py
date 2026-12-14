@@ -45,7 +45,7 @@ def naira(amount) -> str:
 def _who(event) -> str:
     if event.actor is not None:
         return event.actor.get_full_name() or event.actor.get_username()
-    return event.actor_name or "SCHOOLCORD"
+    return event.actor_name or "CORD"
 
 
 def _payment(event):
@@ -83,10 +83,19 @@ def _payment_created(event):
     url = reverse("payments:payment_detail", args=[payment.pk])
     what = f"{naira(payment.amount)} for {payment.student.full_name}"
     if payment.status == PaymentStatus.PENDING:
+        from apps.payments.models import PaymentSource
+
+        body = f"Recorded by {_who(event)}. Check it against the bank before it counts."
+        if payment.source == PaymentSource.PARENT:
+            payer = (payment.transaction.payer_name if payment.transaction_id else "") or "A parent"
+            body = (
+                f"{payer} says they transferred it, from the parent app. Find it in the "
+                f"school account (narration {payment.reference or 'not given'}) and confirm it."
+            )
         notify(
             campus_everyone(payment.school_id, payment.branch_id),
             kind=Kind.PAYMENT_WAITING, title=f"{what} is waiting to be checked",
-            body=f"Recorded by {_who(event)}. Check it against the bank before it counts.",
+            body=body,
             url=url, school_id=payment.school_id, branch_id=payment.branch_id,
             event=event, exclude=event.actor,
         )

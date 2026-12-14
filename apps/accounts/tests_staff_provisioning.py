@@ -131,7 +131,7 @@ class OwnerCreatesStaffTests(StaffProvisioningTestCase):
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, ["chidinma@example.com"])
-        self.assertIn("SCHOOLCORD", message.subject)
+        self.assertIn("CORD", message.subject)
         self.assertIn("/accounts/reset/", message.body)
 
     def test_a_principal_can_be_created_too(self):

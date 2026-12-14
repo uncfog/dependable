@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+The parent app's shell. Parents are not staff, so there is no sidebar, no bell
+and no bottom bar: one phone-width column on the pale ground, as the parent app
+canvas draws it, centred at a desk. Every view sets `public_preview`, which keeps
+base.html on its signed-out branch even where staff are signed in on the device.
+
+Pages fill:
+  parent_back    the back arrow's href; leave empty for none
+  parent_step    "Step 1 of 3", or nothing
+  parent_body    the page
+{% endcomment %}
+
+{% block title %}{% block parent_title %}Pay school fees{% endblock %}{% endblock %}
+
+{% block extra_head %}<script src="{% static 'js/parents.js' %}" defer></script>{% endblock %}
+
+{% block anonymous_content %}
+<div class="parent-app">
+  <div class="parent-col">
+    <div class="auth-top">
+      {% block parent_top_start %}
+        {% block parent_back_link %}
+          <a href="{% block parent_back %}{% url 'parents:start' %}{% endblock %}" class="header-icon-btn -ml-2" aria-label="Back">
+            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
+          </a>
+        {% endblock %}
+      {% endblock %}
+      <p class="auth-step">{% block parent_step %}{% endblock %}</p>
+      <span class="auth-top-end">
+        {% include "partials/_theme_toggle.html" %}
+        {% if parent %}
+          <form method="post" action="{% url 'parents:signout' %}">
+            {% csrf_token %}
+            <button type="submit" class="auth-link min-h-11 px-1 text-sm">Sign out</button>
+          </form>
+        {% endif %}
+      </span>
+    </div>
+    <main id="main" class="parent-main">
+      {% block parent_body %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

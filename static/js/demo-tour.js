@@ -128,7 +128,7 @@
           element: '#printable-receipt',
           popover: {
             title: 'The receipt is ready',
-            description: 'The new balance is on it, and the totals have already moved. Every receipt in SCHOOLCORD comes out like this.',
+            description: 'The new balance is on it, and the totals have already moved. Every receipt in CORD comes out like this.',
             showButtons: ['next', 'close'],
             side: 'top'
           }

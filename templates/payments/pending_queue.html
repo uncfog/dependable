@@ -60,6 +60,7 @@
                   {{ payment.get_status_display }}
                 </span>
                 <span class="chip">{{ payment.get_label_display }}</span>
+                {% if payment.source == "parent" %}<span class="chip">From the parent app</span>{% endif %}
               </div>
 
               <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">

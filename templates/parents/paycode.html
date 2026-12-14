@@ -1,0 +1,55 @@
+{% extends "parents/base.html" %}
+{% load money %}
+{% comment %}
+A Pay with a code. For anyone paying a child's fees, no sign-in. Shows only the
+child's first name, class, school and what is due.
+{% endcomment %}
+{% block parent_title %}Pay with a code{% endblock %}
+{% block parent_back %}{% if parent %}{% url 'parents:home' %}{% else %}{% url 'parents:signin' %}{% endif %}{% endblock %}
+
+{% block parent_body %}
+<form method="post" class="parent-form" novalidate>
+  {% csrf_token %}
+  <h1 class="auth-title mt-2">Pay with a code</h1>
+  <p class="parent-lead">For anyone paying a child's fees: a parent, relative or guardian. No sign-in needed.</p>
+
+  {% include "parents/_error.html" %}
+
+  {% if child %}
+    <section class="hero-card mt-6" aria-label="You're paying for">
+      <div class="hero-card-body">
+        <p class="hero-label">You're paying for</p>
+        <p class="mt-1 text-2xl font-extrabold">{{ child.student.first_name }}</p>
+        <p class="hero-sub mt-1">{{ child.student.school_class.display_name }} &middot; {{ child.student.school.name }}</p>
+        <div class="hero-divider"></div>
+        <p class="hero-label">Amount due</p>
+        <p class="hero-figure numeric">{{ child.owed|naira }}</p>
+      </div>
+    </section>
+    <div class="mt-5">
+      <label for="amt" class="field-label">Amount to pay</label>
+      <div class="money-field">
+        <input id="amt" name="amount" class="field-input" inputmode="numeric" value="{{ child.owed|floatformat:0 }}">
+      </div>
+      <p class="mt-1.5 text-xs text-ink-600">Pay the full amount due, or any part of it.</p>
+    </div>
+    <div class="parent-note mt-5">
+      {% include "parents/_shield.html" %}
+      <p>We only show the first name and the amount. Nothing else about the child is shared.</p>
+    </div>
+    <div class="parent-cta">
+      <button type="submit" name="continue" value="1" class="btn btn-primary btn-full">Continue to pay</button>
+      <a href="{% url 'parents:paycode' %}?reset=1" class="btn btn-ghost btn-full">Use a different code</a>
+    </div>
+  {% else %}
+    <div class="mt-6">
+      <label for="code" class="field-label">Pay code</label>
+      <input id="code" name="code" class="field-input numeric uppercase" placeholder="e.g. CD-4F7K2" value="{{ typed|default:'' }}" autocomplete="off" autocapitalize="characters" required>
+      <p class="mt-1.5 text-xs text-ink-600">The code is on the school's fee slip, or the family can share it from their {{ product_name }} parent app.</p>
+    </div>
+    <div class="parent-cta">
+      <button type="submit" class="btn btn-primary btn-full">Check code</button>
+    </div>
+  {% endif %}
+</form>
+{% endblock %}

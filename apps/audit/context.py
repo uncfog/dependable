@@ -28,6 +28,16 @@ def current_actor():
     return user, source, client_ip(request)[:45]
 
 
+def current_actor_name() -> str:
+    """Who to name when nobody on staff is signed in: a parent in the parent app.
+
+    Set by the parent app's views on ``request.audit_actor_name``. Never an
+    account: it only labels the event.
+    """
+    request = _request.get()
+    return (getattr(request, "audit_actor_name", "") or "")[:150] if request else ""
+
+
 class AuditContextMiddleware:
     """Publish the request for the audit log. Follows AuthenticationMiddleware."""
 

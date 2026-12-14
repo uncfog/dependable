@@ -163,6 +163,23 @@ MODULES += (
     ),
 )
 
+MODULES += (
+    Module(
+        key="parents",
+        label="Parent app",
+        description="Parents find the school, confirm their child with the number on "
+                    "file and report fee transfers from their phones; each one waits "
+                    "in Pending receipts for the bursar to check. Switching it on is "
+                    "what lists the school as verified to parents.",
+        # The staff side only. The parents' own pages, at /parents/, belong to no
+        # caller's school and check the module for the school they are about,
+        # as the public enquiry page does.
+        paths=("/parent-app/",),
+        capabilities=("view_parent_app", "manage_parent_app"),
+        default_on=False,
+    ),
+)
+
 BY_KEY: dict[str, Module] = {module.key: module for module in MODULES}
 ALL_KEYS: frozenset[str] = frozenset(BY_KEY)
 #: The ones the platform owner is offered a switch for.
