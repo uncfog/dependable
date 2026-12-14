@@ -1,6 +1,6 @@
 """The parent app's screens, in the order a parent meets them.
 
-1 Sign in (a code by SMS) → 2 Find your child's school → 3 Find your child →
+1 Sign in (a code SCHOOLCORD shows) → 2 Find your child's school → 3 Find your child →
 4 Is this your child? (the last three digits of the number on file) → 5 Home →
 6 Fees, in full or in part → 7 How to pay → 8 Transfer, then the receipt.
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal, InvalidOperation
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.http import Http404
@@ -63,6 +64,9 @@ class ParentPage(View):
     def dispatch(self, request, *args, **kwargs):
         request.parent = signin.current_parent(request)
         if request.parent is not None:
+            # A phone number is not proof: an account's children show only on a
+            # browser that passed the child check for it (see signin.device_trusted).
+            request.parent.locked = not signin.device_trusted(request, request.parent)
             # Names the parent on the audit log, and so on the bursar's notification.
             request.audit_actor_name = f"Parent: {request.parent.name or request.parent.phone}"
         if self.needs_parent and request.parent is None:
@@ -109,9 +113,11 @@ class SignInView(ParentPage):
             return redirect(self._next(request))
         if request.GET.get("change"):
             request.session.pop("parent_pending_phone", None)
+            request.session.pop("parent_shown_code", None)
         phone = request.session.get("parent_pending_phone", "")
         return self.render(request, {
             "step": 2 if phone else 1, "phone": phone,
+            "shown_code": request.session.get("parent_shown_code", "") if phone else "",
             "phone_display": _display(phone), "next": self._next(request),
         })
 
@@ -126,9 +132,11 @@ class SignInView(ParentPage):
             except signin.SignInError as error:
                 return self.render(request, {
                     "step": 2, "phone": phone, "phone_display": _display(phone),
+                    "shown_code": request.session.get("parent_shown_code", ""),
                     "error": str(error), "next": next_url,
                 }, status=400)
             request.session.pop("parent_pending_phone", None)
+            request.session.pop("parent_shown_code", None)
             signin.sign_in(request, parent)
             return redirect(next_url)
 
@@ -146,10 +154,8 @@ class SignInView(ParentPage):
                 "next": next_url,
             }, status=429)
         request.session["parent_pending_phone"] = phone
-        from django.conf import settings
-
-        if settings.DEBUG:
-            messages.info(request, f"Development only: your code is {code}.")
+        # SCHOOLCORD shows the code on the next screen; nothing is texted.
+        request.session["parent_shown_code"] = code
         return redirect(f"{reverse('parents:signin')}?next={next_url}")
 
 
@@ -182,6 +188,8 @@ class FindSchoolView(ParentPage):
             "query": query,
             "schools": services.schools_for_parents(query),
             "has_children": bool(services.linked_students(request.parent)),
+            # Children already on this account, but this browser hasn't proved one.
+            "new_device": request.parent.locked and request.parent.active_links().exists(),
         })
 
 
@@ -220,7 +228,7 @@ class FindChildView(ParentPage):
                 "or ask the school for your child's pay code."
             )
             return self.render(request, context, status=404)
-        if parent_name and not request.parent.name:
+        if parent_name and not request.parent.name and not request.parent.locked:
             request.parent.name = parent_name
             request.parent.save(update_fields=["name", "updated_at"])
         request.session[CANDIDATES_KEY] = {
@@ -271,20 +279,25 @@ class ConfirmChildView(ParentPage):
                 signin.CHECK_CHILD.hit(key)
             context["error"] = "Those digits don't match the number the school has."
             return self.render(request, context, status=400)
-        added = 0
         for student in matched:
             how = "phone" if services.phone_on_file(student, request.parent.phone) else "digits"
             services.link(request.parent, student, how)
-            added += 1
-            for sibling in services.siblings_for(request.parent, student):
+            number = services.matched_number(student, typed)
+            for sibling in services.siblings_for(student, number):
                 services.link(request.parent, sibling, "sibling")
-                added += 1
         request.session.pop(CANDIDATES_KEY, None)
+        was_locked = request.parent.locked
+        request.parent.locked = False
+        shown = len(services.linked_students(request.parent))
         messages.success(
             request,
-            "Confirmed. " + ("Your children are below." if added > 1 else "Your child is below."),
+            "Confirmed. " + ("Your children are below." if shown > 1 else "Your child is below."),
         )
-        return redirect("parents:home")
+        response = redirect("parents:home")
+        if was_locked:
+            # This browser proved a child of this account: from now on it may see them.
+            signin.trust_device(response, request.parent)
+        return response
 
 
 # ===========================================================================
@@ -590,7 +603,8 @@ class ReceiptView(ParentPage):
             .select_related("school").first()
         )
         allowed = report is not None and (
-            (request.parent is not None and report.parent_id == request.parent.pk)
+            (request.parent is not None and not request.parent.locked
+             and report.parent_id == request.parent.pk)
             or reference in request.session.get(RECEIPTS_KEY, [])
         )
         if not allowed:
@@ -604,6 +618,7 @@ class ReceiptView(ParentPage):
         rows = [{"payment": p, "balance": left.get(p.student_id)} for p in payments]
         status = report.status
         return self.render(request, {
+            "whatsapp_url": _whatsapp_share(report, payments),
             "report": report, "rows": rows, "status": status,
             "confirmed": status == ParentPaymentStatus.CONFIRMED,
             "pending": status in {ParentPaymentStatus.PENDING, ParentPaymentStatus.PARTLY},
@@ -611,6 +626,26 @@ class ReceiptView(ParentPage):
             "term": payments[0].term if payments else None,
             "home": reverse("parents:home") if request.parent else reverse("parents:paycode"),
         })
+
+
+def _whatsapp_share(report, payments) -> str:
+    """A wa.me link that opens WhatsApp with the receipt's summary, for the payer to send.
+
+    Nothing is sent by SCHOOLCORD; the payer picks who gets it. First names only,
+    as on the pay-code screens, and no link: the receipt page is the payer's own.
+    """
+    names = [p.student.first_name for p in payments]
+    if len(names) > 1:
+        who = ", ".join(names[:-1]) + " and " + names[-1]
+    else:
+        who = names[0] if names else ""
+    lines = [
+        f"SCHOOLCORD receipt {report.reference}",
+        f"{naira(report.amount)} to {report.school.name}" + (f" for {who}" if who else ""),
+        f"Bank transfer, {report.created_at:%d %b %Y}",
+        f"Status: {report.status_label}",
+    ]
+    return "https://wa.me/?text=" + quote("\n".join(lines))
 
 
 # ===========================================================================

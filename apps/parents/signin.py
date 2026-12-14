@@ -1,10 +1,11 @@
-"""Signing a parent in with a code sent to their phone, and keeping them signed in.
+"""Signing a parent in with a code SCHOOLCORD shows on the screen, and keeping them in.
 
-The code goes out through the same provider layer as every other SMS (see
-:mod:`apps.messaging.providers`), under the platform's own Sender ID, because a
-parent signing in is not yet anybody's school. While ``MESSAGING_PROVIDER`` is
-``console`` nothing leaves the platform and the code is written to the log; with
-``DEBUG`` on it is also shown on the page, so the flow can be tried locally.
+No SMS or WhatsApp is sent: SCHOOLCORD itself makes the six-digit code and shows it
+on the sign-in screen, and the parent types it back. That confirms a person is
+there, but not that they hold the phone, so the number is never proof on its own.
+What an account's children are shown to is decided by the device check below: a
+browser sees them only after it has passed the "Is this your child?" step (the last
+three digits of the number the school has on file) for that account.
 
 A parent's session lives under its own key. It never touches Django's signed-in
 user, so a parent can never be mistaken for staff, and a member of staff signed in
@@ -13,8 +14,8 @@ on the same browser stays exactly who they were.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
-import logging
 import secrets
 from datetime import timedelta
 
@@ -25,15 +26,13 @@ from django.utils import timezone
 from apps.core.ratelimit import HOUR, MINUTE, Limit, client_ip
 from apps.students.validators import normalise_phone
 
-from .models import ParentAccount, SignInCode
-
-log = logging.getLogger("schoolcord.parents")
+from .models import ParentAccount, ParentDevice, SignInCode
 
 SESSION_KEY = "parent_account_id"
 CODE_LIFETIME = timedelta(minutes=10)
 MAX_TRIES = 5
 
-#: Codes sent to one number, and from one address. SMS costs the platform money.
+#: Codes made for one number, and from one address.
 SEND_PHONE = Limit("parent-code-phone", 5, HOUR)
 SEND_CLIENT = Limit("parent-code-client", 30, HOUR)
 #: Wrong codes, wrong last digits and pay-code look-ups.
@@ -59,7 +58,7 @@ def valid_phone(value: str) -> str:
 
 
 def send_code(request, phone: str) -> str:
-    """Text a new code to ``phone``. Returns the code, which only DEBUG shows."""
+    """A new code for ``phone``, which the sign-in screen shows. Older codes end."""
     if not (SEND_PHONE.allow(phone) and SEND_CLIENT.allow(client_ip(request))):
         raise SignInError("Too many codes asked for. Wait an hour and try again.")
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -68,29 +67,7 @@ def send_code(request, phone: str) -> str:
     SignInCode.objects.create(
         phone=phone, code_hash=make_password(code), expires_at=now + CODE_LIFETIME
     )
-    _deliver(phone, f"Your SCHOOLCORD code is {code}. It expires in 10 minutes. "
-                    "Don't share it with anyone.")
     return code
-
-
-def _deliver(phone: str, text: str) -> None:
-    from apps.messaging.providers import MessagePurpose, SenderIdentity, get_provider
-
-    identity = SenderIdentity(
-        sender_id=getattr(settings, "PARENT_SMS_SENDER_ID", "SCHOOLCORD"),
-        school_name="SCHOOLCORD",
-    )
-    try:
-        provider = get_provider(identity=identity)
-        result = provider.send(
-            phone, text, "sms", purpose=MessagePurpose.TRANSACTIONAL
-        )
-    except Exception:  # a gateway is a network call; the parent sees a plain refusal
-        log.exception("Sending a parent sign-in code failed")
-        raise SignInError("We couldn't send the code just now. Try again in a minute.")
-    if not result.ok:
-        log.warning("Parent sign-in code refused by the gateway: %s", result.error)
-        raise SignInError("We couldn't send the code to that number. Check it and try again.")
 
 
 def check_code(phone: str, code: str) -> ParentAccount:
@@ -109,7 +86,7 @@ def check_code(phone: str, code: str) -> ParentAccount:
     if len(code) != 6 or not check_password(code, row.code_hash):
         row.save(update_fields=["attempts"])
         VERIFY_PHONE.hit(phone)
-        raise SignInError("That code is not right. Check the SMS and try again.")
+        raise SignInError("That code is not right. Check it and try again.")
     row.used_at = timezone.now()
     row.save(update_fields=["attempts", "used_at"])
     VERIFY_PHONE.clear(phone)
@@ -146,3 +123,40 @@ def current_parent(request) -> ParentAccount | None:
 
 def same(a: str, b: str) -> bool:
     return hmac.compare_digest(str(a), str(b))
+
+
+# ---------------------------------------------------------------------------
+# Devices: a browser that passed the child check may see the account's children
+# ---------------------------------------------------------------------------
+
+DEVICE_COOKIE = "sc_parent_device"
+DEVICE_SALT = "parents.device"
+DEVICE_AGE = 365 * 24 * 3600
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def device_trusted(request, parent: ParentAccount) -> bool:
+    raw = request.get_signed_cookie(DEVICE_COOKIE, default="", salt=DEVICE_SALT)
+    pk, _, token = raw.partition(":")
+    if not (pk.isdigit() and token):
+        return False
+    device = ParentDevice.objects.filter(pk=int(pk), parent=parent, ended_at__isnull=True).first()
+    if device is None or not same(device.token_hash, _hash(token)):
+        return False
+    if timezone.now() - device.last_seen_at > timedelta(hours=1):
+        device.last_seen_at = timezone.now()
+        device.save(update_fields=["last_seen_at"])
+    return True
+
+
+def trust_device(response, parent: ParentAccount) -> None:
+    """Remember this browser for ``parent``. Call only after the child check passed."""
+    token = secrets.token_urlsafe(32)
+    device = ParentDevice.objects.create(parent=parent, token_hash=_hash(token))
+    response.set_signed_cookie(
+        DEVICE_COOKIE, f"{device.pk}:{token}", salt=DEVICE_SALT, max_age=DEVICE_AGE,
+        httponly=True, samesite="Lax", secure=settings.SESSION_COOKIE_SECURE,
+    )

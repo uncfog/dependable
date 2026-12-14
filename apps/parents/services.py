@@ -220,6 +220,15 @@ def digits_match(student, typed: str) -> bool:
     )
 
 
+def matched_number(student, typed: str) -> str:
+    """The number on file whose last digits were typed, or ``""``."""
+    typed = re.sub(r"\D", "", typed or "")
+    for number in (student.parent_phone, student.parent_phone_alt):
+        if number and len(typed) == 3 and last_digits(number) == typed:
+            return normalise_phone(number)
+    return ""
+
+
 def phone_on_file(student, phone: str) -> bool:
     phone = normalise_phone(phone)
     return bool(phone) and phone in {
@@ -227,12 +236,13 @@ def phone_on_file(student, phone: str) -> bool:
     }
 
 
-def siblings_for(parent, student) -> list[Student]:
+def siblings_for(student, number: str) -> list[Student]:
     """More of this parent's children at the same school, without a second check.
 
     Only two sources, both of which a person already vouched for: the families the
-    school itself linked the child into, and children whose number on file is the
-    very number this parent signed in with. Never surnames or guardian names.
+    school itself linked the child into, and children with the same number on file
+    as the child just proved (the number whose last digits were typed). Never
+    surnames or guardian names.
     """
     family_ids = FamilyMembership.all_objects.filter(
         student=student, ended_at__isnull=True
@@ -240,7 +250,7 @@ def siblings_for(parent, student) -> list[Student]:
     by_family = FamilyMembership.all_objects.filter(
         family_id__in=family_ids, ended_at__isnull=True
     ).values("student_id")
-    phone = normalise_phone(parent.phone)
+    phone = normalise_phone(number)
     same_number = []
     if len(phone) >= 4:
         # Narrowed in the database by the last four digits, then compared in full,
@@ -271,7 +281,13 @@ def link(parent, student, how: str) -> ParentLink:
 
 
 def linked_students(parent) -> list[Student]:
-    """The children this parent may see, at schools that still take parents."""
+    """The children this parent may see, at schools that still take parents.
+
+    None on a browser that has not passed the child check for this account
+    (``parent.locked``, set by the parent views): a phone number is not proof.
+    """
+    if getattr(parent, "locked", False):
+        return []
     students = [
         row.student for row in parent.active_links().select_related(
             "student__school_class", "student__school", "student__branch"

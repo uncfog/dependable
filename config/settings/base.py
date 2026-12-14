@@ -289,10 +289,6 @@ PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
 # and the whole feature still works with no credentials. Clear it in production
 # -- MESSAGING_PROVIDER= -- and each school goes out through its own gateway.
 MESSAGING_PROVIDER = os.environ.get("MESSAGING_PROVIDER", "console")
-# The Sender ID parent sign-in codes go out under (apps.parents). A parent signing
-# in is not yet any school's, so the platform's own name is used rather than a
-# school's. Must be registered with the gateway like any school's.
-PARENT_SMS_SENDER_ID = os.environ.get("PARENT_SMS_SENDER_ID", "SCHOOLCORD")
 
 # There is deliberately no platform-wide sender ID. Who a message comes from is
 # the school's own registered identity, resolved per send by

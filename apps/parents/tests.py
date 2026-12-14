@@ -107,6 +107,9 @@ class ParentAppTestCase(TestCase):
         self.client.post(
             reverse("parents:confirm", args=[self.school.slug]), {"digit": ["3", "4", "5"]}
         )
+        if phone != "08031112345":
+            # Tests signed in on another number want Ejiro on her own.
+            ParentLink.objects.filter(parent=parent, student=self.chioma).delete()
         return parent
 
 
@@ -175,11 +178,73 @@ class FindAndConfirmTests(ParentAppTestCase):
         self.assertContains(response, "₦100,000")
         self.assertNotContains(response, "Bello")
 
-    def test_another_number_gets_only_the_child_they_proved(self):
-        parent = self.link_ejiro("08070000000")
-        self.assertEqual(
-            list(parent.active_links().values_list("student_id", flat=True)), [self.ejiro.pk]
+    def test_siblings_follow_the_number_on_file_not_the_one_typed(self):
+        parent = self.sign_in("08070000000")
+        self.client.post(
+            reverse("parents:find_child", args=[self.school.slug]),
+            {"parent_name": "Ngozi Okafor", "child_name": "Ejiro Okafor"},
         )
+        self.client.post(reverse("parents:confirm", args=[self.school.slug]), {"digits": "345"})
+        linked = set(parent.active_links().values_list("student_id", flat=True))
+        self.assertEqual(linked, {self.ejiro.pk, self.chioma.pk})
+
+
+class ShownCodeTests(ParentAppTestCase):
+    def test_the_code_is_shown_on_screen_and_nothing_is_sent(self):
+        with mock.patch("apps.messaging.providers.get_provider") as provider:
+            with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
+                response = self.client.post(
+                    reverse("parents:signin"), {"phone": "08031112345"}, follow=True
+                )
+        provider.assert_not_called()
+        self.assertContains(response, "Your SCHOOLCORD code")
+        self.assertContains(response, str(CODE))
+        self.assertNotContains(response, "SMS")
+
+    def test_a_number_alone_never_opens_an_accounts_children(self):
+        self.link_ejiro()
+        # Someone else, on another phone, types the same number and the shown code.
+        stranger = self.client_class()
+        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
+            stranger.post(reverse("parents:signin"), {"phone": "08031112345"})
+        stranger.post(reverse("parents:signin"), {"code": str(CODE)})
+        self.assertRedirects(stranger.get(reverse("parents:home")),
+                             reverse("parents:find_school"), fetch_redirect_response=False)
+        self.assertContains(stranger.get(reverse("parents:find_school")),
+                            "find one of them and confirm")
+        self.assertEqual(
+            stranger.get(reverse("parents:fees", args=[self.school.slug])).status_code, 404
+        )
+        # The parent's own phone still sees them.
+        self.assertContains(self.client.get(reverse("parents:home")), "Ejiro")
+
+    def test_a_new_phone_sees_the_children_after_confirming_one(self):
+        self.link_ejiro()
+        self.client.post(reverse("parents:signout"))
+        self.client.cookies.pop("sc_parent_device", None)
+        self.link_ejiro()
+        response = self.client.get(reverse("parents:home"))
+        self.assertContains(response, "Ejiro")
+        self.assertContains(response, "Chioma")
+
+    def test_signing_out_keeps_this_phone_trusted(self):
+        self.link_ejiro()
+        self.client.post(reverse("parents:signout"))
+        self.sign_in()
+        self.assertContains(self.client.get(reverse("parents:home")), "Ejiro")
+
+    def test_a_tampered_device_cookie_is_ignored(self):
+        self.link_ejiro()
+        self.client.cookies["sc_parent_device"] = "1:forged"
+        self.assertEqual(self.client.get(reverse("parents:home")).status_code, 302)
+
+    def test_the_receipt_can_be_shared_on_whatsapp(self):
+        self.link_ejiro("08070000000")
+        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
+        response = self.client.post(reverse("parents:transfer"), {}, follow=True)
+        self.assertContains(response, "Share on WhatsApp")
+        self.assertContains(response, "https://wa.me/?text=SCHOOLCORD%20receipt%20PP-")
+        self.assertContains(response, "Ejiro")
 
 
 class PayingTests(ParentAppTestCase):
@@ -359,20 +424,6 @@ class EdgeTests(ParentAppTestCase):
         response = self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
         self.assertEqual(response.status_code, 429)
         cache.clear()
-
-    def test_a_gateway_failure_is_a_plain_refusal(self):
-        with mock.patch(
-            "apps.messaging.providers.get_provider", side_effect=RuntimeError("down")
-        ):
-            response = self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        self.assertContains(response, "couldn&#x27;t send the code", status_code=429)
-
-    def test_a_refused_message_is_a_plain_refusal(self):
-        provider = mock.Mock()
-        provider.send.return_value = SimpleNamespace(ok=False, error="bad number")
-        with mock.patch("apps.messaging.providers.get_provider", return_value=provider):
-            response = self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        self.assertContains(response, "Check it and try again", status_code=429)
 
     def test_an_expired_code_is_refused(self):
         from .models import SignInCode

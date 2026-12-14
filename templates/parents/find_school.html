@@ -7,6 +7,9 @@
 {% block parent_body %}
 <h1 class="auth-title mt-2">Find your child's school</h1>
 <p class="parent-lead">Only schools verified by {{ product_name }} are listed.</p>
+{% if new_device %}
+  <p class="note-banner mt-4">Your children are already on this number. To see them on this phone, find one of them and confirm it's you. You only do this once on each phone.</p>
+{% endif %}
 
 <form method="get" class="mt-6" role="search">
   <label for="q" class="field-label">School name, town or state</label>

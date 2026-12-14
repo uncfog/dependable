@@ -1,5 +1,5 @@
 {% extends "parents/base.html" %}
-{% comment %} 1 Sign in: a phone number, then the 6-digit code sent to it by SMS. {% endcomment %}
+{% comment %} 1 Sign in: a phone number, then the 6-digit code SCHOOLCORD shows here. Nothing is texted. {% endcomment %}
 {% block parent_title %}Sign in{% endblock %}
 {% block parent_back_link %}<span></span>{% endblock %}
 
@@ -15,7 +15,14 @@
     <form method="post" class="mt-8 space-y-4" novalidate>
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
-      <p class="field-label" id="code-label">Enter the 6-digit code we sent by SMS to <span class="numeric">{{ phone_display }}</span></p>
+      {% if shown_code %}
+        <div class="shown-code" role="status">
+          <span class="text-sm font-semibold text-ink-600">Your SCHOOLCORD code</span>
+          <span class="numeric text-3xl font-extrabold tracking-[0.3em] text-ink-900" data-shown-code>{{ shown_code }}</span>
+          <span class="text-xs text-ink-600">For <span class="numeric">{{ phone_display }}</span> · expires in 10 minutes</span>
+        </div>
+      {% endif %}
+      <p class="field-label" id="code-label">Type the 6-digit code above to continue</p>
       <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
              pattern="[0-9]*" class="field-input code-input" aria-labelledby="code-label" autofocus required>
       <button type="submit" class="btn btn-primary btn-full">Verify and continue</button>
@@ -30,7 +37,7 @@
         <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
                class="field-input" placeholder="0803 000 0000" value="{{ typed|default:'' }}" required>
       </div>
-      <button type="submit" class="btn btn-primary btn-full">Send code</button>
+      <button type="submit" class="btn btn-primary btn-full">Get code</button>
     </form>
   {% endif %}
 

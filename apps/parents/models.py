@@ -2,8 +2,14 @@
 
 Parents are not staff. They have no ``accounts.User``, no role and no tenant: a
 parent can have children at two schools, and nothing they do may widen what any
-member of staff sees. So they get their own small identity here, signed in by a
-code sent to their phone, and their own session key (see :mod:`.session`).
+member of staff sees. So they get their own small identity here, signed in with
+their phone number and a code SCHOOLCORD shows on the screen (nothing is texted),
+and their own session key (see :mod:`.signin`).
+
+Because the code proves presence, not that the person holds the phone, a phone
+number alone never opens anyone's children. A browser sees an account's children
+only once it is a :class:`ParentDevice` of that account, and it becomes one only by
+passing the "Is this your child?" check on it.
 
 What a parent can see is decided by :class:`ParentLink` and nothing else. A link
 is made only when the parent has proved, on the "Is this your child?" step, that
@@ -60,7 +66,7 @@ class ParentAccount(TimeStampedModel):
 
 
 class SignInCode(models.Model):
-    """A six-digit code texted to a phone. Stored hashed, short-lived, few tries."""
+    """A six-digit code SCHOOLCORD shows on the sign-in screen. Stored hashed, short-lived."""
 
     phone = models.CharField(max_length=20, db_index=True)
     code_hash = models.CharField(max_length=128)
@@ -78,6 +84,26 @@ class SignInCode(models.Model):
     @property
     def is_live(self) -> bool:
         return self.used_at is None and timezone.now() < self.expires_at
+
+
+class ParentDevice(models.Model):
+    """A browser that passed the child check for this account, so may see its children.
+
+    The browser holds ``"<pk>:<token>"`` in a signed cookie; only a hash of the token
+    is kept here. Ending a device (``ended_at``) makes the browser ask again.
+    """
+
+    parent = models.ForeignKey(ParentAccount, on_delete=models.CASCADE, related_name="devices")
+    token_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(default=timezone.now)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_seen_at"]
+
+    def __str__(self) -> str:
+        return f"device of {self.parent}"
 
 
 class ParentLink(TimeStampedModel):

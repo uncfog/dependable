@@ -502,13 +502,23 @@ Parents pay a school's fees from their phones. The design is the "SCHOOLCORD Par
 App" canvas. Off per school (the `parents` module); switching it on is what lists the
 school to parents as verified.
 
-- **The flow.** `/parents/`: sign in with a code texted to the phone → find the school
+- **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
+  SCHOOLCORD shows on the screen (no SMS or WhatsApp is sent) → find the school
   (only schools with the module on) → find the child by the parent's name and the
   child's first name and surname → "Is this your child?": the last 3 digits of the
   number on file → home (one child, or a household per school) → pay in full or in part
   → how to pay → the transfer → the receipt. Anyone else pays with a **pay code**
   (`/parents/code/`), with no sign-in, and sees only the child's first name, class,
-  school and what is due.
+  school and what is due. The receipt has **Share on WhatsApp**: a `wa.me` link that
+  opens WhatsApp with the receipt's summary for the payer to send; SCHOOLCORD sends
+  nothing.
+- **A phone number is not proof.** The shown code proves a person is there, not that
+  they hold the phone. So a browser sees an account's children only once it is a
+  `ParentDevice` of that account (a signed, httponly cookie; only a hash is stored),
+  which it becomes by passing "Is this your child?" on that browser. A new phone signed
+  in to an account that already has children sees none until it confirms one.
+  Siblings are added from the school's families, or from the same number on file as
+  the child just proved, never from the number typed at sign-in.
 - **Parents are not staff.** `ParentAccount` is its own small table, signed in under its
   own session key; it never becomes a `User`, has no role and no tenant, and the staff
   shell is never drawn for it. What a parent may see is `ParentLink` and nothing else,
@@ -531,10 +541,9 @@ school to parents as verified.
   rule): parent payments to check, pay codes by class for fee slips, the links to give
   parents. The student profile shows the child's pay code. The bursar's notification
   says who sent the money and which narration to look for.
-- **Limits.** Codes are sent through the messaging providers under
-  `PARENT_SMS_SENDER_ID`; codes, digit checks, searches and pay-code look-ups are rate
-  limited (`signin.py`). Parents are not told by SMS when a payment is confirmed: the
-  receipt and home page show it on their next visit.
+- **Limits.** Codes, digit checks, searches and pay-code look-ups are rate limited
+  (`signin.py`). Parents are not messaged when a payment is confirmed: the receipt and
+  home page show it on their next visit.
 
 ### Records import (`apps/onboarding/`)
 
@@ -816,7 +825,6 @@ are ignored.
 
 | Variable | Where | Default | Purpose |
 | --- | --- | --- | --- |
-| `PARENT_SMS_SENDER_ID` | all | `SCHOOLCORD` | The Sender ID parent sign-in codes go out under (`apps/parents/signin.py`). Must be registered with the gateway. While `MESSAGING_PROVIDER=console` the codes are only logged, so parents cannot sign in on a live site until SMS is live; with `DEBUG` on the code is also shown on the page. |
 | `MESSAGING_PROVIDER` | all | `console` | Platform-wide override of every school's gateway. `console` logs messages and marks them delivered (nothing is sent). Empty = each school uses the gateway on its own messaging config. Valid keys: `console`, `termii`, `termii_whatsapp`, `bulksmsnigeria`, `africastalking`. |
 | `TERMII_API_KEY` | all | empty | Platform's master Termii key. A school's own `api_key` on its config overrides it. |
 | `TERMII_BASE_URL` | all | `https://api.ng.termii.com` | Termii API base. |

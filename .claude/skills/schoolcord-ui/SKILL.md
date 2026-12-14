@@ -134,7 +134,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SCHOOLCORD; the owner dropped it for now.
 - Bank-statement bulk import, payment plans (instalments), WAEC result-checker PINs, the fee recovery calculator, and plan upgrade from the phone.
-- The bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels, SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
+- The bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels (except the parent receipt's "Share on WhatsApp" link), SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
 - Attendance, grades, exams, assignments, library, gallery, events, notices, a calendar, and profile photos.
 
 **Nav entry with no app:** Plans & Billing (`billing:index`) for the platform owner shows as disabled. Leave it until billing exists.
