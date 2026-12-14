@@ -20,19 +20,28 @@ PRODUCT_NAME = "CORD"
 #: One line: the landing-page headline, the sign-in panel, the footer and the
 #: email sign-off. It carries its own full stops, so templates print it as-is
 #: and never add one after it.
-PRODUCT_TAGLINE = "Know Your School’s Records. Track Every Payment."
+PRODUCT_TAGLINE = "The school office, made easy. Built for the people who run it every day."
 
 #: The sentence that sits under the tagline wherever the tagline is a headline.
 PRODUCT_SUBHEAD = (
-    "Manage student records, track school fees and monitor outstanding "
-    "payments from one organised platform."
+    f"{PRODUCT_NAME}, the thread that holds your school’s fees together. "
+    "Collections run smoothly, records stay in order, and your office gets back "
+    "to the children."
+)
+
+#: The line under the landing hero.
+PRODUCT_PROMISE = (
+    "Fees, records and parent payments, all in one calm place, from the first "
+    "term to the last."
 )
 
 #: What it is, for someone who has never heard of it: the meta description on
 #: the home page, link previews, structured data and llms.txt. The tagline and
 #: subhead, so search results say what the landing page says.
 PRODUCT_DESCRIPTION = (
-    f"{PRODUCT_TAGLINE} {PRODUCT_SUBHEAD} Built for Nigerian schools."
+    f"{PRODUCT_TAGLINE} {PRODUCT_SUBHEAD} {PRODUCT_NAME} is school fee "
+    "management software, built in Nigeria for schools that want their office "
+    "to run calmly."
 )
 
 #: The letter in the brand mark when the full logo will not fit.
@@ -117,6 +126,7 @@ def branding(request=None) -> dict:
         "product_tagline": PRODUCT_TAGLINE,
         "product_subhead": PRODUCT_SUBHEAD,
         "product_initial": PRODUCT_INITIAL,
+        "product_promise": PRODUCT_PROMISE,
         # The footer is on signed-out pages too, and it needs both.
         "contact_email": CONTACT_EMAIL,
         "social_links": SOCIAL_LINKS,

@@ -125,11 +125,14 @@ class TaglineTests(TestCase):
     OLD = "School management that starts with the fees"
 
     def test_the_tagline_and_subhead(self):
-        self.assertEqual(PRODUCT_TAGLINE, "Know Your School’s Records. Track Every Payment.")
+        self.assertEqual(
+            PRODUCT_TAGLINE,
+            "The school office, made easy. Built for the people who run it every day.",
+        )
         self.assertEqual(
             PRODUCT_SUBHEAD,
-            "Manage student records, track school fees and monitor outstanding "
-            "payments from one organised platform.",
+            "CORD, the thread that holds your school’s fees together. Collections run "
+            "smoothly, records stay in order, and your office gets back to the children.",
         )
 
     def test_public_pages_carry_the_new_tagline_and_not_the_old(self):
@@ -140,7 +143,7 @@ class TaglineTests(TestCase):
                 self.assertNotContains(response, self.OLD)
                 self.assertNotContains(response, "Know what every child owes")
                 # It ends in its own full stop; nothing adds a second.
-                self.assertNotContains(response, "Payment..")
+                self.assertNotContains(response, "day..")
 
     def test_the_landing_hero_pairs_it_with_the_subhead(self):
         response = self.client.get("/")

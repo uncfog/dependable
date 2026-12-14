@@ -48,7 +48,7 @@ class CallToActionTests(LandingTestCase):
 
     def test_every_set_up_and_plan_button_goes_to_signup(self):
         signup = reverse("core:signup")
-        for label in ("Set up my school", "Recover your unpaid fees",
+        for label in ("Set up my school", "Take the first step to set up your school",
                       "Create my school account"):
             with self.subTest(label=label):
                 pattern = (
@@ -166,7 +166,7 @@ class TruthfulCopyTests(LandingTestCase):
 
 
 class NoHeavyAnimationTests(LandingTestCase):
-    """The owner asked for the blue-and-lime page back, without the heavy animation."""
+    """The dashboard's navy and mint, without the heavy animation."""
 
     def test_no_moving_background_or_effects_on_the_landing_page(self):
         for gone in ("js/vendor/23rd/", "js/landing.js", "data-sc-wash", "data-sc-typewriter",
@@ -178,10 +178,14 @@ class NoHeavyAnimationTests(LandingTestCase):
         self.assertNotIn("lp-reveal", self.html)
         self.assertNotIn("IntersectionObserver", self.html)
 
-    def test_it_is_the_blue_band_with_lime_buttons(self):
+    def test_it_is_the_dashboards_navy_band_with_mint_buttons(self):
         self.assertIn('class="lp-band', self.html)
-        self.assertIn("lp-btn lp-btn-lime lp-btn-lg", self.html)
-        self.assertIn("One school term, without the paperwork.", self.html)
+        self.assertIn("lp-btn lp-btn-mint lp-btn-lg", self.html)
+        self.assertNotIn("lp-btn-lime", self.html)
+        self.assertNotIn("#4a5fc0", self.html)
+        source = Path(settings.BASE_DIR, "assets", "app.css").read_text(encoding="utf-8")
+        band = re.search(r"\.lp-band \{([^}]*)\}", source).group(1)
+        self.assertIn("#0f2547", band)  # the dashboard's panel navy
 
 
 class DemoIsADemoTests(LandingTestCase):
@@ -281,3 +285,51 @@ class OwnersSchoolTests(LandingTestCase):
     def test_the_hero_receipt_is_from_the_owners_school(self):
         self.assertIn("Fulfilled Academy, Ekete Inland, Udu", self.html)
         self.assertNotIn("Sample school", self.html)
+
+
+class NewCopyTests(LandingTestCase):
+    """The owner's landing-page copy, section by section."""
+
+    def test_the_hero(self):
+        from apps.core.branding import PRODUCT_PROMISE
+
+        self.assertIn("The school office, made easy. Built for the people who run it every day.",
+                      self.html)
+        self.assertIn("the thread that holds your school’s fees together.", self.html)
+        self.assertIn(PRODUCT_PROMISE, self.html)
+
+    def test_the_features(self):
+        for line in ("What your office gets with CORD.",
+                     "Fees collected seamlessly.",
+                     "Payment records kept in order, term after term.",
+                     "Parents can pay from the comfort of their home, without calling the office.",
+                     "so whoever handles fees works from one clear record."):
+            with self.subTest(line=line):
+                self.assertIn(line, self.html)
+
+    def test_the_staff_and_trust_sections(self):
+        self.assertIn("Your day becomes lighter with every payment recorded as it comes in.",
+                      self.html)
+        self.assertIn("From the morning count to the end-of-term report, the work stays organized.",
+                      self.html)
+        self.assertIn("We built CORD so schools can collect fees and keep records without "
+                      "the daily strain.", self.html)
+        self.assertIn("Our first school, Fulfilled Academy, runs its fee collection", self.html)
+
+    def test_the_questions(self):
+        for question in ("Do I need a printer?",
+                         "Can I pay my child&#x27;s fees from anywhere in Nigeria?",
+                         "Is my payment safe?",
+                         "What if my child&#x27;s school isn&#x27;t on CORD yet?"):
+            with self.subTest(question=question):
+                self.assertIn(question.replace("&#x27;", "'"), self.html)
+        self.assertIn("never holds the money", self.html)
+
+    def test_parents_have_a_way_in(self):
+        self.assertIn(f'href="{reverse("parents:start")}"', self.html)
+
+    def test_the_calculator_and_term_timeline_are_gone(self):
+        for gone in ('id="calculator"', "calc-students", "Recover your unpaid fees",
+                     "One school term, without the paperwork."):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, self.html)

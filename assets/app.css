@@ -4005,14 +4005,16 @@ a.list-row:hover .row-title { text-decoration: underline; }
 }
 
 /* =========================================================================
-   The landing page in the redesign's style. Scoped to `.lp-drawn`, outside the
-   layers so it wins over the older `.lp-lattice` type and ground it sits inside.
+   The landing page, in the dashboard's colours: the navy panel and the one mint
+   highlight, Plus Jakarta Sans, white cards with a 1px line on the pale ground.
+   Scoped to `.lp-drawn`, outside the layers so it wins over the older
+   `.lp-lattice` type and ground it sits inside. Light-only, so the values are
+   the light theme's tokens.
    ========================================================================= */
 .lp-drawn {
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-sans);
-  background-color: #f4f6fb;
-  color: #1b2140;
+  background-color: #f3f6fb;
+  color: #0f2547;
   font-size: 1rem;
   line-height: 1.55;
 }
@@ -4020,27 +4022,33 @@ a.list-row:hover .row-title { text-decoration: underline; }
 .lp-frame { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
 @media (min-width: 640px) { .lp-frame { padding-inline: 2rem; } }
 
-.lp-band { background-color: #4a5fc0; color: #ffffff; }
+.lp-band { background-color: #0f2547; color: #ffffff; }
+/* The app shell's phone rule pads #main below its header; here the band must
+   run straight on from the landing header. */
+.lp-drawn #main { padding-top: 0; }
 .lp-section { padding-top: 5.5rem; }
-@media (min-width: 1024px) { .lp-section { padding-top: 8rem; } }
+@media (min-width: 1024px) { .lp-section { padding-top: 7rem; } }
 .lp-drawn main > .lp-section:last-child { padding-bottom: 6rem; }
 
 .lp-display {
-  font-size: clamp(2.5rem, 4.6vw, 4.125rem);
+  font-size: clamp(2.375rem, 4.4vw, 3.875rem);
   font-weight: 800;
-  line-height: 1.02;
+  line-height: 1.05;
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+.lp-display-soft { color: #5ee0ae; }
 .lp-heading {
-  font-size: clamp(1.875rem, 4vw, 3rem);
+  font-size: clamp(1.875rem, 3.6vw, 2.75rem);
   font-weight: 800;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: -0.02em;
-  color: #1b2140;
+  color: #0f2547;
   text-wrap: balance;
 }
-.lp-lede { margin-top: 1rem; max-width: 42rem; font-size: 1.125rem; color: #5f6788; }
+.lp-lede { margin-top: 1rem; max-width: 42rem; font-size: 1.125rem; color: #55657d; }
+.lp-eyebrow { font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0b6e4b; }
+.lp-band .lp-eyebrow { color: #5ee0ae; }
 
 .lp-btn {
   display: inline-flex;
@@ -4048,66 +4056,89 @@ a.list-row:hover .row-title { text-decoration: underline; }
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  padding: 0 1.125rem;
+  padding: 0 1.25rem;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 999px;
   font-size: 0.9375rem;
   font-weight: 700;
   white-space: nowrap;
   transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 .lp-btn:active { transform: translateY(1px); }
-.lp-btn:focus-visible { outline: 3px solid #d2f04e; outline-offset: 2px; }
-.lp-btn-lg { min-height: 3.25rem; padding: 0 1.5rem; font-size: 1rem; }
+.lp-btn:focus-visible { outline: 3px solid #5ee0ae; outline-offset: 2px; }
+.lp-btn-lg { min-height: 3.25rem; padding: 0 1.625rem; font-size: 1rem; }
 .lp-btn-sm { min-height: 2.75rem; padding: 0 0.875rem; font-size: 0.8125rem; }
 @media (min-width: 640px) { .lp-btn-sm { min-height: 2.125rem; } }
-.lp-btn-lime { background-color: #d2f04e; color: #1b2140; }
-.lp-btn-lime:hover { background-color: #c4e23f; }
-.lp-btn-blue { background-color: #4a5fc0; color: #ffffff; }
-.lp-btn-blue:hover { background-color: #3b4da6; }
-.lp-btn-ghost { background-color: transparent; color: #ffffff; border-color: rgb(255 255 255 / 0.75); }
-.lp-btn-ghost:hover { background-color: rgb(255 255 255 / 0.12); }
-.lp-btn-line { background-color: #ffffff; color: #3b4da6; border-color: #d5dbec; }
-.lp-btn-line:hover { background-color: #eef1f9; }
+/* Mint is the one action; navy is the action on a light ground. */
+.lp-btn-mint { background-color: #5ee0ae; color: #08111f; }
+.lp-btn-mint:hover { background-color: #4fd3a0; }
+.lp-btn-navy { background-color: #0f2547; color: #ffffff; }
+.lp-btn-navy:hover { background-color: #16335e; }
+.lp-btn-ghost { background-color: transparent; color: #ffffff; border-color: rgb(255 255 255 / 0.6); }
+.lp-btn-ghost:hover { background-color: rgb(255 255 255 / 0.1); }
+.lp-btn-line { background-color: #ffffff; color: #0f2547; border-color: #e3e9f2; }
+.lp-btn-line:hover { background-color: #f3f6fb; }
 
-.lp-chip {
+/* `.lp-btn` sets `display` outside the layers, so Tailwind's `max-sm:hidden`
+   cannot hide one; these do. A long label may wrap instead of overflowing. */
+@media (max-width: 639.98px) { .lp-btn.lp-hide-phone { display: none; } }
+.lp-btn-wrap { white-space: normal; text-align: center; padding-block: 0.75rem; line-height: 1.3; }
+#lp-menu-button { padding-inline: 0.75rem; }
+
+.lp-card { border: 1px solid #e3e9f2; border-radius: 22px; background-color: #ffffff; }
+
+/* What your office gets: mint glyph tiles, as on the phone home's action card. */
+.lp-feature { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; }
+.lp-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 16px;
+  background-color: #e6f6ef;
+  color: #0b6e4b;
+}
+.lp-feature-icon svg { width: 1.5rem; height: 1.5rem; }
+.lp-feature-title { font-size: 1.125rem; font-weight: 800; line-height: 1.35; color: #0f2547; }
+
+/* The staff day: one rail, the morning count to the end-of-term report. */
+.lp-day { display: grid; gap: 0.75rem; counter-reset: day; }
+@media (min-width: 1024px) { .lp-day { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; } }
+.lp-day-step { position: relative; padding: 1.25rem; }
+.lp-day-when {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.375rem 0.875rem;
-  border-radius: 999px;
-  background-color: rgb(255 255 255 / 0.14);
-}
-
-.lp-mini-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  border-radius: 14px;
-  color: #1b2140;
-  font-size: 0.75rem;
-  font-weight: 600;
-  box-shadow: 0 8px 20px rgb(27 33 64 / 0.08);
-}
-.lp-mini-tile b { font-size: 1.375rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-
-.lp-tile { display: flex; flex-direction: column; padding: 1.75rem; border-radius: 24px; color: #1b2140; }
-.lp-tile-title { margin-top: 1.25rem; font-size: 1.25rem; font-weight: 800; line-height: 1.25; color: #1b2140; }
-.lp-tile-copy { margin-top: 0.5rem; color: #444c6e; }
-.lp-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: #ffffff; }
-.lp-icon svg { width: 1.25rem; height: 1.25rem; }
-
-.lp-value {
-  padding: 0.25rem 0.75rem;
-  border-radius: 10px;
-  background-color: #eef1f9;
-  color: #1b2140;
+  font-size: 0.8125rem;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  color: #0b6e4b;
 }
-.lp-range { width: 100%; height: 2.75rem; accent-color: #4a5fc0; cursor: pointer; }
+.lp-day-when::before {
+  counter-increment: day;
+  content: counter(day);
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background-color: #0f2547;
+  color: #ffffff;
+  font-size: 0.75rem;
+}
+.lp-day-title { margin-top: 0.75rem; font-size: 1.0625rem; font-weight: 800; color: #0f2547; }
+.lp-day-copy { margin-top: 0.375rem; font-size: 0.9375rem; color: #55657d; }
+
+/* A dashboard in miniature: the navy hero card and its mint progress. */
+.lp-dash {
+  padding: 1.5rem;
+  border-radius: 22px;
+  background-color: #0f2547;
+  color: #ffffff;
+}
+.lp-dash-bar { display: block; height: 0.5rem; overflow: hidden; border-radius: 999px; background-color: rgb(255 255 255 / 0.14); }
+.lp-dash-bar i { display: block; height: 100%; border-radius: 999px; background-color: #5ee0ae; }
+.lp-dash-foot { margin: 1.25rem -1.5rem -1.5rem; padding: 1rem 1.5rem; border-radius: 0 0 22px 22px; background-color: #0b1d3a; }
+.lp-dash-copy { color: #a9b8d2; }
 
 .lp-check { position: relative; padding-left: 1.75rem; }
 .lp-check::before {
@@ -4118,7 +4149,7 @@ a.list-row:hover .row-title { text-decoration: underline; }
   width: 1.125rem;
   height: 1.125rem;
   border-radius: 50%;
-  background: #d2f04e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b2140' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 0.75rem no-repeat;
+  background: #5ee0ae url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2308111f' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 0.75rem no-repeat;
 }
 
 .lp-faq summary { list-style: none; min-height: 2.75rem; }
@@ -4130,24 +4161,21 @@ a.list-row:hover .row-title { text-decoration: underline; }
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
-  background-color: #eef1f9;
+  background-color: #e6f6ef;
+  color: #0b6e4b;
   font-size: 1.25rem;
   transition: transform 150ms ease;
 }
-.lp-faq[open] .lp-faq-mark { transform: rotate(45deg); background-color: #d2f04e; }
+.lp-faq[open] .lp-faq-mark { transform: rotate(45deg); background-color: #5ee0ae; color: #08111f; }
 
-/* --- The term ------------------------------------------------------------
-   The page's one idea: a school term in the order the bursar works it. The hero
-   is the receipt a parent holds; the steps hang off a single rail, dated the way
-   a school speaks ("Week one", "Mid-term"), each beside the paperwork it makes.
-   The landing page is light-only, so these are literal mockup colours. */
+/* --- The hero receipt: the record every payment leaves behind. */
 .lp-receipt {
   position: relative;
   padding: 1.5rem 1.5rem 5.25rem;
   border-radius: 6px 6px 0 0;
   background-color: #ffffff;
-  color: #1b2140;
-  box-shadow: 0 24px 60px rgb(15 23 60 / 0.35);
+  color: #0f2547;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
   transform: rotate(-1.5deg);
 }
 /* The torn foot: scallops cut out of a strip of the same paper. */
@@ -4184,7 +4212,7 @@ a.list-row:hover .row-title { text-decoration: underline; }
   padding: 0.75rem 1rem;
   border-radius: 16px 16px 16px 4px;
   background-color: var(--color-paid-soft);
-  color: #1b2140;
+  color: #0f2547;
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.35;
@@ -4192,48 +4220,12 @@ a.list-row:hover .row-title { text-decoration: underline; }
 }
 @media (min-width: 640px) { .lp-bubble { left: -2rem; } }
 
-.lp-term { position: relative; }
-.lp-term-step {
-  position: relative;
-  display: grid;
-  gap: 1rem;
-  padding: 0 0 3rem 1.75rem;
-  border-left: 2px solid #d5dbec;
-}
-.lp-term-step > * { align-self: start; }
-.lp-term-step:last-child { padding-bottom: 0; border-left-color: transparent; }
-.lp-term-step::before {
-  content: "";
-  position: absolute;
-  top: 0.2rem;
-  left: -8px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background-color: #4a5fc0;
-  box-shadow: 0 0 0 4px #f4f6fb;
-}
-.lp-term-step:last-child::before { background-color: #d2f04e; box-shadow: 0 0 0 4px #f4f6fb, 0 0 0 5px #1b2140; }
-@media (min-width: 1024px) {
-  .lp-term-step {
-    grid-template-columns: 10rem minmax(0, 1fr) minmax(0, 21rem);
-    gap: 2.5rem;
-    padding-left: 2.5rem;
-    padding-bottom: 4rem;
-  }
-}
-.lp-term-when { font-size: 0.9375rem; font-weight: 800; color: #3b4da6; }
-.lp-term-title { font-size: 1.375rem; font-weight: 800; line-height: 1.2; color: #1b2140; }
-.lp-term-copy { margin-top: 0.5rem; max-width: 34rem; color: #444c6e; }
-.lp-term-paper { margin-top: 0.875rem; max-width: 34rem; font-size: 0.9375rem; color: #5f6788; }
-.lp-term-paper span { font-weight: 700; color: var(--color-overdue-strong); }
-
 .lp-art {
   padding: 1rem 1.125rem;
-  border: 1px solid #e4e8f3;
+  border: 1px solid #e3e9f2;
   border-radius: 16px;
   background-color: #ffffff;
-  color: #1b2140;
+  color: #0f2547;
   font-size: 0.875rem;
 }
 .lp-bubble-flat {

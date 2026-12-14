@@ -1068,15 +1068,15 @@ class AboutContentTests(UITestCase):
         self.assertEqual(response.status_code, 200)
         return " ".join(response.content.decode().split())
 
-    def test_the_who_we_are_copy_is_there(self):
+    def test_the_how_it_started_copy_is_there(self):
         body = self.body()
         for sentence in (
-            "Running a school is hard enough without fees getting in the way.",
-            "We replace the notebooks, the scattered spreadsheets",
-            # A literal apostrophe: Django autoescapes variables, not the
-            # template's own text.
-            "Parents don't need to install anything.",
-            "Nothing is charged until you say so.",
+            "CORD started with a simple wish: to help my mom's school grow.",
+            "so the people running a school can spend their time on the children.",
+            "CORD is school fee management software, built in Nigeria for schools "
+            "that want their office to run calmly.",
+            "Our first school, Fulfilled Academy, runs its fee collection from one "
+            "clear record.",
         ):
             with self.subTest(sentence=sentence[:40]):
                 self.assertIn(sentence, body)
