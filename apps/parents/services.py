@@ -38,6 +38,8 @@ from apps.students.models import Student, StudentStatus
 from apps.students.validators import normalise_phone
 
 from .models import (
+    CODE_PREFIX,
+    PAY_CODE_LENGTH,
     ParentAppSettings,
     ParentLink,
     ParentPayment,
@@ -109,7 +111,7 @@ def pay_code_for(student) -> str:
         try:
             with transaction.atomic():
                 return PayCode.objects.create(
-                    student=student, code=f"SC-{random_code()}"
+                    student=student, code=f"{CODE_PREFIX}{random_code()}"
                 ).code
         except IntegrityError:
             # Another request made this child's code first, or the random code was taken.
@@ -134,10 +136,13 @@ def pay_codes_for(students) -> dict[int, str]:
 
 
 def normalise_code(value: str) -> str:
+    """``"cd 4f7k2"``, ``"CD-4F7K2"`` or ``"4F7K2"`` all read as ``"CD-4F7K2"``."""
     value = re.sub(r"[^A-Za-z0-9]", "", (value or "")).upper()
-    if value.startswith("SC"):
-        value = value[2:]
-    return f"SC-{value}" if value else ""
+    letters = CODE_PREFIX.rstrip("-")
+    # Only a full code carries the prefix: a bare code may itself start with "CD".
+    if len(value) == len(letters) + PAY_CODE_LENGTH and value.startswith(letters):
+        value = value[len(letters):]
+    return f"{CODE_PREFIX}{value}" if value else ""
 
 
 def student_for_code(code: str) -> Student | None:

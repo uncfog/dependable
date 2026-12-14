@@ -360,7 +360,7 @@ class PayCodeTests(ParentAppTestCase):
         self.assertEqual(self.client.get(response.url).status_code, 200)
 
     def test_an_unknown_code_reveals_nothing(self):
-        response = self.client.post(reverse("parents:paycode"), {"code": "SC-ZZZZZ"})
+        response = self.client.post(reverse("parents:paycode"), {"code": "CD-ZZZZZ"})
         self.assertEqual(response.status_code, 404)
 
 
@@ -602,3 +602,13 @@ class EdgeTests(ParentAppTestCase):
         self.assertContains(response, services.pay_code_for(self.chioma))
         response = self.client.post(reverse("parent_app:index"), {"split_rule": "nonsense"})
         self.assertEqual(services.split_rule_for(self.school), SplitRule.PROPORTIONAL)
+
+
+class PayCodePrefixTests(ParentAppTestCase):
+    def test_pay_codes_start_cd(self):
+        self.assertRegex(services.pay_code_for(self.ejiro), r"^CD-[23456789A-Z]{5}$")
+
+    def test_a_bare_code_starting_cd_is_not_cut_short(self):
+        self.assertEqual(services.normalise_code("CDK7M"), "CD-CDK7M")
+        self.assertEqual(services.normalise_code("cd cdk7m"), "CD-CDK7M")
+        self.assertEqual(services.normalise_code("CD-4F7K2"), "CD-4F7K2")

@@ -36,7 +36,13 @@ from apps.core.models import TimeStampedModel
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 
-def random_code(length: int = 5) -> str:
+#: What a pay code starts with: "CD" for CORD. Read off a fee slip and typed into
+#: a bank narration, so short.
+CODE_PREFIX = "CD-"
+PAY_CODE_LENGTH = 5
+
+
+def random_code(length: int = PAY_CODE_LENGTH) -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
 
 
@@ -136,7 +142,7 @@ class ParentLink(TimeStampedModel):
 
 
 class PayCode(models.Model):
-    """A child's pay code, e.g. ``SC-4F7K2``.
+    """A child's pay code, e.g. ``CD-4F7K2``.
 
     On the fee slip, shared by a family with anyone paying for them, and typed in a
     transfer's narration so the bursar can tell whose money it is. A row of its own

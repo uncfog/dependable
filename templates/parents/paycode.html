@@ -44,7 +44,7 @@ child's first name, class, school and what is due.
   {% else %}
     <div class="mt-6">
       <label for="code" class="field-label">Pay code</label>
-      <input id="code" name="code" class="field-input numeric uppercase" placeholder="e.g. SC-4F7K2" value="{{ typed|default:'' }}" autocomplete="off" autocapitalize="characters" required>
+      <input id="code" name="code" class="field-input numeric uppercase" placeholder="e.g. CD-4F7K2" value="{{ typed|default:'' }}" autocomplete="off" autocapitalize="characters" required>
       <p class="mt-1.5 text-xs text-ink-600">The code is on the school's fee slip, or the family can share it from their {{ product_name }} parent app.</p>
     </div>
     <div class="parent-cta">

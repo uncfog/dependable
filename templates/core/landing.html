@@ -511,7 +511,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
           </div>
           <div class="text-right">
             <span id="receipt-heading" class="block text-xs text-ink-600">Receipt</span>
-            <span id="receipt-no" class="text-sm font-bold tabular-nums">#SC-2026-0891</span>
+            <span id="receipt-no" class="text-sm font-bold tabular-nums">#CD-2026-0891</span>
           </div>
         </div>
 
@@ -733,7 +733,7 @@ paper. Title, meta description and JSON-LD come from apps/core/seo.py.
         byId('receipt-class').textContent = s.class + ' • Term 1 2026';
         byId('receipt-paid').textContent = naira(amountPaid);
         byId('receipt-balance').textContent = naira(s.total - s.paid);
-        byId('receipt-no').textContent = '#SC-2026-0' + Math.floor(1000 + Math.random() * 9000);
+        byId('receipt-no').textContent = '#CD-2026-0' + Math.floor(1000 + Math.random() * 9000);
         openModal('receipt-modal');
       }
 
