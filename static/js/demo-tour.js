@@ -81,8 +81,8 @@
       {
         element: '[data-tour="demo-totals"]',
         popover: {
-          title: 'This term at a glance',
-          description: 'What every student should pay, what has come in and what is still owed, added up for you as payments are recorded.',
+          title: 'Recording takes three steps',
+          description: 'Press Record, enter what was paid, and the receipt is ready. Every payment you record here is counted.',
           side: 'bottom'
         }
       }
@@ -128,7 +128,7 @@
           element: '#printable-receipt',
           popover: {
             title: 'The receipt is ready',
-            description: 'The new balance is on it, and the totals have already moved. Every receipt in CORD comes out like this.',
+            description: 'The new balance is on it, and the payment is already counted. Every receipt in CORD comes out like this.',
             showButtons: ['next', 'close'],
             side: 'top'
           }

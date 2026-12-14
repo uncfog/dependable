@@ -325,11 +325,35 @@ class NewCopyTests(LandingTestCase):
                 self.assertIn(question.replace("&#x27;", "'"), self.html)
         self.assertIn("never holds the money", self.html)
 
-    def test_parents_have_a_way_in(self):
-        self.assertIn(f'href="{reverse("parents:start")}"', self.html)
+    def test_parents_have_a_way_in_on_every_screen(self):
+        start = reverse("parents:start")
+        # Under the hero buttons, which no breakpoint hides.
+        self.assertRegex(self.html, rf'<a href="{re.escape(start)}" class="lp-parent-link[^"]*"')
+        hero = self.html[self.html.index("<main"):self.html.index('id="features"')]
+        self.assertIn("Pay your child", hero)
 
-    def test_the_calculator_and_term_timeline_are_gone(self):
-        for gone in ('id="calculator"', "calc-students", "Recover your unpaid fees",
-                     "One school term, without the paperwork."):
+    def test_the_term_steps_stay_without_the_paper_lines(self):
+        self.assertIn('id="term"', self.html)
+        for step in ("Set each class&#x27;s fees", "Transfers start arriving",
+                     "Checked, then receipted", "See exactly what is still owed",
+                     "You see the whole term"):
+            with self.subTest(step=step):
+                self.assertIn(step.replace("&#x27;", "'"), self.html)
+        for gone in ("On paper:", "lp-term-paper", "One school term, without the paperwork."):
             with self.subTest(gone=gone):
                 self.assertNotIn(gone, self.html)
+
+    def test_the_menu_says_how_a_term_runs_not_fee_recovery(self):
+        self.assertIn('<a href="#term" class="hover:underline">How a term runs</a>', self.html)
+        for gone in ("Fee recovery", "Recover your unpaid fees", 'id="calculator"',
+                     "calc-students", "How much could your school recover?", "18% to 25%"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, self.html)
+
+    def test_the_demo_leads_with_recording_a_payment(self):
+        demo = self.demo()
+        self.assertIn("Record a payment in three steps", demo)
+        self.assertIn('id="summary-recorded"', demo)
+        for gone in ("summary-outstanding", "summary-rate", "Collection rate", "summary-expected"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, demo)

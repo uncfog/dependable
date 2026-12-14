@@ -66,7 +66,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
 
         <nav class="hidden items-center gap-7 text-sm font-semibold text-white lg:flex" aria-label="Page sections">
           <a href="#features" class="hover:underline">What you get</a>
-          <a href="#your-day" class="hover:underline">Your day</a>
+          <a href="#term" class="hover:underline">How a term runs</a>
           <a href="#live-demo" class="hover:underline">Demo</a>
           <a href="#pricing" class="hover:underline">Pricing</a>
           <a href="#faq" class="hover:underline">Questions</a>
@@ -87,7 +87,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <div class="lp-frame pb-5">
           <div class="space-y-1 rounded-[22px] bg-white p-3 text-base font-semibold text-ink-900 shadow-panel">
             <a href="#features" class="block rounded-xl px-3 py-3 hover:bg-ink-100">What you get</a>
-            <a href="#your-day" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Your day</a>
+            <a href="#term" class="block rounded-xl px-3 py-3 hover:bg-ink-100">How a term runs</a>
             <a href="#live-demo" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Demo</a>
             <a href="#pricing" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Pricing</a>
             <a href="#faq" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Questions</a>
@@ -112,6 +112,13 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-mint lp-btn-lg">Set up my school</a>
           <a href="#live-demo" class="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
         </div>
+        <a href="{% url 'parents:start' %}" class="lp-parent-link mt-5" data-parent-entry>
+          <span class="lp-parent-icon" aria-hidden="true">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 11l8-6 8 6M6 10v9h12v-9M10 19v-5h4v5"/></svg>
+          </span>
+          <span><b>Parent?</b> Pay your child's school fees from home</span>
+          <svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
+        </a>
         <p class="mt-8 flex max-w-xl items-start gap-3 border-t border-white/15 pt-6 text-base font-semibold text-white"> {# taste-skill-ignore: a divider under the hero #}
           <span class="mt-2 size-2 shrink-0 rounded-full bg-mint" aria-hidden="true"></span>
           {{ product_promise }}
@@ -215,11 +222,10 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
       </div>
 
       {# The dashboard as the owner sees it. Sample figures only. #}
-      <div class="lp-dash" role="img" aria-label="A sample dashboard: 2,770,500 naira collected this term of 5,202,000 naira expected, 53 percent, with 3 receipts to check.">
+      <div class="lp-dash" role="img" aria-label="A sample dashboard: 2,770,500 naira collected this term, 53 percent, with 3 receipts to check and the last two payments recorded.">
         <div aria-hidden="true">
           <p class="text-sm lp-dash-copy">Collected this term</p>
           <p class="mt-1 text-3xl font-extrabold tabular-nums">&#8358;2,770,500</p>
-          <p class="mt-1 text-sm lp-dash-copy">Outstanding &#8358;2,431,500</p>
           <span class="lp-dash-bar mt-4"><i style="width:53%"></i></span>
           <p class="mt-2 text-sm lp-dash-copy">53% collected &middot; 3 receipts to check</p>
           <div class="lp-dash-foot">
@@ -231,26 +237,88 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
       </div>
     </div>
 
-    <ol class="lp-day mt-10">
-      <li class="lp-card lp-day-step">
-        <p class="lp-day-when">Morning</p>
-        <h3 class="lp-day-title">The morning count</h3>
-        <p class="lp-day-copy">Yesterday's payments and what is waiting, on one screen, before the gate opens.</p>
+    <ol id="term" class="lp-term mt-12" aria-label="How a term runs">
+      <li class="lp-term-step">
+        <p class="lp-term-when">Before resumption</p>
+        <div>
+          <h3 class="lp-term-title">Set each class's fees</h3>
+          <p class="lp-term-copy">Tuition, transport, feeding and uniform for each class, with a discount for one child where you need it. Bring your students in from one Excel workbook and group brothers and sisters into families, so one parent payment can cover all of them.</p>
+        </div>
+        <div class="lp-art" aria-hidden="true">
+          <p class="font-extrabold">JSS 1 &middot; First Term</p>
+          <div class="mt-2 space-y-1 tabular-nums text-ink-700">
+            <p class="flex justify-between"><span>Tuition</span><span>&#8358;45,000</span></p>
+            <p class="flex justify-between"><span>Feeding</span><span>&#8358;13,500</span></p>
+            <p class="flex justify-between"><span>Transport</span><span>&#8358;12,000</span></p>
+            <p class="flex justify-between border-t border-ink-100 pt-1 font-bold text-ink-900"><span>Per child</span><span>&#8358;70,500</span></p> {# taste-skill-ignore: a real table, receipt or footer rule #}
+          </div>
+        </div>
       </li>
-      <li class="lp-card lp-day-step">
-        <p class="lp-day-when">As it comes in</p>
-        <h3 class="lp-day-title">Every payment recorded</h3>
-        <p class="lp-day-copy">Cash at the office, a transfer from a bank alert, or a parent paying from home: each goes on the child's record.</p>
+
+      <li class="lp-term-step">
+        <p class="lp-term-when">Week one</p>
+        <div>
+          <h3 class="lp-term-title">Transfers start arriving</h3>
+          <p class="lp-term-copy">The bursar records each one from the bank alert, and the cash paid at the office too. You see each one the moment it is recorded.</p>
+        </div>
+        <div class="lp-art" aria-hidden="true">
+          <p class="text-xs font-semibold text-ink-600">Bank alert &middot; 6 Nov, 10:42</p>
+          <p class="mt-1 font-extrabold tabular-nums">Credit &#8358;58,500.00</p>
+          <p class="text-ink-700">From NWACHUKWU C. &middot; AMARA JSS1 FEES</p>
+          <p class="mt-3 border-t border-ink-100 pt-2 text-xs font-semibold text-ink-600">Recorded by the bursar &middot; waiting to be checked</p> {# taste-skill-ignore: a real table, receipt or footer rule #}
+        </div>
       </li>
-      <li class="lp-card lp-day-step">
-        <p class="lp-day-when">The same day</p>
-        <h3 class="lp-day-title">Checked, then receipted</h3>
-        <p class="lp-day-copy">A payment counts toward a balance only once it is checked against the bank. Then the receipt shows what is still owed.</p>
+
+      <li class="lp-term-step">
+        <p class="lp-term-when">The same day</p>
+        <div>
+          <h3 class="lp-term-title">Checked, then receipted</h3>
+          <p class="lp-term-copy">A payment counts toward a balance only once it is checked against the bank. Then a receipt is issued, with what is still owed printed on it.</p>
+        </div>
+        <div class="lp-art" aria-hidden="true">
+          <p class="text-sm font-extrabold">Waiting for you</p>
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <span><b class="block">Amara Nwachukwu</b><span class="text-xs text-ink-600">&#8358;58,500 &middot; paid 6 Nov</span></span>
+            <span class="rounded-[10px] bg-mint px-3 py-1 text-xs font-bold text-on-mint">Check</span>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-3 border-t border-ink-100 pt-2"> {# taste-skill-ignore: a real table, receipt or footer rule #}
+            <span><b class="block">Khadija Usman</b><span class="text-xs text-ink-600">&#8358;56,000 &middot; paid 5 Nov</span></span>
+            <span class="status-pill status-paid">Checked</span>
+          </div>
+        </div>
       </li>
-      <li class="lp-card lp-day-step">
-        <p class="lp-day-when">End of term</p>
-        <h3 class="lp-day-title">The end-of-term report</h3>
-        <p class="lp-day-copy">What was expected, what came in and what is still owed, by class and campus, ready to download.</p>
+
+      <li class="lp-term-step">
+        <p class="lp-term-when">Mid-term</p>
+        <div>
+          <h3 class="lp-term-title">See exactly what is still owed</h3>
+          <p class="lp-term-copy">Outstanding balances, oldest debt first, by class and by student. Each balance is worked out from the fees you set and the payments checked, so nobody types it in, and any student's record and payment history is a tap away.</p>
+        </div>
+        <div class="lp-art" aria-hidden="true">
+          <p class="text-sm font-extrabold">Still owed, oldest first</p>
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <span><b class="block">Chioma Okonkwo</b><span class="text-xs text-ink-600">SSS 1 &middot; nothing paid</span></span>
+            <span class="font-bold tabular-nums">&#8358;95,000</span>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-3 border-t border-ink-100 pt-2"> {# taste-skill-ignore: a real table, receipt or footer rule #}
+            <span><b class="block">Emeka Adebayo</b><span class="text-xs text-ink-600">JSS 1 &middot; part paid</span></span>
+            <span class="font-bold tabular-nums">&#8358;40,000</span>
+          </div>
+        </div>
+      </li>
+
+      <li class="lp-term-step">
+        <p class="lp-term-when">End of term</p>
+        <div>
+          <h3 class="lp-term-title">You see the whole term</h3>
+          <p class="lp-term-copy">What was expected, what came in and what is still owed, by class and campus, with every change in the audit trail. The bursar records payments; your controls stay locked.</p>
+        </div>
+        <div class="lp-art" aria-hidden="true">
+          <p class="text-xs font-semibold text-ink-600">Collected this term</p>
+          <p class="text-2xl font-extrabold tabular-nums">&#8358;2,770,500</p>
+          <p class="text-xs text-ink-600">of &#8358;5,202,000 expected &middot; 53%</p>
+          <span class="mt-3 block h-2.5 overflow-hidden rounded-full bg-ink-100"><i class="block h-full w-[53%] rounded-full bg-panel"></i></span>
+        </div>
       </li>
     </ol>
   </section>
@@ -291,11 +359,19 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <span><strong>Demo only</strong> &mdash; sample students and figures. Nothing you do here is saved, sent or charged.</span>
         </p>
 
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-4" data-tour="demo-totals">
-          <div class="tile tint-blue"><span>Expected</span><b id="summary-expected">&#8358;415,000</b></div>
-          <div class="tile tint-green"><span>Collected</span><b id="summary-collected">&#8358;250,000</b></div>
-          <div class="tile tint-red"><span>Outstanding</span><b id="summary-outstanding">&#8358;165,000</b></div>
-          <div class="tile tint-amber"><span>Collection rate</span><b id="summary-rate">60.2%</b></div>
+        <div class="lp-card grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center" data-tour="demo-totals">
+          <div>
+            <p class="text-lg font-extrabold text-ink-900">Record a payment in three steps</p>
+            <ol class="mt-3 grid gap-2 text-sm text-ink-700 sm:grid-cols-3">
+              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">1</span>Press <strong>Record</strong> by a student</li>
+              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">2</span>Enter what they paid</li>
+              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">3</span>The receipt is ready</li>
+            </ol>
+          </div>
+          <div class="flex gap-3">
+            <div class="tile tint-green min-w-36"><span>Recorded in this demo</span><b id="summary-recorded">0</b></div>
+            <div class="tile tint-blue min-w-36"><span>Collected</span><b id="summary-collected">&#8358;250,000</b></div>
+          </div>
         </div>
 
         <div class="chip-row" role="group" aria-label="Filter by payment status">
@@ -617,13 +693,12 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         }
       };
 
+      var recorded = 0;
       function calculateTotals() {
-        var expected = 0, collected = 0;
-        studentData.forEach(function (s) { expected += s.total; collected += s.paid; });
-        byId('summary-expected').textContent = naira(expected);
+        var collected = 0;
+        studentData.forEach(function (s) { collected += s.paid; });
         byId('summary-collected').textContent = naira(collected);
-        byId('summary-outstanding').textContent = naira(expected - collected);
-        byId('summary-rate').textContent = ((collected / expected) * 100).toFixed(1) + '%';
+        byId('summary-recorded').textContent = recorded;
       }
 
       function openModal(id) {
@@ -670,6 +745,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         }
         var s = findStudent(selectedId);
         s.paid = Math.min(s.total, s.paid + amount);
+        recorded += 1;
         closeModals();
         renderDemoTable();
         openReceiptModal(s, amount);
@@ -738,7 +814,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <h2 class="text-base font-bold">On this page</h2>
         <ul class="mt-3 space-y-2 text-panel-copy">
           <li><a href="#features" class="hover:text-white hover:underline">What you get</a></li>
-          <li><a href="#your-day" class="hover:text-white hover:underline">Your day</a></li>
+          <li><a href="#term" class="hover:text-white hover:underline">How a term runs</a></li>
           <li><a href="#live-demo" class="hover:text-white hover:underline">Interactive demo</a></li>
           <li><a href="#pricing" class="hover:text-white hover:underline">Pricing</a></li>
           <li><a href="{% url 'parents:start' %}" class="hover:text-white hover:underline">Pay school fees</a></li>
