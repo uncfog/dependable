@@ -271,6 +271,8 @@ class BursarUnchangedTests(SetupFixtures):
                 Capability.RECORD_PAYMENTS,
                 Capability.VIEW_ADMISSION_PAYMENTS,
                 Capability.RECORD_ADMISSION_PAYMENTS,
+                # The parent app's page and pay codes (module "parents").
+                Capability.VIEW_PARENT_APP,
             }),
         )
 

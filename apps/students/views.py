@@ -41,7 +41,7 @@ from apps.core.import_flow import (
     ImportTemplateView,
     ImportUploadView,
 )
-from apps.core.permissions import Capability, CapabilityRequiredMixin
+from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
 from apps.families.models import FamilyMembership
 from apps.fees.models import REDUCING_KINDS
 from apps.schools.models import Branch
@@ -370,6 +370,15 @@ class StudentDetailView(ReadStudentsMixin, DetailView):
             .select_related("family")
             .first()
         )
+        if has_capability(self.request.user, Capability.VIEW_PARENT_APP):
+            # The parent app (module "parents"): the code for the fee slip and the
+            # narration, and whether a parent has linked this child yet.
+            from apps.parents.services import pay_code_for
+
+            context["pay_code"] = pay_code_for(student)
+            context["parents_linked"] = student.parent_links.filter(
+                ended_at__isnull=True
+            ).count()
         context["page_title"] = student.full_name
         return context
 

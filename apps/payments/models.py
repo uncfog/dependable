@@ -83,6 +83,9 @@ class PaymentSource(models.TextChoices):
     GATEWAY = "gateway", "Online payment"
     BANK_IMPORT = "bank_import", "Bank import"
     IMPORT = "import", "Imported from the school's records"
+    #: A parent said, in the parent app, that they transferred it. Always arrives
+    #: pending: it counts only once the bursar has checked it against the bank.
+    PARENT = "parent", "Reported by a parent in the app"
 
 
 class PaymentStatus(models.TextChoices):

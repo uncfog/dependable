@@ -1,0 +1,518 @@
+"""What the parent screens ask: which schools, which child, what is owed, and paying.
+
+Parents have no tenant, so every read here names the school it is about and goes
+through ``all_objects``, or through :func:`as_school`, which runs the shared fee code
+as if that school's owner were asking. Nothing here ever lists a school's pupils:
+a child is found only by the parent's own details, and only shown once the phone
+check has passed.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from decimal import ROUND_FLOOR, Decimal
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q, Sum
+from django.utils import timezone
+
+from apps.core import modules
+from apps.core.roles import Role
+from apps.core.tenancy import scope_to
+from apps.families.models import FamilyMembership
+from apps.fees.models import Term
+from apps.payments import allocation
+from apps.payments.models import (
+    Payment,
+    PaymentLabel,
+    PaymentMethod,
+    PaymentSource,
+    PaymentStatus,
+    PaymentTransaction,
+    TransactionKind,
+)
+from apps.schools.models import School, SchoolStatus
+from apps.students import fees
+from apps.students.models import Student, StudentStatus
+from apps.students.validators import normalise_phone
+
+from .models import (
+    ParentAppSettings,
+    ParentLink,
+    ParentPayment,
+    PayCode,
+    SplitRule,
+    random_code,
+)
+
+ZERO = Decimal("0")
+MODULE = "parents"
+
+
+# ===========================================================================
+# Schools
+# ===========================================================================
+
+
+def school_takes_parents(school: School) -> bool:
+    """Listed and payable: the module is on, the school is open and has an account."""
+    return (
+        school.status in {SchoolStatus.ACTIVE, SchoolStatus.TRIALING}
+        and MODULE in modules.enabled_for_school(school.pk)
+    )
+
+
+def schools_for_parents(query: str = "", limit: int = 20) -> list[School]:
+    """Schools a parent may pick, for the Find your school list."""
+    from apps.schools.models import SchoolModule
+
+    schools = School.all_objects.filter(
+        status__in=[SchoolStatus.ACTIVE, SchoolStatus.TRIALING]
+    )
+    decided_on = SchoolModule.all_objects.filter(key=MODULE, enabled=True).values("school_id")
+    decided_off = SchoolModule.all_objects.filter(key=MODULE, enabled=False).values("school_id")
+    if modules.BY_KEY[MODULE].default_on:
+        schools = schools.exclude(pk__in=decided_off)
+    else:
+        schools = schools.filter(pk__in=decided_on)
+    query = (query or "").strip()
+    if query:
+        for word in query.split():
+            schools = schools.filter(Q(name__icontains=word) | Q(town__icontains=word))
+    return list(schools.order_by("name")[:limit])
+
+
+def school_by_slug(slug: str) -> School | None:
+    school = School.all_objects.filter(slug=slug).first()
+    if school is None or not school_takes_parents(school):
+        return None
+    return school
+
+
+def split_rule_for(school) -> str:
+    row = ParentAppSettings.objects.filter(school=school).first()
+    return row.split_rule if row else SplitRule.PROPORTIONAL
+
+
+# ===========================================================================
+# Pay codes
+# ===========================================================================
+
+
+def pay_code_for(student) -> str:
+    """The child's pay code, made the first time anybody asks for it."""
+    existing = PayCode.objects.filter(student=student).values_list("code", flat=True).first()
+    if existing:
+        return existing
+    for _ in range(20):
+        try:
+            with transaction.atomic():
+                return PayCode.objects.create(
+                    student=student, code=f"SC-{random_code()}"
+                ).code
+        except IntegrityError:
+            # Another request made this child's code first, or the random code was taken.
+            existing = PayCode.objects.filter(student=student).values_list(
+                "code", flat=True
+            ).first()
+            if existing:
+                return existing
+    raise RuntimeError("Could not make a unique pay code.")
+
+
+def pay_codes_for(students) -> dict[int, str]:
+    """``{student_pk: code}`` for many children, making any that are missing."""
+    students = list(students)
+    codes = dict(
+        PayCode.objects.filter(student__in=students).values_list("student_id", "code")
+    )
+    for student in students:
+        if student.pk not in codes:
+            codes[student.pk] = pay_code_for(student)
+    return codes
+
+
+def normalise_code(value: str) -> str:
+    value = re.sub(r"[^A-Za-z0-9]", "", (value or "")).upper()
+    if value.startswith("SC"):
+        value = value[2:]
+    return f"SC-{value}" if value else ""
+
+
+def student_for_code(code: str) -> Student | None:
+    """The active child a pay code belongs to, at a school that takes parents."""
+    code = normalise_code(code)
+    if not code:
+        return None
+    row = (
+        PayCode.objects.select_related("student__school_class", "student__school")
+        .filter(code=code, student__status=StudentStatus.ACTIVE).first()
+    )
+    if row is None or not school_takes_parents(row.student.school):
+        return None
+    return row.student
+
+
+# ===========================================================================
+# Finding a child
+# ===========================================================================
+
+#: Words a parent writes before their name that the school's record will not have.
+TITLES = {
+    "mr", "mrs", "ms", "miss", "dr", "chief", "prof", "engr", "barr", "rev", "pastor",
+    "alhaji", "alhaja", "hajia", "mallam", "sir", "madam", "mama", "papa", "lady",
+}
+
+
+def _words(value: str) -> set[str]:
+    return {
+        word for word in re.findall(r"[a-z]+", (value or "").lower())
+        if len(word) > 1 and word not in TITLES
+    }
+
+
+def find_children(school, *, parent_name: str, child_name: str) -> list[Student]:
+    """Active children at ``school`` whose names match what the parent typed.
+
+    The child's first name and surname must both be among the words typed, and the
+    parent's name must share at least one word with the name the school recorded.
+    Nothing is returned for a partial match, so the page can never be used to list
+    a school's pupils.
+    """
+    child_words = _words(child_name)
+    parent_words = _words(parent_name)
+    if len(child_words) < 2 or not parent_words:
+        return []
+    candidates = Student.all_objects.filter(school=school, status=StudentStatus.ACTIVE)
+    # Narrow in the database by surname, then check the rest here.
+    surname_q = Q()
+    for word in child_words:
+        surname_q |= Q(last_name__iexact=word)
+    found = []
+    for student in candidates.filter(surname_q).select_related("school_class", "branch"):
+        first = _words(student.first_name)
+        last = _words(student.last_name)
+        if not first or not last:
+            continue
+        if not (first <= child_words and last <= child_words):
+            continue
+        if not (_words(student.parent_name) & parent_words):
+            continue
+        found.append(student)
+    return found
+
+
+def last_digits(phone: str, count: int = 3) -> str:
+    digits = normalise_phone(phone)
+    return digits[-count:] if len(digits) >= count else ""
+
+
+def digits_match(student, typed: str) -> bool:
+    """Do the typed digits end the number the school has on file for this child?"""
+    typed = re.sub(r"\D", "", typed or "")
+    if len(typed) != 3:
+        return False
+    return any(
+        last_digits(number) == typed
+        for number in (student.parent_phone, student.parent_phone_alt)
+        if number
+    )
+
+
+def phone_on_file(student, phone: str) -> bool:
+    phone = normalise_phone(phone)
+    return bool(phone) and phone in {
+        normalise_phone(student.parent_phone), normalise_phone(student.parent_phone_alt)
+    }
+
+
+def siblings_for(parent, student) -> list[Student]:
+    """More of this parent's children at the same school, without a second check.
+
+    Only two sources, both of which a person already vouched for: the families the
+    school itself linked the child into, and children whose number on file is the
+    very number this parent signed in with. Never surnames or guardian names.
+    """
+    family_ids = FamilyMembership.all_objects.filter(
+        student=student, ended_at__isnull=True
+    ).values("family_id")
+    by_family = FamilyMembership.all_objects.filter(
+        family_id__in=family_ids, ended_at__isnull=True
+    ).values("student_id")
+    phone = normalise_phone(parent.phone)
+    same_number = []
+    if len(phone) >= 4:
+        # Narrowed in the database by the last four digits, then compared in full,
+        # because a number on file may be stored as "0803 111 2345" or "+234...".
+        tail = phone[-4:]
+        for row in Student.all_objects.filter(
+            school_id=student.school_id, status=StudentStatus.ACTIVE
+        ).filter(Q(parent_phone__endswith=tail) | Q(parent_phone_alt__endswith=tail)):
+            if phone_on_file(row, phone):
+                same_number.append(row.pk)
+    return list(
+        Student.all_objects.filter(school_id=student.school_id, status=StudentStatus.ACTIVE)
+        .filter(Q(pk__in=by_family) | Q(pk__in=same_number))
+        .exclude(pk=student.pk)
+        .select_related("school_class")
+    )
+
+
+def link(parent, student, how: str) -> ParentLink:
+    existing = ParentLink.objects.filter(
+        parent=parent, student=student, ended_at__isnull=True
+    ).first()
+    if existing:
+        return existing
+    return ParentLink.objects.create(
+        parent=parent, student=student, school_id=student.school_id, how=how
+    )
+
+
+def linked_students(parent) -> list[Student]:
+    """The children this parent may see, at schools that still take parents."""
+    students = [
+        row.student for row in parent.active_links().select_related(
+            "student__school_class", "student__school", "student__branch"
+        ).filter(student__status=StudentStatus.ACTIVE)
+    ]
+    open_schools = {
+        s.school_id for s in students if school_takes_parents(s.school)
+    }
+    return [s for s in students if s.school_id in open_schools]
+
+
+# ===========================================================================
+# What is owed
+# ===========================================================================
+
+
+@dataclass
+class ChildBalance:
+    student: Student
+    position: fees.FeePosition
+    #: Reported by a parent or handed in, and not yet checked by the school.
+    pending: Decimal = ZERO
+    pay_code: str = ""
+    components: list = field(default_factory=list)
+
+    @property
+    def owed(self) -> Decimal:
+        """What is left to pay once the money on its way is counted."""
+        return max(self.position.total_owed - self.pending, ZERO)
+
+    @property
+    def term(self):
+        return self.position.term
+
+    @property
+    def paid_this_term(self) -> Decimal:
+        return max(self.position.expected - self.position.outstanding, ZERO)
+
+
+def balances(students, *, with_components: bool = False) -> list[ChildBalance]:
+    """Each child's position, loaded as that child's school would see it."""
+    students = list(students)
+    if not students:
+        return []
+    pending: dict[int, Decimal] = {}
+    for row in (
+        Payment.all_objects.filter(
+            student__in=students, status=PaymentStatus.PENDING
+        ).values("student_id").annotate(total=Sum("amount"))
+    ):
+        pending[row["student_id"]] = row["total"] or ZERO
+    codes = pay_codes_for(students)
+    result: dict[int, ChildBalance] = {}
+    by_school: dict[int, list[Student]] = {}
+    for student in students:
+        by_school.setdefault(student.school_id, []).append(student)
+    for school_id, group in by_school.items():
+        with scope_to(school_id=school_id, role=Role.SCHOOL_OWNER):
+            schedule = fees.load(group)
+            for student in group:
+                position = schedule.position_for(student)
+                components = []
+                if with_components and position.structure is not None:
+                    components = list(position.structure.components.all())
+                result[student.pk] = ChildBalance(
+                    student=student,
+                    position=position,
+                    pending=pending.get(student.pk, ZERO),
+                    pay_code=codes.get(student.pk, ""),
+                    components=components,
+                )
+    return [result[s.pk] for s in students]
+
+
+def recent_payments(students, limit: int = 5):
+    return list(
+        Payment.all_objects.filter(student__in=list(students))
+        .exclude(status=PaymentStatus.VOID)
+        .select_related("student", "term")
+        .order_by("-date_paid", "-id")[:limit]
+    )
+
+
+# ===========================================================================
+# Paying
+# ===========================================================================
+
+
+class PayError(Exception):
+    """Refused. The message is for the parent."""
+
+
+def plan_shares(school, children: list[ChildBalance], amount: Decimal, *, part: bool) -> dict:
+    """``{student_pk: share}`` for a payment of ``amount`` across ``children``.
+
+    In full, each child gets what they owe. In part, the school's own rule shares it.
+    One child may be paid more than they owe, and the extra is their credit. Across
+    several children the total is held to what they owe together, because a
+    leftover would belong to no child in particular.
+    """
+    if amount <= ZERO:
+        raise PayError("Enter an amount to pay.")
+    if not children:
+        raise PayError("Tick at least one child.")
+    if len(children) == 1:
+        return {children[0].student.pk: amount}
+    together = sum((c.owed for c in children), ZERO)
+    if amount > together:
+        raise PayError(
+            f"That is more than they owe together (₦{together:,.0f}). Pay up to that."
+        )
+    if not part:
+        return {c.student.pk: c.owed for c in children if c.owed > ZERO}
+    rule = split_rule_for(school)
+    mode = {
+        SplitRule.PROPORTIONAL: allocation.SPLIT_PROPORTIONAL,
+        SplitRule.EQUAL: allocation.SPLIT_EQUAL,
+        SplitRule.OLDEST: allocation.SPLIT_OLDEST,
+    }[rule]
+    split_children = []
+    for child in children:
+        lines = []
+        if mode == allocation.SPLIT_OLDEST:
+            with scope_to(school_id=school.pk, role=Role.SCHOOL_OWNER):
+                lines = [
+                    line for line in fees.statement_for(child.student) if line.balance > ZERO
+                ]
+        first = min(lines, key=lambda line: line.term.sort_key) if lines else None
+        split_children.append(allocation.SplitChild(
+            student=child.student,
+            owed=child.owed,
+            oldest=first.term.sort_key if first and child.owed > ZERO else None,
+        ))
+    return _whole_naira(allocation.plan_split(amount, split_children, mode), children, amount)
+
+
+def _whole_naira(shares: dict, children, amount: Decimal) -> dict:
+    """Round shares to whole naira, as a parent would write them, keeping the total.
+
+    Each share is rounded down, then the naira that frees go to the largest
+    remainders, never past what a child owes. A typed amount with kobo keeps them
+    on the first child with room.
+    """
+    owed = {c.student.pk: c.owed for c in children}
+    floors = {pk: share.to_integral_value(rounding=ROUND_FLOOR) for pk, share in shares.items()}
+    spare = amount - sum(floors.values(), ZERO)
+    for pk in sorted(shares, key=lambda pk: (floors[pk] - shares[pk], pk)):
+        if spare >= 1 and floors[pk] + 1 <= owed[pk]:
+            floors[pk] += 1
+            spare -= 1
+    for pk in floors:
+        if spare <= ZERO:
+            break
+        room = owed[pk] - floors[pk]
+        give = min(room, spare)
+        if give > ZERO:
+            floors[pk] += give
+            spare -= give
+    return {pk: share for pk, share in floors.items() if share > ZERO}
+
+
+def new_reference() -> str:
+    for _ in range(20):
+        reference = f"PP-{random_code(6)}"
+        if not ParentPayment.objects.filter(reference=reference).exists():
+            return reference
+    raise RuntimeError("Could not make a unique payment reference.")
+
+
+@transaction.atomic
+def report_transfer(*, school, shares: dict, amount: Decimal, part: bool, parent=None,
+                    payer_name: str = "", payer_phone: str = "", date_paid=None,
+                    narration: str = "", slip=None, via_code: bool = False,
+                    reference: str = "") -> ParentPayment:
+    """A parent says they transferred ``amount``. One pending payment per child.
+
+    Each child's payment waits in the school's Pending receipts until the bursar
+    finds the transfer in the school's account and confirms it, which is when it
+    starts to count toward that child's balance.
+    """
+    if not shares:
+        raise PayError("There is nothing to pay.")
+    students = {
+        s.pk: s for s in Student.all_objects.filter(
+            pk__in=list(shares), school=school, status=StudentStatus.ACTIVE
+        ).select_related("branch")
+    }
+    if set(students) != set(shares):
+        raise PayError("One of these children is no longer at the school.")
+    if not reference or ParentPayment.objects.filter(reference=reference).exists():
+        reference = new_reference()
+    report = ParentPayment.objects.create(
+        reference=reference,
+        school=school,
+        parent=parent,
+        payer_name=payer_name[:160],
+        payer_phone=normalise_phone(payer_phone)[:20],
+        amount=amount,
+        is_part=part,
+        via_code=via_code,
+        narration=narration[:40],
+    )
+    who = payer_name or (parent.name if parent else "") or "a parent"
+    count = len(shares)
+    note = (
+        f"Reported in the parent app by {who}"
+        + (f" ({report.payer_phone})" if report.payer_phone else "")
+        + f". {report.reference}"
+        + (f", one transfer of ₦{amount:,.0f} for {count} children" if count > 1 else "")
+        + "."
+    )
+    date_paid = date_paid or timezone.localdate()
+    for pk, share in shares.items():
+        student = students[pk]
+        term = Term.all_objects.filter(branch_id=student.branch_id, is_current=True).first()
+        if term is None:
+            raise PayError(f"{student.branch.name} has no current term to pay into yet.")
+        fields = {
+            "school_id": student.school_id,
+            "branch_id": student.branch_id,
+            "amount": share,
+            "date_paid": date_paid,
+            "method": PaymentMethod.TRANSFER,
+            "reference": (narration or report.reference)[:120],
+            "source": PaymentSource.PARENT,
+            "status": PaymentStatus.PENDING,
+            "note": note[:250],
+        }
+        # The one-child transaction first, carrying who paid, so the bursar's
+        # notification (written as the payment saves) can name them.
+        txn = PaymentTransaction.all_objects.create(
+            kind=TransactionKind.INDIVIDUAL, payer_name=who[:160], **fields
+        )
+        payment = Payment(
+            transaction=txn, student=student, term=term,
+            label=PaymentLabel.SCHOOL_FEES, **fields,
+        )
+        if slip is not None:
+            # One slip for the whole transfer: stored once, shown on every child's row.
+            first = report.child_payments().first()
+            payment.receipt = first.receipt.name if first is not None else slip
+        payment.save()
+        report.payments.add(payment)
+    return report

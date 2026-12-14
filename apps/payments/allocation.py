@@ -302,6 +302,9 @@ def void_transaction(txn: PaymentTransaction, *, actor=None, reason: str) -> Pay
 SPLIT_OLDEST = "oldest"
 SPLIT_EQUAL = "equal"
 SPLIT_CUSTOM = "custom"
+#: Used by the parent app's payment rules (apps.parents): each child's share is in
+#: proportion to what they owe. Not offered on the bursar's family form.
+SPLIT_PROPORTIONAL = "proportional"
 SPLIT_MODES = (
     (SPLIT_OLDEST, "Oldest first"),
     (SPLIT_EQUAL, "Equally"),
@@ -379,6 +382,7 @@ def plan_split(amount, children, mode, custom=None) -> dict:
     * ``equal``: the same to each, never more than a child owes; what one child cannot
       take is shared again among the others. A leftover kobo goes to the first child.
     * ``custom``: the amounts typed, ``custom[student_pk]``.
+    * ``proportional``: each child in proportion to what they owe.
 
     Nobody is given more than they owe, and the shares never add up to more than the
     amount. Whatever is not shared stays on the payment as not yet shared. Children
@@ -423,6 +427,27 @@ def plan_split(amount, children, mode, custom=None) -> dict:
             take = min(left, room[child.student.pk])
             given[child.student.pk] += take
             left -= take
+    elif mode == SPLIT_PROPORTIONAL:
+        # Each child's share of what they owe together, rounded down to the kobo;
+        # the kobo that rounding leaves go to the largest remainders first.
+        total_room = sum(room.values())
+        take_all = min(left, total_room)
+        if total_room > 0:
+            exact = {
+                pk: (take_all * room[pk], total_room) for pk in room if room[pk] > 0
+            }
+            for pk, (num, den) in exact.items():
+                given[pk] = num // den
+            spare = take_all - sum(given.values())
+            by_remainder = sorted(
+                exact, key=lambda pk: (-(exact[pk][0] % exact[pk][1]), pk)
+            )
+            for pk in by_remainder:
+                if spare <= 0:
+                    break
+                if given[pk] < room[pk]:
+                    given[pk] += 1
+                    spare -= 1
     elif mode == SPLIT_EQUAL:
         open_ = [c.student.pk for c in children if room[c.student.pk] > 0]
         while left > 0 and open_:

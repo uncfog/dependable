@@ -1,0 +1,64 @@
+{% extends "parents/base.html" %}
+{% load money %}
+{% comment %}
+The transfer: the school's account, the code to put in the narration, then "I've
+sent it". That report is a pending payment per child in the school's Pending
+receipts, and counts once the bursar finds it in the account.
+{% endcomment %}
+{% block parent_title %}Transfer {{ draft.amount|naira }}{% endblock %}
+{% block parent_back %}{% url 'parents:method' %}{% endblock %}
+
+{% block parent_body %}
+<form method="post" enctype="multipart/form-data" class="parent-form" novalidate>
+  {% csrf_token %}
+  <h1 class="auth-title mt-2">Transfer {{ draft.amount|naira }}</h1>
+  <p class="parent-lead">{{ summary }} &middot; {{ draft.school.name }}</p>
+
+  <section class="hero-card mt-5" aria-label="The school's account">
+    <div class="hero-card-body">
+      <p class="hero-label">Send to</p>
+      <p class="mt-1 text-lg font-extrabold">{{ draft.school.bank_account_name|default:draft.school.name }}</p>
+      <p class="hero-sub mt-1">{{ draft.school.bank_name }}</p>
+      <p class="numeric mt-2 text-2xl font-extrabold tracking-wider" data-copy-source>{{ draft.school.bank_account_number }}</p>
+      <div class="hero-divider"></div>
+      <div class="pay-code-box">
+        <span>
+          <span class="hero-label">Put this in the narration</span>
+          <span class="numeric block text-lg font-extrabold tracking-wider">{{ narration }}</span>
+        </span>
+        <span class="text-right text-xs text-panel-muted">So the school<br>knows it's yours</span>
+      </div>
+    </div>
+  </section>
+
+  {% include "parents/_error.html" %}
+
+  <h2 class="section-label mt-6">After you've sent it</h2>
+  <div class="mt-2 space-y-4">
+    {% if draft.via_code %}
+      <div>
+        <label for="payer_name" class="field-label">Your name</label>
+        <input id="payer_name" name="payer_name" class="field-input" autocomplete="name" value="{{ request.POST.payer_name|default:'' }}" required>
+      </div>
+      <div>
+        <label for="payer_phone" class="field-label">Your phone <span class="font-normal text-ink-600">(optional)</span></label>
+        <input id="payer_phone" name="payer_phone" type="tel" inputmode="tel" class="field-input" autocomplete="tel" value="{{ request.POST.payer_phone|default:'' }}">
+      </div>
+    {% endif %}
+    <div>
+      <label for="date_paid" class="field-label">Date you sent it</label>
+      <input id="date_paid" name="date_paid" type="date" class="field-input" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+    </div>
+    <div>
+      <label for="slip" class="field-label">Transfer receipt <span class="font-normal text-ink-600">(optional)</span></label>
+      <input id="slip" name="slip" type="file" accept="image/*,application/pdf" class="field-input py-3">
+      <p class="mt-1.5 text-xs text-ink-600">A screenshot from your bank app helps the school find it faster.</p>
+    </div>
+  </div>
+
+  <div class="parent-cta">
+    <button type="submit" class="btn btn-primary btn-full">I've sent {{ draft.amount|naira }}</button>
+    <p class="text-center text-xs text-ink-600">The school checks its account and confirms it. Until then it shows as waiting.</p>
+  </div>
+</form>
+{% endblock %}

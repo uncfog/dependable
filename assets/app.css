@@ -5085,3 +5085,108 @@ h2.auth-title {
   border: 1.5px solid var(--color-ink-400);
   box-shadow: 0 12px 32px rgb(8 17 31 / 0.28);
 }
+
+/* ===========================================================================
+   The parent app (/parents/, templates/parents/). One phone-width column on
+   the pale ground, as the parent app canvas draws it, and centred at a desk.
+   No sidebar, bell or bottom bar: parents are not staff. Reuses the redesign's
+   cards, hero card, pills and buttons; only what they lack is here.
+   =========================================================================== */
+.parent-app { min-height: 100vh; min-height: 100dvh; background-color: var(--color-ink-50); color: var(--color-ink-900); }
+.parent-col {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 28rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+.parent-main { display: flex; flex: 1; flex-direction: column; }
+.parent-form { display: flex; flex: 1; flex-direction: column; }
+.parent-lead { margin-top: 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: var(--color-ink-600); }
+.parent-cta { display: flex; flex-direction: column; gap: 0.75rem; margin-top: auto; padding-top: 1.75rem; }
+.parent-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: 16px;
+  background-color: var(--color-mint-soft);
+  color: var(--color-ink-900);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.parent-note svg { color: var(--color-mint-ink); }
+
+/* The code boxes: one six-digit field, and three one-digit boxes. */
+.code-input { min-height: 3.5rem; border-radius: 14px; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.digit-row { display: flex; gap: 0.625rem; }
+.digit-input {
+  width: 3.5rem;
+  height: 3.75rem;
+  border: 1.5px solid var(--color-ink-300);
+  border-radius: 14px;
+  background-color: var(--color-surface);
+  color: var(--color-ink-900);
+  font-size: 1.625rem;
+  font-weight: 800;
+  text-align: center;
+}
+.digit-input:focus { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* A choice drawn as a card: a radio (method, payment rule) or a tick (a child). */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 4rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--color-ink-200);
+  border-radius: 18px;
+  background-color: var(--color-surface);
+  color: var(--color-ink-900);
+  cursor: pointer;
+}
+.pick-row input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pick-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid var(--color-ink-500);
+  border-radius: 999px;
+}
+.pick-row:has(input:checked) { border-color: var(--color-accent); background-color: var(--color-mint-soft); }
+.pick-row:has(input:checked) .pick-dot { border-color: var(--color-accent); }
+.pick-row:has(input:checked) .pick-dot::after { content: ""; width: 0.625rem; height: 0.625rem; border-radius: 999px; background-color: var(--color-accent); }
+.pick-row:has(input:focus-visible) { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+.pick-check { flex: none; width: 1.375rem; height: 1.375rem; accent-color: var(--color-accent); }
+
+/* On the navy card: the pay code, and a thin rule between parts. */
+.pay-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 14px;
+  background-color: rgb(255 255 255 / 0.08);
+}
+.hero-divider { height: 1px; margin: 1rem 0; background-color: rgb(255 255 255 / 0.14); }
+
+.soon-chip { margin-left: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 999px; background-color: var(--color-ink-100); color: var(--color-ink-600); font-size: 11px; font-weight: 600; }
+.pay-total { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+
+.receipt-head { display: flex; flex-direction: column; align-items: center; padding-top: 1rem; }
+.receipt-icon { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 999px; }
+.receipt-icon.is-ok { background-color: var(--color-paid-soft); color: var(--color-paid-strong); }
+.receipt-icon.is-wait { background-color: var(--color-partial-soft); color: var(--color-partial-strong); }
+.receipt-icon.is-void { background-color: var(--color-overdue-soft); color: var(--color-overdue-strong); }
+
+@media print {
+  .parent-app .auth-top, .parent-app .parent-cta { display: none; }
+  .parent-app { background: #ffffff; }
+}

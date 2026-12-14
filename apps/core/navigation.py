@@ -330,6 +330,10 @@ NAVIGATION: tuple[NavSection, ...] = (
                     tour="nav-payments"),
             NavItem("Family payments", "payments:shared_list", "money", ALL_ROLES,
                     capability="view_payments", module="families"),
+            # Parents paying from their phones: pay codes for fee slips, and how a
+            # part payment is shared. School-side only, like the module.
+            NavItem("Parent app", "parent_app:index", "identity", _SCHOOL_SIDE,
+                    capability="view_parent_app", module="parents"),
         ),
     ),
     NavSection(

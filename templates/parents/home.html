@@ -1,0 +1,86 @@
+{% extends "parents/base.html" %}
+{% load money %}
+{% comment %}
+5 Home. One navy card per school: one child (5, with the pay code) or a household
+(C, every child and the total). Then the payments this parent reported, and Add a
+child.
+{% endcomment %}
+{% block parent_title %}Your {{ child_count|pluralize:"child,children" }}{% endblock %}
+{% block parent_back_link %}<span></span>{% endblock %}
+
+{% block parent_body %}
+{% include "parents/_brand.html" %}
+<h1 class="auth-title mt-6">Your {{ child_count|pluralize:"child,children" }}</h1>
+
+{% for group in groups %}
+  {% with kids=group.children %}
+  <section class="hero-card mt-5" aria-label="{{ group.school.name }}">
+    <div class="hero-card-body">
+      <p class="hero-label">{{ group.school.name }}</p>
+      {% if kids|length == 1 %}
+        {% with child=kids.0 %}
+          <p class="mt-1 text-xl font-extrabold">{{ child.student.full_name }}</p>
+          <p class="hero-sub mt-1">{{ child.student.school_class.display_name }}{% if child.term %} &middot; {{ child.term.name }}{% endif %}</p>
+          <div class="pay-code-box mt-4">
+            <span>
+              <span class="hero-label">Pay code</span>
+              <span class="numeric block text-lg font-extrabold tracking-wider">{{ child.pay_code }}</span>
+            </span>
+            <span class="text-right text-xs text-panel-muted">Share with anyone<br>paying for you</span>
+          </div>
+          <div class="hero-divider"></div>
+          <p class="hero-label">Outstanding</p>
+          <p class="hero-figure numeric">{{ child.owed|naira }}</p>
+          {% if child.pending %}<p class="hero-note text-[13px]">{{ child.pending|naira }} waiting for the school to check</p>{% endif %}
+          {% if child.term.due_date and child.owed %}<p class="hero-note text-[13px]">Due {{ child.term.due_date|date:"j M Y" }}</p>{% endif %}
+          {% if not child.position.is_priced and not child.position.arrears %}<p class="hero-note text-[13px]">The school hasn't set this term's fees yet.</p>{% endif %}
+        {% endwith %}
+      {% else %}
+        {% if group.term %}<p class="hero-sub mt-1">{{ group.term.name }}</p>{% endif %}
+        <p class="hero-label mt-4">Total outstanding for {{ kids|length }} children</p>
+        <p class="hero-figure numeric">{{ group.owed|naira }}</p>
+        {% if group.pending %}<p class="hero-note text-[13px]">{{ group.pending|naira }} waiting for the school to check</p>{% endif %}
+        {% if group.due %}<p class="hero-note text-[13px]">Due {{ group.due|date:"j M Y" }}</p>{% endif %}
+        <div class="mt-3">
+          {% for child in kids %}
+            <div class="hero-txn">
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-bold">{{ child.student.full_name }}</span>
+                <span class="hero-txn-meta">{{ child.student.school_class.display_name }} &middot; Pay code <span class="numeric">{{ child.pay_code }}</span></span>
+              </span>
+              <span class="numeric text-sm font-bold">{{ child.owed|naira }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if group.owed %}
+        <a href="{% url 'parents:fees' group.school.slug %}" class="btn btn-full mt-4 bg-mint text-on-mint hover:bg-mint">Pay now</a>
+      {% else %}
+        <p class="hero-sub">Nothing to pay right now.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endwith %}
+{% endfor %}
+
+{% if reports %}
+  <h2 class="section-label mt-6">Your payments</h2>
+  <div class="list-card mt-2">
+    {% for report in reports %}
+      <a href="{% url 'parents:receipt' report.reference %}" class="list-row">
+        <span class="min-w-0 flex-1">
+          <span class="row-title">{% for student in report.children %}{{ student.first_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+          <span class="row-meta">{{ report.created_at|date:"j M Y" }} &middot; {{ report.status_label }}</span>
+        </span>
+        <span class="numeric text-sm font-bold text-ink-900">{{ report.amount|naira }}</span>
+        {% include "partials/_chevron.html" %}
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<a href="{% url 'parents:find_school' %}" class="method-row mt-5 justify-center font-bold">
+  <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+  Add another child
+</a>
+{% endblock %}

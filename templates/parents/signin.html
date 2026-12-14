@@ -1,0 +1,45 @@
+{% extends "parents/base.html" %}
+{% comment %} 1 Sign in: a phone number, then the 6-digit code sent to it by SMS. {% endcomment %}
+{% block parent_title %}Sign in{% endblock %}
+{% block parent_back_link %}<span></span>{% endblock %}
+
+{% block parent_body %}
+<div class="pt-2">
+  {% include "parents/_brand.html" %}
+  <h1 class="auth-title mt-8">Pay school fees from home.</h1>
+  <p class="parent-lead">Pick your child's school, see what is owed and pay straight into the school's account.</p>
+
+  {% include "parents/_error.html" %}
+
+  {% if step == 2 %}
+    <form method="post" class="mt-8 space-y-4" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <p class="field-label" id="code-label">Enter the 6-digit code we sent by SMS to <span class="numeric">{{ phone_display }}</span></p>
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+             pattern="[0-9]*" class="field-input code-input" aria-labelledby="code-label" autofocus required>
+      <button type="submit" class="btn btn-primary btn-full">Verify and continue</button>
+      <a href="{% url 'parents:signin' %}?change=1" class="btn btn-ghost btn-full">Use a different number</a>
+    </form>
+  {% else %}
+    <form method="post" class="mt-8 space-y-4" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div>
+        <label for="phone" class="field-label">Phone number</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
+               class="field-input" placeholder="0803 000 0000" value="{{ typed|default:'' }}" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Send code</button>
+    </form>
+  {% endif %}
+
+  <p class="mt-6 text-center">
+    <a href="{% url 'parents:paycode' %}" class="auth-link inline-flex min-h-11 items-center text-sm">Paying for someone else? Use a pay code</a>
+  </p>
+  <p class="auth-foot">
+    By continuing you agree to the <a href="{% url 'core:privacy' %}" class="underline">Privacy Policy</a>.
+    Your payments go directly to your child's school.
+  </p>
+</div>
+{% endblock %}

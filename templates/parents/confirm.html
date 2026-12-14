@@ -1,0 +1,43 @@
+{% extends "parents/base.html" %}
+{% comment %} 4 Is this your child? The last 3 digits of the number the school has on file. {% endcomment %}
+{% block parent_title %}Is this your child?{% endblock %}
+{% block parent_back %}{% url 'parents:find_child' school.slug %}{% endblock %}
+{% block parent_step %}Step 3 of 3{% endblock %}
+
+{% block parent_body %}
+<form method="post" class="parent-form" novalidate>
+  {% csrf_token %}
+  <h1 class="auth-title mt-2">Is this your child?</h1>
+  <p class="parent-lead">We found {% if students|length == 1 %}one match{% else %}{{ students|length }} matches{% endif %} at {{ school.name }}.</p>
+
+  <div class="mt-5 space-y-2.5">
+    {% for student in students %}
+      <div class="profile-head">
+        <span class="avatar" aria-hidden="true">{{ student.first_name|slice:":1" }}</span>
+        <span class="min-w-0">
+          <span class="block text-xl font-extrabold text-ink-900">{{ student.first_name }}</span>
+          <span class="row-meta">{{ student.school_class.display_name }}</span>
+        </span>
+      </div>
+    {% endfor %}
+  </div>
+
+  <p class="mt-6 text-[15px] text-ink-900" id="digits-label">To confirm it's you, enter the last 3 digits of the phone number the school has on file.</p>
+  {% include "parents/_error.html" %}
+  <div class="digit-row mt-4" data-digits role="group" aria-labelledby="digits-label">
+    <input name="digit" class="digit-input" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 1" autocomplete="off" required>
+    <input name="digit" class="digit-input" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 2" autocomplete="off" required>
+    <input name="digit" class="digit-input" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 3" autocomplete="off" required>
+  </div>
+  <p class="mt-3 text-xs text-ink-600">Nothing else about the child is shown until this matches. If the school has more of your children on record, you'll see them next.</p>
+
+  <div class="parent-cta">
+    <div class="card p-4">
+      <p class="text-sm text-ink-900">Phone number changed? Ask the school for your pay code.</p>
+      <a href="{% url 'parents:paycode' %}" class="auth-link inline-flex min-h-11 items-center text-sm">Use a pay code</a>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full">Confirm</button>
+    <a href="{% url 'parents:find_child' school.slug %}" class="btn btn-ghost btn-full">This isn't my child</a>
+  </div>
+</form>
+{% endblock %}

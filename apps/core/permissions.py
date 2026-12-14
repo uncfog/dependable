@@ -73,6 +73,11 @@ class Capability(str, Enum):
     # Bringing a school's past records in. It can write money across every campus,
     # so it sits with the school owner.
     IMPORT_RECORDS = "import_records"
+    # The parent app (module "parents"): reading its page and the pay codes is
+    # everyone's who takes money; changing how a parent's part payment is shared
+    # between children is the proprietor's, like the rest of the school's setup.
+    VIEW_PARENT_APP = "view_parent_app"
+    MANAGE_PARENT_APP = "manage_parent_app"
     # Which features a school has. The platform's decision and nobody else's:
     # a proprietor who could switch on their own paid add-ons would be writing
     # their own invoice. Granted only in _PLATFORM below, and it is the one
@@ -119,6 +124,7 @@ _LEADERSHIP = frozenset(
         Capability.RECORD_ADMISSION_PAYMENTS,
         Capability.VIEW_FAMILIES,
         Capability.MANAGE_FAMILIES,
+        Capability.VIEW_PARENT_APP,
     }
 )
 
@@ -141,6 +147,7 @@ _SCHOOL_ADMIN = frozenset(
         Capability.MANAGE_ADMISSION_REQUIREMENTS,
         Capability.MANAGE_SCHOOL_LOGO,
         Capability.IMPORT_RECORDS,
+        Capability.MANAGE_PARENT_APP,
     }
 )
 
@@ -203,6 +210,7 @@ _BURSAR = frozenset(
         Capability.VIEW_ADMISSION_PAYMENTS,
         Capability.RECORD_ADMISSION_PAYMENTS,
         Capability.VIEW_FAMILIES,
+        Capability.VIEW_PARENT_APP,
     }
 )
 
