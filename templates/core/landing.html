@@ -14,12 +14,12 @@ The hero reads `product_headline`, `product_strapline`, `product_subhead` and
 say the same.
 
 Every way in goes to a real route: "Pay school fees" to the parent app
-(`parents:start`), "Run your school" and Log in to `login`. The WhatsApp link reads
+(`parents:start`), "Add your school" to sign-up (`core:signup`), and Log in to `login`. The WhatsApp link reads
 `support_whatsapp_url`, the phone and email `support_phone_tel` and `contact_email`.
 
 No claim here that is not true yet, no demo and no prices.
 
-The chat widget (leads/_chat_widget.html) and "Where did you hear about CORD?"
+The chat widget (leads/_chat_widget.html) and "Where did you hear about SchoolCord?"
 (leads/_heard.html) post to apps/leads, which keeps the answers for the platform
 owner's Enquiries page. Both are plain forms that work without script.
 Title, meta description and JSON-LD come from apps/core/seo.py.
@@ -49,7 +49,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <div class="flex items-center gap-7">
           <nav class="hidden items-center gap-7 text-sm font-semibold text-white lg:flex" aria-label="Main">
             <a href="{% url 'parents:start' %}" class="hover:underline">Pay school fees</a>
-            <a href="{% url 'login' %}" class="hover:underline">Run your school</a>
+            <a href="{% url 'core:signup' %}" class="hover:underline">Add your school</a>
             <a href="#contact" class="hover:underline">Contact us</a>
           </nav>
           <div class="flex items-center gap-2.5">
@@ -66,7 +66,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <div class="lp-frame pb-5">
           <div class="space-y-1 rounded-[22px] bg-white p-3 text-base font-semibold text-ink-900 shadow-panel">
             <a href="{% url 'parents:start' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Pay school fees</a>
-            <a href="{% url 'login' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Run your school</a>
+            <a href="{% url 'core:signup' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Add your school</a>
             <a href="#contact" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Contact us</a>
           </div>
         </div>
@@ -74,8 +74,18 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
   </header>
 
   <main id="main">
-  <div class="lp-band">
-    <section class="lp-frame pb-20 pt-6 sm:pt-10 lg:pb-24">
+  {% comment %}
+  The hero's photo: an empty classroom (static/img/hero-classroom.jpg, chosen in
+  apps/core/views.py HERO_IMAGE), never an identifiable child. Decorative, so it
+  has no alt text. The navy shade over it keeps the white text readable and
+  starts solid at the top so the photo meets the header band without a seam.
+  {% endcomment %}
+  <div class="lp-band lp-hero">
+    {% if hero_image %}
+      <img src="{% static hero_image %}" alt="" aria-hidden="true" class="lp-hero-photo" loading="eager" decoding="async">
+    {% endif %}
+    <div class="lp-hero-shade" aria-hidden="true"></div>
+    <section class="lp-frame relative pb-20 pt-6 sm:pt-10 lg:pb-24">
       <h1 class="lp-display text-white">{{ product_headline }}</h1>
       <p class="mt-4 text-lg font-bold text-white sm:text-xl">{{ product_strapline }}</p>
       <p class="mt-4 max-w-2xl text-lg leading-relaxed text-panel-copy sm:text-xl">
@@ -90,9 +100,9 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <a href="{% url 'parents:start' %}" class="lp-btn lp-btn-mint lp-btn-lg mt-2 self-start">Pay school fees</a>
         </div>
         <div class="lp-card lp-door" data-door="school">
-          <h2 class="lp-door-title">Run your school</h2>
-          <p class="lp-door-copy">For school owners, bursars and staff who run the office every day.</p>
-          <a href="{% url 'login' %}" class="lp-btn lp-btn-mint lp-btn-lg mt-2 self-start">Run your school</a>
+          <h2 class="lp-door-title">Add your school</h2>
+          <p class="lp-door-copy">For school owners: register your school and start collecting fees.</p>
+          <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-mint lp-btn-lg mt-2 self-start">Add your school</a>
         </div>
       </div>
     </section>
@@ -126,7 +136,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
 
   <script>
     // The landing page's behaviour: the mobile menu, the chat's questions one at a
-    // time, and sending the chat and "Where did you hear about CORD?" without
+    // time, and sending the chat and "Where did you hear about SchoolCord?" without
     // leaving the page. Both forms post normally when this script does not run.
     (function () {
       function byId(id) { return document.getElementById(id); }
@@ -293,7 +303,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         show(0);
       }
 
-      // --- Where did you hear about CORD? -----------------------------------
+      // --- Where did you hear about SchoolCord? -----------------------------------
       // One tap sends it; the thank-you takes the question's place.
       var heard = document.querySelector('[data-heard-form]');
       if (heard) {

@@ -1,4 +1,4 @@
-"""The landing page's chat widget and "Where did you hear about CORD?", the
+"""The landing page's chat widget and "Where did you hear about SchoolCord?", the
 retired quick poll, and the platform owner's list."""
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ class HeardTests(TestCase):
     def test_without_script_it_goes_back_to_the_question_with_thanks(self):
         response = self.client.post(reverse("leads:heard"), {"source": "google"}, follow=True)
         self.assertRedirects(response, reverse("core:landing") + "#heard")
-        self.assertContains(response, "Thank you for telling us where you heard about CORD.")
+        self.assertContains(response, "Thank you for telling us where you heard about SchoolCord.")
 
     def test_a_bot_that_fills_the_hidden_field_is_thanked_and_ignored(self):
         response = self.client.post(reverse("leads:heard"), {"source": "other", "website": "x"}, **JSON)
@@ -177,7 +177,7 @@ class PlatformEnquiriesTests(TestCase):
         self.assertEqual(rows["Another school"], 2)
         self.assertEqual(rows["Google search"], 1)
         self.assertEqual(rows["Facebook"], 0)
-        self.assertContains(response, "Where they heard about CORD")
+        self.assertContains(response, "Where they heard about SchoolCord")
 
     def test_the_platform_owner_reads_the_chats_and_the_poll(self):
         self.client.force_login(self.platform)

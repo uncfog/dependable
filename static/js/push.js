@@ -3,7 +3,7 @@
 // Loaded on every signed-in page when the site can send Web Push (templates/base.html,
 // <meta name="schoolcord-push">). There is no switch and no settings page:
 //
-// - If this browser already allowed CORD, the device is signed up quietly and
+// - If this browser already allowed SchoolCord, the device is signed up quietly and
 //   the server's copy kept current (once a day is plenty).
 // - If it has not been asked, a small sheet offers "Allow". Browsers only show their
 //   permission prompt after a tap, and no site can skip that prompt; the sheet is
@@ -131,7 +131,7 @@
   if (iphone && !installed) {
     if (!resting()) {
       sheet('Get alerts on this iPhone',
-        'Add CORD to your Home Screen (tap Share, then Add to Home Screen) and open it from there to get alerts when the app is closed.',
+        'Add SchoolCord to your Home Screen (tap Share, then Add to Home Screen) and open it from there to get alerts when the app is closed.',
         null, null);
     }
     return;
@@ -145,7 +145,7 @@
     }
     if (Notification.permission !== 'default' || resting()) return;
     sheet('Get alerts on this phone',
-      'See payments and other updates as they happen, even when CORD is closed.',
+      'See payments and other updates as they happen, even when SchoolCord is closed.',
       'Allow alerts',
       function () {
         return Notification.requestPermission().then(function (answer) {

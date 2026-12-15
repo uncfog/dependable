@@ -1,4 +1,4 @@
-"""What search engines and AI assistants are told about CORD.
+"""What search engines and AI assistants are told about SchoolCord.
 
 Four surfaces describe the public site to machines -- the ``<head>`` of each
 public page, ``robots.txt``, ``sitemap.xml`` and ``llms.txt`` -- and each of

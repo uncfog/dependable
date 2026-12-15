@@ -1,16 +1,16 @@
 ---
 name: schoolcord-ui
-description: Build or restyle CORD screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and docked bottom bar, the phone home for owner, principal, bursar and platform owner, the Record Payment hub, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
+description: Build or restyle SchoolCord screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and docked bottom bar, the phone home for owner, principal, bursar and platform owner, the Record Payment hub, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
 ---
 
-# CORD UI
+# SchoolCord UI
 
 This repo is server-rendered Django with Tailwind CSS v4. There is no React, no bundler and no CDN. Keep it that way.
 
 ## 0. Read first
 
 - The README section "Design tokens" and `docs/TECHNICAL.md` section 4 (frontend).
-- **The spec is the "SCHOOLCORD Home" design canvas** (31 phone artboards, 390×844, light and dark): navy hero card, mint highlight, white rounded cards on a pale ground, Plus Jakarta Sans, a 64px header with a back arrow, and a bottom tab bar (docked to the edge in the app, though the canvas floats it). Its layout, components and wording are what CORD looks like. Its names, figures and some of its features are illustrations. Real screens show real data, and anything the canvas draws that the app does not have stays out or shows as "soon" (section 6).
+- **The spec is the "SCHOOLCORD Home" design canvas** (31 phone artboards, 390×844, light and dark): navy hero card, mint highlight, white rounded cards on a pale ground, Plus Jakarta Sans, a 64px header with a back arrow, and a bottom tab bar (docked to the edge in the app, though the canvas floats it). Its layout, components and wording are what SchoolCord looks like. Its names, figures and some of its features are illustrations. Real screens show real data, and anything the canvas draws that the app does not have stays out or shows as "soon" (section 6).
 - `docs/design-references/schoolcord-redesign.html` and the two `.jpeg` references are **superseded** by the canvas for colour (it used blue and lime). They are still useful for the kinds of pattern: tile grids, date strips, progress cards, bottom sheets with a segmented control. Never copy their content.
 - `assets/app.css`: the `@theme` block, the component classes, and the section headed "The navy-and-mint redesign". Use the tokens and classes that already exist. Do not invent new ones without a reason.
 
@@ -120,7 +120,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Notifications are on for everyone, with no settings page** (the owner's decision):
   - A new notice drops down as a banner from the top of the app (`liveBanner` in `js/ui.js`, `.live-banner` in app.css). Tap it to open, × or swipe up to dismiss, or leave it and it goes after 6 s. It needs no permission. It is found by the 10-second `notifications:live` poll or by a service-worker nudge.
   - Phone tray push: `js/push.js` loads on every signed-in page when VAPID keys are set (`<meta name="schoolcord-push">`).
-    - If the browser has already allowed CORD, the device is signed up quietly.
+    - If the browser has already allowed SchoolCord, the device is signed up quietly.
     - If it hasn't been asked, an `.alerts-sheet` offers "Allow alerts" once the tour or any dialog is closed. "Not now" hides it for 3 days. Browsers require that one tap.
     - On an iPhone outside the Home Screen app, the sheet explains how to add it.
   - The service worker skips the tray copy while the app is in front, except on Apple devices.
@@ -132,7 +132,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 **Built** (link where the role gets them): Parent app (module `parents`, on by default, listed to parents once the bank account is verified: the parents' own screens at `/parents/` in `templates/parents/`, one phone-width column with no staff shell, from the "SCHOOLCORD Parent App" canvas; the school's side at `parent_app:index` and `parent_app:pay_codes`; see docs/TECHNICAL.md), Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
 
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
-- Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through CORD; the owner dropped it for now.
+- Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SchoolCord; the owner dropped it for now.
 - Bank-statement bulk import, payment plans (instalments), WAEC result-checker PINs, the fee recovery calculator, and plan upgrade from the phone.
 - The bank-account card on the Record Payment screen, WhatsApp support, SMS/WhatsApp share channels (except the parent receipt's "Share on WhatsApp" link), SMS sign-up codes, a 6-digit PIN sign-in with keypad, and fingerprint sign-in.
 - Attendance, grades, exams, assignments, library, gallery, events, notices, a calendar, and profile photos.

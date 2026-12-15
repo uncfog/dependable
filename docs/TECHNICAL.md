@@ -1,4 +1,4 @@
-# CORD — Technical documentation
+# SchoolCord — Technical documentation
 
 The handover reference: how the system is put together, where each piece lives,
 how it is deployed, and every setting it reads. It describes the code as of the
@@ -30,7 +30,7 @@ have their own guide: [BACKUP_AND_RESTORE.md](BACKUP_AND_RESTORE.md).
 
 ## 1. Architecture overview
 
-CORD is a multi-tenant school-management SaaS: one deployment serves many
+SchoolCord is a multi-tenant school-management SaaS: one deployment serves many
 schools, each with one or more branches (campuses). It is a server-rendered
 Django monolith. There is no separate frontend app and no public API.
 
@@ -204,7 +204,7 @@ students 2, messaging 5, payments 1, admissions 3.
   `templates/registration/_auth_base.html` is the signed-out split panel.
   `templates/admissions/public_base.html` is the **school-branded** public shell
   and deliberately does not extend `base.html`.
-- **Email templates**: `templates/email/` (platform mail, signed CORD) and
+- **Email templates**: `templates/email/` (platform mail, signed SchoolCord) and
   `templates/admissions/email/` (parent mail, signed by the school). Each has an
   `.html` and a `.txt` half; mail is always multipart.
 - **Tailwind CSS v4.** Source: `assets/app.css` (design tokens, components,
@@ -504,14 +504,14 @@ school switches it off. A school is listed to parents, and payable, only once th
 platform owner has set its `bank_verified_at` (Django admin, "Where parents pay").
 
 - **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
-  CORD shows on the screen (no SMS or WhatsApp is sent) → find the school
+  SchoolCord shows on the screen (no SMS or WhatsApp is sent) → find the school
   (only schools with the module on) → find the child by the parent's name and the
   child's first name and surname → "Is this your child?": the last 3 digits of the
   number on file → home (one child, or a household per school) → pay in full or in part
   → how to pay → the transfer → the receipt. Anyone else pays with a **pay code**
   (`/parents/code/`), with no sign-in, and sees only the child's first name, class,
   school and what is due. The receipt has **Share on WhatsApp**: a `wa.me` link that
-  opens WhatsApp with the receipt's summary for the payer to send; CORD sends
+  opens WhatsApp with the receipt's summary for the payer to send; SchoolCord sends
   nothing.
 - **A phone number is not proof.** The shown code proves a person is there, not that
   they hold the phone. So a browser sees an account's children only once it is a
@@ -600,7 +600,7 @@ enquiry reminders.
 
 | Role (`User.role`) | Scope | Typical person |
 | --- | --- | --- |
-| `platform_owner` | every school | CORD staff. Also every Django superuser. Has no school. |
+| `platform_owner` | every school | SchoolCord staff. Also every Django superuser. Has no school. |
 | `school_owner` | one school, all branches | The proprietor. One per school. |
 | `principal` | one branch | Branch admin. Reads setup, runs day-to-day work. |
 | `bursar` | one branch | Records payments. Reads setup, changes none of it. |
@@ -747,7 +747,7 @@ CSRF_TRUSTED_ORIGINS=https://theschoolcord.com,https://www.theschoolcord.com
 PUBLIC_BASE_URL=https://www.theschoolcord.com
 TIME_ZONE=Africa/Lagos
 RESEND_API_KEY=re_…
-DEFAULT_FROM_EMAIL=CORD <noreply@send.theschoolcord.com>
+DEFAULT_FROM_EMAIL=SchoolCord <noreply@send.theschoolcord.com>
 MEDIA_BUCKET_NAME=media
 MEDIA_S3_ENDPOINT_URL=https://<project-ref>.supabase.co/storage/v1/s3
 MEDIA_ACCESS_KEY_ID=…
@@ -810,7 +810,7 @@ environment; on Railway, service variables take its place. Nothing else is read.
 | Variable | Where | Default | Purpose |
 | --- | --- | --- | --- |
 | `RESEND_API_KEY` | prod | empty | Resend API key for Anymail. Empty → check `schoolcord.W002`, and mail fails. Dev uses the console backend and ignores it. |
-| `DEFAULT_FROM_EMAIL` | all | `CORD <noreply@send.theschoolcord.com>` | From: on all mail. Must be on the Resend-verified domain `send.theschoolcord.com`. |
+| `DEFAULT_FROM_EMAIL` | all | `SchoolCord <noreply@send.theschoolcord.com>` | From: on all mail. Must be on the Resend-verified domain `send.theschoolcord.com`. |
 
 There are **no** `EMAIL_HOST`/`EMAIL_PORT`/SMTP variables; any left on the host
 are ignored.
@@ -934,7 +934,7 @@ lives in the database on its `SchoolMessagingConfig`.
   `MESSAGING_PROVIDER=console` until Termii clears the Sender IDs. While that is
   set, **no SMS leaves the platform** — messages are logged and marked
   delivered. To go live: get the Sender ID approved at Termii, approve it in
-  CORD, set `TERMII_API_KEY`, and set `MESSAGING_PROVIDER` to empty.
+  SchoolCord, set `TERMII_API_KEY`, and set `MESSAGING_PROVIDER` to empty.
   Confirm the current value in Railway before assuming either way.
 - **Not wired**: Termii delivery-report webhook (no endpoint exists), so
   statuses stay at `SENT`.

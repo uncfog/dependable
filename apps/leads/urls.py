@@ -1,4 +1,4 @@
-"""The landing page's chat and "Where did you hear about CORD?" (and the
+"""The landing page's chat and "Where did you hear about SchoolCord?" (and the
 retired poll) (/leads/), and the platform owner's list
 (/platform/enquiries/). Both prefixes are in seo.PRIVATE_PATHS."""
 

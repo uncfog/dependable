@@ -170,7 +170,7 @@ MODULES += (
         description="Parents find the school, confirm their child with the number on "
                     "file and report fee transfers from their phones; each one waits "
                     "in Pending receipts for the bursar to check. On for every school "
-                    "unless switched off; a school is listed to parents once CORD has "
+                    "unless switched off; a school is listed to parents once SchoolCord has "
                     "verified its bank account.",
         # The staff side only. The parents' own pages, at /parents/, belong to no
         # caller's school and check the module for the school they are about,

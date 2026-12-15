@@ -2,7 +2,7 @@
 
 What matters functionally: every way in reaches a real route, the page is
 light-only, it claims nothing that is not true yet, and it carries nothing the
-simplified design does not. The chat widget and "Where did you hear about CORD?"
+simplified design does not. The chat widget and "Where did you hear about SchoolCord?"
 post to apps/leads, tested in apps/leads/tests.py.
 """
 
@@ -38,17 +38,17 @@ class CallToActionTests(LandingTestCase):
         )
         self.assertNotIn("Login ↗", self.html)
 
-    def test_run_your_school_goes_to_log_in_and_pay_school_fees_to_the_parent_app(self):
+    def test_add_your_school_goes_to_sign_up_and_pay_school_fees_to_the_parent_app(self):
         """The menu and the doors' buttons go straight to their pages."""
-        login, start = re.escape(reverse("login")), re.escape(reverse("parents:start"))
-        for label, href in (("Run your school", login), ("Pay school fees", start)):
+        signup, start = re.escape(reverse("core:signup")), re.escape(reverse("parents:start"))
+        for label, href in (("Add your school", signup), ("Pay school fees", start)):
             with self.subTest(label=label):
                 links = re.findall(rf'<a href="{href}"[^>]*>\s*{label}\s*</a>', self.html)
                 self.assertEqual(len(links), 3)  # the menu, the phone menu and the door
         self.assertRegex(self.html, r'<a href="#contact"[^>]*>\s*Contact us\s*</a>')
 
-    def test_no_set_up_button_on_the_page(self):
-        self.assertNotIn(f'href="{reverse("core:signup")}"', self.html)
+    def test_run_your_school_is_now_add_your_school(self):
+        self.assertNotIn("Run your school", self.html)
 
     def test_whatsapp_links_read_the_branding_config(self):
         self.assertEqual(
@@ -60,7 +60,7 @@ class CallToActionTests(LandingTestCase):
         self.assertEqual(SUPPORT_WHATSAPP_URL, "https://wa.me/2348135513401")
         self.assertIn('<a href="tel:+2348135513401"', self.html)
         self.assertIn("+234 813 551 3401", self.html)
-        self.assertNotIn("800 CORD", self.html)
+        self.assertNotIn("800 SchoolCord", self.html)
 
     def test_nothing_points_at_the_demo_or_the_prices_any_more(self):
         """The owner's copy took the demo and the pricing off this page."""
@@ -107,7 +107,7 @@ class DesignCleanupTests(LandingTestCase):
 
 
 class TruthfulCopyTests(LandingTestCase):
-    """The prototype this page came from promised features CORD does not
+    """The prototype this page came from promised features SchoolCord does not
     have. None of those promises reaches the live page."""
 
     def test_no_bank_account_per_student_or_automatic_matching(self):
@@ -178,7 +178,7 @@ class SimplifiedPageTests(LandingTestCase):
         from apps.core.branding import PRODUCT_PROMISE, PRODUCT_SUBHEAD
 
         hero = self.section("<main", 'id="doors"')
-        self.assertRegex(hero, r"<h1[^>]*>The school office, made easy.</h1>")
+        self.assertRegex(hero, r"<h1[^>]*>The School Office Made Easy</h1>")
         self.assertIn("Built for the people who run it every day.", hero)
         self.assertIn(PRODUCT_SUBHEAD, hero)
         self.assertIn(PRODUCT_PROMISE, hero)
@@ -188,16 +188,16 @@ class SimplifiedPageTests(LandingTestCase):
         self.assertRegex(doors, r'data-door="parents"')
         self.assertRegex(doors, r'data-door="school"')
         for line in ("Pay school fees", "For parents. Pick your child's school and pay from home.",
-                     "Run your school",
-                     "For school owners, bursars and staff who run the office every day."):
+                     "Add your school",
+                     "For school owners: register your school and start collecting fees."):
             with self.subTest(line=line):
                 self.assertIn(line, doors)
         self.assertIn(f'<a href="{reverse("parents:start")}" class="lp-btn', doors)
-        self.assertIn(f'<a href="{reverse("login")}" class="lp-btn', doors)
+        self.assertIn(f'<a href="{reverse("core:signup")}" class="lp-btn', doors)
 
     def test_why_we_built_it(self):
         why = self.section('id="why"', 'id="contact"')
-        self.assertIn("We built CORD so schools can collect fees and keep records without "
+        self.assertIn("We built SchoolCord so schools can collect fees and keep records without "
                       "the daily strain.", why)
         self.assertIn("Our first school, Fulfilled Academy, runs its fee collection from one "
                       "clear record. Built on a real school office, by someone who grew up in one.",
@@ -217,7 +217,7 @@ class SimplifiedPageTests(LandingTestCase):
         contact = self.section('id="contact"', "</main>")
         self.assertIn(f'action="{reverse("leads:heard")}"', contact)
         self.assertIn("csrfmiddlewaretoken", contact)
-        self.assertIn("Where did you hear about CORD?", contact)
+        self.assertIn("Where did you hear about SchoolCord?", contact)
         for value, label in (("whatsapp", "WhatsApp"), ("facebook", "Facebook"),
                              ("instagram", "Instagram"), ("friend", "A friend or parent"),
                              ("school", "Another school"), ("google", "Google search"),
@@ -226,7 +226,7 @@ class SimplifiedPageTests(LandingTestCase):
                 self.assertIn(f'name="source" value="{value}"', contact)
                 self.assertIn(f"> {label}</label>", contact)
         for gone in ('id="poll"', reverse("leads:poll"), "Who are you?",
-                     "What would make you try CORD?", 'name="comment"', 'name="contact"'):
+                     "What would make you try SchoolCord?", 'name="comment"', 'name="contact"'):
             with self.subTest(gone=gone):
                 self.assertNotIn(gone, contact)
 
@@ -247,7 +247,7 @@ class SimplifiedPageTests(LandingTestCase):
             "Fee receipt", "lp-parent-link", "<blockquote", "Mrs. G. Oveh",
             "Two doors, one clear path.",
             # What you get, the staff's day, the term steps and the questions.
-            'id="features"', "What your office gets with CORD.", 'id="your-day"',
+            'id="features"', "What your office gets with SchoolCord.", 'id="your-day"',
             'id="term"', "Checked, then receipted", 'id="faq"', "Do I need a printer?",
             # The old footer's extras.
             "Social accounts", "On this page", "All rights reserved",
@@ -261,4 +261,4 @@ class SimplifiedPageTests(LandingTestCase):
                       "want their office to run calmly.", footer)
         self.assertIn("Phone", footer)
         self.assertIn(f'href="{reverse("core:privacy")}"', footer)
-        self.assertRegex(footer, r"&copy; \d{4} CORD\.")
+        self.assertRegex(footer, r"&copy; \d{4} SchoolCord\.")

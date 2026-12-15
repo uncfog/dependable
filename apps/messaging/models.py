@@ -71,7 +71,7 @@ class SchoolMessagingConfig(TenantScopedModel):
     """One school's messaging identity: the name its parents see.
 
     The platform holds the gateway account and pays for the units; each school
-    registers its own alphanumeric Sender ID against it. So CORD sends,
+    registers its own alphanumeric Sender ID against it. So SchoolCord sends,
     and "Dapgroup" is what arrives on the handset.
 
     Scoped per school, with ``branch`` left nullable and part of the uniqueness

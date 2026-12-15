@@ -1,4 +1,4 @@
-"""The landing page's chat widget and "Where did you hear about CORD?", the
+"""The landing page's chat widget and "Where did you hear about SchoolCord?", the
 retired quick poll, and the platform owner's list.
 
 The two public doors take a POST and nothing else. With script, the page sends
@@ -71,7 +71,7 @@ class ChatView(_PublicPost):
 class HeardView(_PublicPost):
     form_class = HeardForm
     anchor = "heard"
-    thanks = "Thank you for telling us where you heard about CORD."
+    thanks = "Thank you for telling us where you heard about SchoolCord."
 
 
 class PollView(_PublicPost):
@@ -81,7 +81,7 @@ class PollView(_PublicPost):
 
 
 class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
-    """What visitors told the chat widget, where they heard about CORD, which
+    """What visitors told the chat widget, where they heard about SchoolCord, which
     directory schools parents asked to join, and the retired quick poll's answers."""
 
     home_url_name = "core:platform_overview"
@@ -118,7 +118,7 @@ class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
         context["poll_total"] = sum(counts.values())
         context["poll_comments"] = list(PollResponse.objects.exclude(comment="")[:50])
 
-        # Parents asking schools not on CORD to join (apps/directory). Counts only.
+        # Parents asking schools not on SchoolCord to join (apps/directory). Counts only.
         context["join_rows"] = interest_counts()
         context["join_total"] = DirectoryInterest.objects.count()
         return context

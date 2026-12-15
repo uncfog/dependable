@@ -218,7 +218,7 @@ class PublicEnquiryTests(AdmissionsTestCase):
         response = self.client.get(self.url())
         body = response.content.decode()
         self.assertIn("Alpha Schools", body)
-        self.assertNotIn("CORD", body)
+        self.assertNotIn("SchoolCord", body)
 
     def test_an_unknown_slug_is_a_404(self):
         response = self.client.get("/no-such-school/enquiry/")
@@ -324,7 +324,7 @@ class PublicEnquiryTests(AdmissionsTestCase):
         message = mail.outbox[0]
         self.assertIn("Alpha Schools", message.subject)
         # Signed by the school; the platform is not named in the body.
-        self.assertNotIn("CORD", message.body)
+        self.assertNotIn("SchoolCord", message.body)
 
     def test_a_suspended_school_does_not_collect_enquiries(self):
         self.alpha.status = "suspended"

@@ -511,7 +511,7 @@ class AboutPageTests(UITestCase):
 
     def test_it_has_its_own_title_and_description(self):
         response = self.client.get(reverse("core:about"))
-        self.assertContains(response, "<title>About CORD</title>")
+        self.assertContains(response, "<title>About SchoolCord</title>")
         self.assertContains(response, 'name="description"')
 
     def test_it_links_on_to_the_privacy_policy_and_signup(self):
@@ -1087,9 +1087,9 @@ class AboutContentTests(UITestCase):
     def test_the_how_it_started_copy_is_there(self):
         body = self.body()
         for sentence in (
-            "CORD started with a simple wish: to help my mom's school grow.",
+            "SchoolCord started with a simple wish: to help my mom's school grow.",
             "so the people running a school can spend their time on the children.",
-            "CORD is school fee management software, built in Nigeria for schools "
+            "SchoolCord is school fee management software, built in Nigeria for schools "
             "that want their office to run calmly.",
             "Our first school, Fulfilled Academy, runs its fee collection from one "
             "clear record.",
@@ -1239,19 +1239,19 @@ class SystemEmailTests(UITestCase):
         message = self.send()
         self.assertTrue(message.body.strip())
         self.assertIn("Somebody asked to set a password", message.body)
-        self.assertIn("CORD", message.body)
+        self.assertIn("SchoolCord", message.body)
         # No markup in the text half -- that is the point of it.
         self.assertNotIn("<table", message.body)
         self.assertEqual(message.alternatives[0][1], "text/html")
 
     def test_the_sender_name_is_the_product(self):
-        self.assertIn("CORD", self.send().from_email)
+        self.assertIn("SchoolCord", self.send().from_email)
 
     def test_the_subject_reads_for_an_invitation_as_well_as_a_reset(self):
         """The same message goes to a brand-new account, which has never had a
         password to reset."""
         self.assertEqual(
-            self.send().subject, "Choose a new CORD password"
+            self.send().subject, "Choose a new SchoolCord password"
         )
 
     def test_the_logo_is_a_png_at_an_absolute_url(self):
@@ -1272,13 +1272,13 @@ class SystemEmailTests(UITestCase):
         html = self.html()
         self.assertIn("#0f2547", html)   # the header band
         self.assertIn("#1d3f79", html)   # the button
-        self.assertIn("CORD", html)
+        self.assertIn("SchoolCord", html)
 
     def test_a_blocked_image_still_leaves_the_brand_on_the_page(self):
         """The wordmark is live text beside the logo, and the alt text names the
         product rather than saying "logo"."""
         html = self.html()
-        self.assertIn('alt="CORD"', html)
+        self.assertIn('alt="SchoolCord"', html)
 
     def test_it_reads_on_a_phone(self):
         html = self.html()

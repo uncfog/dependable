@@ -127,11 +127,11 @@ class TaglineTests(TestCase):
     def test_the_tagline_and_subhead(self):
         self.assertEqual(
             PRODUCT_TAGLINE,
-            "The school office, made easy. Built for the people who run it every day.",
+            "The School Office Made Easy. Built for the people who run it every day.",
         )
         self.assertEqual(
             PRODUCT_SUBHEAD,
-            "CORD, the thread that holds your school’s fees together. Collections run "
+            "SchoolCord, the thread that holds your school’s fees together. Collections run "
             "smoothly, records stay in order, and your office gets back to the children.",
         )
 

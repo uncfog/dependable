@@ -1,5 +1,5 @@
 {% load static %}{% comment %}
-The shared shell for every email CORD sends *as itself*.
+The shared shell for every email SchoolCord sends *as itself*.
 
 Not the same thing as templates/admissions/email/_base.html, and the difference is
 deliberate: those are signed by the *school*, and the platform appears nowhere in
@@ -22,7 +22,7 @@ Written like email, not like the rest of the app:
 The logo is a PNG at an absolute URL. SVG is unsupported in almost every mail
 client, and a relative path has no site to resolve against once the message has
 left. Clients that block remote images fall back to the alt text, which is why it
-reads "CORD" rather than "logo" -- and why the wordmark is also set as live
+reads "SchoolCord" rather than "logo" -- and why the wordmark is also set as live
 text beside it, so a blocked image still leaves the brand on the page.
 
 The address is built from `protocol` and `domain`, which every sender supplies:

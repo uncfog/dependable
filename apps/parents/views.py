@@ -1,6 +1,6 @@
 """The parent app's screens, in the order a parent meets them.
 
-1 Sign in (a code CORD shows) → 2 Find your child's school → 3 Find your child →
+1 Sign in (a code SchoolCord shows) → 2 Find your child's school → 3 Find your child →
 4 Is this your child? (the last three digits of the number on file) → 5 Home →
 6 Fees, in full or in part → 7 How to pay → 8 Transfer, then the receipt.
 
@@ -157,7 +157,7 @@ class SignInView(ParentPage):
                 "next": next_url,
             }, status=429)
         request.session["parent_pending_phone"] = phone
-        # CORD shows the code on the next screen; nothing is texted.
+        # SchoolCord shows the code on the next screen; nothing is texted.
         request.session["parent_shown_code"] = code
         return redirect(f"{reverse('parents:signin')}?next={next_url}")
 
@@ -189,9 +189,9 @@ class FindSchoolView(ParentPage):
         query = request.GET.get("q", "").strip()[:80]
         return self.render(request, {
             "query": query,
-            # Payable: on CORD, the parent app on, the bank account verified.
+            # Payable: on SchoolCord, the parent app on, the bank account verified.
             "schools": services.schools_for_parents(query),
-            # Not on CORD, shown with or without a search: never paid, no pay link.
+            # Not on SchoolCord, shown with or without a search: never paid, no pay link.
             "directory_schools": directory.search(query),
             "has_children": bool(services.linked_students(request.parent)),
             # Children already on this account, but this browser hasn't proved one.
@@ -200,7 +200,7 @@ class FindSchoolView(ParentPage):
 
 
 class AskToJoinView(ParentPage):
-    """A parent asks a directory school to join CORD.
+    """A parent asks a directory school to join SchoolCord.
 
     Counted, nothing more: the row holds the school and the time, never who asked.
     """
@@ -661,7 +661,7 @@ class ReceiptView(ParentPage):
 def _whatsapp_share(report, payments) -> str:
     """A wa.me link that opens WhatsApp with the receipt's summary, for the payer to send.
 
-    Nothing is sent by CORD; the payer picks who gets it. First names only,
+    Nothing is sent by SchoolCord; the payer picks who gets it. First names only,
     as on the pay-code screens, and no link: the receipt page is the payer's own.
     """
     names = [p.student.first_name for p in payments]
@@ -670,7 +670,7 @@ def _whatsapp_share(report, payments) -> str:
     else:
         who = names[0] if names else ""
     lines = [
-        f"CORD receipt {report.reference}",
+        f"SchoolCord receipt {report.reference}",
         f"{naira(report.amount)} to {report.school.name}" + (f" for {who}" if who else ""),
         f"Bank transfer, {report.created_at:%d %b %Y}",
         f"Status: {report.status_label}",

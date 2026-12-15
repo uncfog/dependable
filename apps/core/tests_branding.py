@@ -175,7 +175,7 @@ class PasswordResetBrandingTests(TestCase):
 
 
 class ProductLogoTests(TestCase):
-    """CORD's own mark: the asset, and every surface it has to reach."""
+    """SchoolCord's own mark: the asset, and every surface it has to reach."""
 
     SVG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "schoolcord-logo.svg"
     PNG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "schoolcord-logo.png"
