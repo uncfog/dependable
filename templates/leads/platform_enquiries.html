@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% comment %}
+The platform owner's Enquiries: what visitors told the landing page's chat widget
+(apps/leads), to follow up, and the quick poll counted by audience.
+{% endcomment %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">
+    {{ open|length }} to follow up &middot; {{ poll_total }} poll answer{{ poll_total|pluralize }}
+  </p>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <section class="card card-pad" aria-labelledby="open-heading">
+    <h2 id="open-heading" class="card-heading">To follow up</h2>
+    {% if open %}
+      <ul class="divide-y divide-ink-100">
+        {% for enquiry in open %}
+          {% include "leads/_enquiry_row.html" %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-ink-600">Nobody is waiting. New chats from the landing page show here.</p>
+    {% endif %}
+  </section>
+
+  <section class="card card-pad" aria-labelledby="poll-heading">
+    <h2 id="poll-heading" class="card-heading">Quick poll: what would make them try {{ product_name }}</h2>
+    {% if poll_total %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="px-3 py-2">Who</th>
+              {% for value, label in poll_reasons %}<th scope="col" class="px-3 py-2 text-right">{{ label }}</th>{% endfor %}
+              <th scope="col" class="px-3 py-2 text-right">All</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for row in poll_rows %}
+              <tr>
+                <th scope="row" class="px-3 py-2 font-semibold text-ink-900">{{ row.label }}</th>
+                {% for n in row.cells %}<td class="px-3 py-2 text-right tabular-nums">{{ n }}</td>{% endfor %}
+                <td class="px-3 py-2 text-right font-bold tabular-nums">{{ row.total }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if poll_comments %}
+        <h3 class="mt-6 text-sm font-bold text-ink-900">Comments</h3>
+        <ul class="mt-2 divide-y divide-ink-100">
+          {% for answer in poll_comments %}
+            <li class="py-3">
+              <p class="text-ink-900">{{ answer.comment }}</p>
+              <p class="sub-line">{{ answer.get_who_display }} &middot; {{ answer.get_reason_display }} &middot; {{ answer.created_at|date:"j M Y" }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% else %}
+      <p class="text-sm text-ink-600">No answers yet.</p>
+    {% endif %}
+  </section>
+
+  {% if handled %}
+    <section class="card card-pad" aria-labelledby="handled-heading">
+      <h2 id="handled-heading" class="card-heading">Followed up</h2>
+      <ul class="divide-y divide-ink-100">
+        {% for enquiry in handled %}
+          {% include "leads/_enquiry_row.html" %}
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+</div>
+{% endblock %}

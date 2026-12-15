@@ -96,18 +96,13 @@ class TourAssetTests(GuidanceTestCase):
         self.assertIn("vendor/driver.css", body)
         self.assertIn("js/tour.js", body)
 
-    def test_signed_out_gets_the_demo_tour_not_the_app_tour(self):
-        """The landing page has a tour of its own over the demo
-        (static/js/demo-tour.js), so it loads Driver.js, deferred. The app's tour
-        and its per-account config are for signed-in pages only."""
+    def test_signed_out_gets_no_tour(self):
+        """The landing page lost its demo, and its demo tour with it (the owner's
+        copy). The app's tour and its per-account config are for signed-in pages."""
         body = self.client.get(reverse("core:landing")).content.decode()
-        self.assertNotIn("js/tour.js", body)
-        self.assertNotIn('id="tour-config"', body)
-        for src in ("vendor/driver.js.iife.js", "js/demo-tour.js"):
-            with self.subTest(script=src):
-                tags = re.findall(r'<script[^>]*' + re.escape(src) + r'[^>]*>', body)
-                self.assertEqual(len(tags), 1)
-                self.assertIn("defer", tags[0])
+        for absent in ("js/tour.js", 'id="tour-config"', "vendor/driver.js.iife.js", "demo-tour.js"):
+            with self.subTest(absent=absent):
+                self.assertNotIn(absent, body)
 
     def test_the_scripts_do_not_block_paint(self):
         body = self.page(self.owner)

@@ -1,0 +1,74 @@
+"""What visitors to the landing page tell us.
+
+Two things, kept apart on purpose (the owner's copy): the chat widget is a
+conversation we follow up, so it keeps a way to reach the person; the quick poll
+is a signal by audience, so it keeps nothing that names anyone.
+
+Neither belongs to a school. A visitor is not signed in and may not be on CORD
+at all, so these are plain models, read only by the platform owner.
+"""
+
+from __future__ import annotations
+
+from django.db import models
+
+
+class Who(models.TextChoices):
+    PARENT = "parent", "Parent"
+    BURSAR = "bursar", "Bursar"
+    OWNER = "owner", "School owner"
+    STAFF = "staff", "Staff"
+
+
+class Need(models.TextChoices):
+    PAY_FEES = "pay_fees", "Pay fees"
+    SET_UP = "set_up", "Set up my school"
+    QUESTION = "question", "Ask a question"
+
+
+class ReachBy(models.TextChoices):
+    WHATSAPP = "whatsapp", "WhatsApp"
+    PHONE = "phone", "Phone"
+    EMAIL = "email", "Email"
+
+
+class Reason(models.TextChoices):
+    PAYMENTS = "payments", "Parent payments"
+    RECORDS = "records", "Easier records"
+    SET_UP = "set_up", "Setting up a school"
+
+
+class ChatEnquiry(models.Model):
+    """One conversation from the chat widget, answered in order."""
+
+    who = models.CharField(max_length=12, choices=Who.choices)
+    school = models.CharField("school name and location", max_length=200)
+    need = models.CharField(max_length=12, choices=Need.choices)
+    question = models.TextField(blank=True, max_length=1000)
+    reach_by = models.CharField(max_length=12, choices=ReachBy.choices)
+    contact = models.CharField("number or email", max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "chat enquiry"
+        verbose_name_plural = "chat enquiries"
+
+    def __str__(self) -> str:
+        return f"{self.get_who_display()} · {self.school}"
+
+
+class PollResponse(models.Model):
+    """One answer to the quick poll. Anonymous: no name, number or address."""
+
+    who = models.CharField(max_length=12, choices=Who.choices)
+    reason = models.CharField("what would make them try CORD", max_length=12, choices=Reason.choices)
+    comment = models.TextField(blank=True, max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.get_who_display()} · {self.get_reason_display()}"

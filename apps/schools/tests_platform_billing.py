@@ -73,7 +73,7 @@ class PlatformBillingTests(TestCase):
         self.client.force_login(self.platform)
         response = self.client.get(reverse("core:landing") + "?preview=1")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="pricing"')
+        self.assertContains(response, 'id="features"')
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(reverse("core:landing") + "?preview=1").status_code, 302)
 
@@ -129,7 +129,7 @@ class EditablePriceTests(TestCase):
             ("enterprise", None),
         ])
 
-    def test_a_new_price_reaches_the_landing_page_and_the_checkout_and_is_logged(self):
+    def test_a_new_price_reaches_the_price_cards_and_the_checkout_and_is_logged(self):
         self.client.force_login(self.platform)
         self.assertRedirects(self.post_prices(**{"starter-price_naira": "50000"}),
                              reverse("core:platform_billing"))
@@ -137,8 +137,8 @@ class EditablePriceTests(TestCase):
         self.assertIn("₦45,000 to ₦50,000", change.summary)
         self.assertEqual(change.changed_by, self.platform)
 
-        self.client.logout()
-        self.assertContains(self.client.get(reverse("core:landing")), "₦50,000")
+        # The landing page carries no prices (the owner's copy); the cards do.
+        self.assertContains(self.client.get(reverse("core:platform_billing")), "₦50,000")
 
         self.client.force_login(self.owner)
         self.client.post(reverse("billing:checkout"), {"plan": Plan.STARTER})

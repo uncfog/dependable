@@ -103,7 +103,7 @@ class LandingView(TemplateView):
 
     def previewing(self) -> bool:
         """The platform owner may look at the public page while signed in, from Plans &
-        billing, to see the prices exactly as visitors do. Everyone else signed in still
+        billing, to see the page exactly as visitors do. Everyone else signed in still
         goes to their own dashboard."""
         if self.request.GET.get("preview") != "1":
             return False
@@ -116,10 +116,6 @@ class LandingView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["structured_data"] = structured_data(self.request)
         context["hero_image"] = self.HERO_IMAGE
-        # The prices the checkout charges, so the page and the bill cannot disagree.
-        from apps.schools.plans import offers
-
-        context["plan_offers"] = offers()
         context["public_preview"] = self.request.user.is_authenticated
         return context
 

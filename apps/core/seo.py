@@ -135,6 +135,8 @@ PRIVATE_PATHS: tuple[str, ...] = (
     # The parent app: a parent's own children and payments, and the school's side.
     "/parents/",
     "/parent-app/",
+    # The landing page's chat widget and quick poll: POST only.
+    "/leads/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.
