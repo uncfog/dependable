@@ -440,22 +440,12 @@ class FooterTests(UITestCase):
     def test_careers_is_gone(self):
         self.assertNotIn("Careers", self.body(reverse("core:landing")))
 
-    def test_the_landing_footer_is_the_simplified_one(self):
-        """The owner's simplified landing page: the name, one line, the phone
-        and email, and the privacy policy. Nothing else."""
-        from apps.core.branding import CONTACT_EMAIL
-
+    def test_the_splash_has_no_site_footer(self):
+        """The splash (prototype screen 1) carries only "© 2026 SchoolCord · Privacy
+        policy"; the full site footer stays on About and Privacy."""
         body = self.body(reverse("core:landing"))
-        footer = body[body.index("<footer"):body.index("</footer>")]
-        self.assertIn("School fee management software, built in Nigeria for schools "
-                      "that want their office to run calmly.", footer)
-        self.assertIn(f'href="mailto:{CONTACT_EMAIL}"', footer)
-        self.assertIn('href="tel:+2348135513401"', footer)
-        self.assertIn(f'href="{reverse("core:privacy")}"', footer)
-        for gone in ("Contact and support", "Social accounts", "On this page",
-                     "All rights reserved"):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, footer)
+        self.assertNotIn("<footer", body)
+        self.assertIn(f'href="{reverse("core:privacy")}"', body)
 
     def test_contact_and_socials_share_the_site_footer(self):
         from apps.core.branding import CONTACT_EMAIL
