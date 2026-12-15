@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.urls import reverse
+from django.utils import timezone
 from django.views.generic import (
     CreateView,
     DetailView,
@@ -50,7 +51,7 @@ from .forms import (
     student_from_picker,
 )
 from .models import (
-    Payment, PaymentMethod, PaymentStatus, PaymentTransaction, TransactionKind,
+    Payment, PaymentLabel, PaymentMethod, PaymentStatus, PaymentTransaction, TransactionKind,
 )
 from .rows import TransactionRow
 
@@ -857,6 +858,12 @@ class ReceiptView(ViewPaymentsMixin, DetailView):
         if payment.transaction and payment.transaction.is_shared:
             context["shared_txn"] = payment.transaction
         context["page_title"] = f"Receipt {payment.receipt_number}"
+        # The child's pay code, so the next payment can quote it in the narration.
+        from apps.core import modules
+        from apps.parents.services import pay_code_for
+
+        if "parents" in modules.enabled_for_school(payment.school_id):
+            context["pay_code"] = pay_code_for(payment.student)
         return context
 
 
@@ -980,3 +987,128 @@ def _announce(request, payment: Payment, *, recorded: bool, confirmed: bool = Fa
         request,
         f"{_naira(payment.amount)} {verb} for {name}. {balance_note}",
     )
+
+
+# ===========================================================================
+# Record a payment, the short way (design/schoolcord-prototype.html, 10 and 11)
+# ===========================================================================
+
+
+def _typed_amount(value) -> Decimal | None:
+    """"50,000" or "₦50000" as a Decimal; ``None`` for anything else, negatives included."""
+    import re
+    from decimal import InvalidOperation
+
+    text = str(value or "").strip()
+    if not text or "-" in text:
+        return None
+    cleaned = re.sub(r"[^\d.]", "", text)
+    try:
+        return Decimal(cleaned).quantize(Decimal("0.01")) if cleaned else None
+    except InvalidOperation:
+        return None
+
+
+class QuickRecordView(RecordPaymentsMixin, TemplateView):
+    """A transfer the office has found in the account: student, amount, done.
+
+    Recorded as a confirmed bank transfer through the same ``PaymentForm`` the
+    full form uses, so the term, the receipt and the audit trail are the same.
+    The amount is checked here too: more than nothing, no more than the balance.
+    Students come from ``Student.objects``, scoped to this user's school and campus,
+    so a student id from another school names nobody.
+    """
+
+    template_name = "payments/quick_record.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # School staff only. The platform role holds RECORD_PAYMENTS too, but this
+        # list would be every school's children at once; it has the full form.
+        if request.user.is_authenticated and not getattr(request.user, "school_id", None):
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied("Record payments from a school's own account.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def _rows(self):
+        from apps.students import overview
+
+        rows = overview.rows_for(
+            Student.objects.filter(status=StudentStatus.ACTIVE).select_related("school_class", "branch")
+        )
+        rows.sort(key=lambda row: (not row.owes, row.student.last_name, row.student.first_name))
+        return rows
+
+    def _render(self, rows, chosen=None, amount="", error="", status=200):
+        context = self.get_context_data(
+            rows=rows, chosen=chosen, amount=amount, error=error, page_title="Record a payment",
+        )
+        return self.render_to_response(context, status=status)
+
+    def _chosen(self, rows, pk):
+        return next((row for row in rows if str(row.student.pk) == str(pk)), None)
+
+    def get(self, request, *args, **kwargs):
+        rows = self._rows()
+        chosen = self._chosen(rows, request.GET.get("student")) or next(
+            (row for row in rows if row.owes), rows[0] if rows else None
+        )
+        return self._render(rows, chosen, f"{chosen.owed:.0f}" if chosen and chosen.owes else "")
+
+    def post(self, request, *args, **kwargs):
+        from .forms import picker_label
+
+        rows = self._rows()
+        chosen = self._chosen(rows, request.POST.get("student"))
+        typed = request.POST.get("amount", "")
+        if chosen is None:
+            return self._render(rows, None, typed, "Choose the student this payment is for.", 400)
+        if not chosen.owes:
+            return self._render(rows, chosen, typed, "Nothing is owed for this student.", 400)
+        amount = _typed_amount(typed)
+        if amount is None or amount <= 0 or amount > chosen.owed:
+            return self._render(
+                rows, chosen, typed,
+                f"Enter an amount between ₦1 and {_naira(chosen.owed)}.", 400,
+            )
+        form = PaymentForm(data={
+            "student": picker_label(chosen.student, with_campus=True),
+            "amount": str(amount),
+            "date_paid": timezone.localdate().strftime("%d/%m/%Y"),
+            "label": PaymentLabel.SCHOOL_FEES,
+            "method": PaymentMethod.TRANSFER,
+            "reference": "",
+            "note": "",
+            "confirm_now": "on",
+        })
+        if not form.is_valid():
+            message = " ".join(str(e) for errors in form.errors.values() for e in errors)
+            return self._render(rows, chosen, typed, message, 400)
+        with transaction.atomic():
+            duplicates.lock_row(Student, chosen.student.pk)
+            payment = form.save(user=request.user)
+        return HttpResponseRedirect(reverse("payments:recorded", args=[payment.pk]))
+
+
+class RecordedView(RecordPaymentsMixin, TemplateView):
+    """"Checked, then receipted": what was recorded and the balance now."""
+
+    template_name = "payments/recorded.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        payment = (
+            Payment.objects.select_related("student__school_class", "term")
+            .filter(pk=self.kwargs["pk"]).first()
+        )
+        if payment is None:
+            raise Http404("No such payment.")
+        position = fees.position_for(payment.student)
+        term = payment.term
+        context.update({
+            "payment": payment,
+            "left": position.total_owed,
+            "term_word": term.get_sequence_display().lower() if term else "term",
+            "page_title": "Checked, then receipted",
+        })
+        return context

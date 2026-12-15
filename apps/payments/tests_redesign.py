@@ -216,9 +216,11 @@ class PhoneHomeTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:bursar_dashboard"))
 
-        self.assertContains(response, 'class="hero-card"')
-        self.assertContains(response, "Record Payment")
-        self.assertContains(response, "Last transactions")
+        # The prototype's dashboard header replaced the hero card.
+        self.assertContains(response, 'class="sc-dhead sc-home-head"')
+        self.assertContains(response, "You see the whole term")
+        self.assertContains(response, "See exactly what is still owed")
+        self.assertContains(response, f'href="{reverse("payments:quick")}">Record a payment')
         labels = [tile["label"] for tile in response.context["phone_actions"]]
         self.assertEqual(labels[0], "Students")
         self.assertNotIn("Record", labels)

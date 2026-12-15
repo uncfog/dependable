@@ -57,6 +57,7 @@ from .emails import send_password_changed_email, send_welcome_email
 from .files import IMAGE_TYPES, stream_stored_file
 from .finance import collection_summary, status_breakdown, with_outstanding
 from .forms import SchoolProfileForm, SchoolSignupForm
+from . import modules
 from .modules import BY_KEY, MODULES, state_for_school
 from .navigation import home_url_for, home_url_name
 from .permissions import Capability, CapabilityRequiredMixin, has_capability
@@ -1085,6 +1086,57 @@ def phone_home(request, status=None) -> dict:
         "owing_count": owing,
         "remind_href": remind_href if owing else None,
         "record_hub_href": permitted("payments:new"),
+        # The prototype's "Record a payment" (screen 9): the short form.
+        "quick_record_href": reverse("payments:quick") if "record_payments" in capabilities else None,
+        **still_owed(request, capabilities),
+        **term_heading(),
+    }
+
+
+#: How many children "See exactly what is still owed" lists before "See all".
+OWED_LIST_LENGTH = 20
+
+
+def still_owed(request, capabilities) -> dict:
+    """The phone home's "See exactly what is still owed": who owes most, with each
+    child's pay code so the office can hand it out.
+
+    Through ``Student.objects``, which the tenant middleware scopes to this user's
+    school (and campus, for campus staff): nobody else's children can appear.
+    """
+    if "view_students" not in capabilities:
+        return {"owed_rows": [], "owed_more": 0}
+    from apps.parents import services as parent_services
+    from apps.students import overview
+
+    rows = [row for row in overview.rows_for(
+        Student.objects.filter(status=StudentStatus.ACTIVE).select_related("school_class", "branch")
+    ) if row.owes]
+    rows.sort(key=lambda row: (-row.owed, row.student.last_name, row.student.first_name))
+    shown = rows[:OWED_LIST_LENGTH]
+    codes = {}
+    school_id = getattr(request.user, "school_id", None)
+    if shown and school_id and "parents" in modules.enabled_for_school(school_id):
+        codes = parent_services.pay_codes_for([row.student for row in shown])
+    return {
+        "owed_rows": [
+            {"student": row.student, "owed": row.owed, "pay_code": codes.get(row.student.pk, "")}
+            for row in shown
+        ],
+        "owed_more": max(len(rows) - len(shown), 0),
+    }
+
+
+def term_heading() -> dict:
+    """"First term" and "2026/2027" when every current term agrees; else "This term"."""
+    terms = list(Term.objects.filter(is_current=True))
+    pairs = {(t.sequence, t.academic_year) for t in terms}
+    if len(pairs) != 1:
+        return {"term_title": "This term", "term_session": ""}
+    term = terms[0]
+    return {
+        "term_title": term.get_sequence_display().capitalize(),
+        "term_session": term.academic_year,
     }
 
 
@@ -1098,6 +1150,11 @@ def overview_figures(request, terms, expected_total) -> dict:
         "expected_total": expected_total,
         "collected_percent": (
             min(int(collected * 100 / expected_total), 100) if expected_total else 0
+        ),
+        # The prototype's "Fee reconciled": collected over expected, to one place.
+        "reconciled_percent": (
+            min(round(collected * 100 / expected_total, 1), Decimal("100.0"))
+            if expected_total else Decimal("0.0")
         ),
         "waiting_receipts": waiting_receipts(request),
         "quick_access": quick_access(request),

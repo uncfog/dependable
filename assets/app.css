@@ -5593,3 +5593,14 @@ a.sc-row, button.sc-row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .sc-pill, .sc-bar i { transition: none; }
 }
+/* An app screen inside the signed-in shell: the same phone column, centred. */
+.sc-shell-col {
+  max-width: var(--sc-col); margin: 0 auto; display: flex; flex-direction: column;
+  font-family: var(--sc-font); color: var(--sc-ink);
+  min-height: calc(100dvh - 9rem);
+}
+.sc-shell-col > * { flex-shrink: 0; }
+.sc-shell-col form { display: flex; flex-direction: column; flex: 1; }
+.sc-shell-col .sc-okring { margin-top: 12px; }
+/* The phone home's navy header runs edge to edge under the shell's header bar. */
+.sc-home-head { margin: -1.5rem -1rem 0; }
