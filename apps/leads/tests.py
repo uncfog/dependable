@@ -1,4 +1,5 @@
-"""The landing page's chat widget and quick poll, and the platform owner's list."""
+"""The landing page's chat widget and "Where did you hear about CORD?", the
+retired quick poll, and the platform owner's list."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from django.urls import reverse
 from apps.core.navigation import nav_for
 from apps.core.roles import Role
 
-from .models import ChatEnquiry, PollResponse
+from .models import ChatEnquiry, HeardAbout, PollResponse
 
 User = get_user_model()
 
@@ -80,6 +81,47 @@ class ChatTests(TestCase):
         self.assertEqual(strict.post(reverse("leads:chat"), CHAT).status_code, 403)
 
 
+class HeardTests(TestCase):
+    def test_one_tap_is_kept_without_naming_anyone(self):
+        response = self.client.post(reverse("leads:heard"), {"source": "school"}, **JSON)
+        self.assertEqual(response.json(), {"ok": True, "errors": {}})
+        answer = HeardAbout.objects.get()
+        self.assertEqual(answer.source, "school")
+        self.assertEqual(answer.get_source_display(), "Another school")
+        self.assertEqual({f.name for f in HeardAbout._meta.fields}, {"id", "source", "created_at"})
+
+    def test_every_chip_is_a_choice(self):
+        for source in ("whatsapp", "facebook", "instagram", "friend", "school", "google", "other"):
+            with self.subTest(source=source):
+                self.assertTrue(self.client.post(reverse("leads:heard"), {"source": source}, **JSON).json()["ok"])
+        self.assertEqual(HeardAbout.objects.count(), 7)
+
+    def test_an_answer_is_needed_and_must_be_a_choice(self):
+        for source in ("", "tiktok"):
+            with self.subTest(source=source):
+                response = self.client.post(reverse("leads:heard"), {"source": source}, **JSON)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("source", response.json()["errors"])
+        self.assertFalse(HeardAbout.objects.exists())
+
+    def test_without_script_it_goes_back_to_the_question_with_thanks(self):
+        response = self.client.post(reverse("leads:heard"), {"source": "google"}, follow=True)
+        self.assertRedirects(response, reverse("core:landing") + "#heard")
+        self.assertContains(response, "Thank you for telling us where you heard about CORD.")
+
+    def test_a_bot_that_fills_the_hidden_field_is_thanked_and_ignored(self):
+        response = self.client.post(reverse("leads:heard"), {"source": "other", "website": "x"}, **JSON)
+        self.assertTrue(response.json()["ok"])
+        self.assertFalse(HeardAbout.objects.exists())
+
+    def test_it_takes_posts_only_and_needs_the_csrf_token(self):
+        from django.test import Client
+
+        self.assertEqual(self.client.get(reverse("leads:heard")).status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(reverse("leads:heard"), {"source": "other"}).status_code, 403)
+
+
 class PollTests(TestCase):
     def test_an_answer_is_kept_without_naming_anyone(self):
         response = self.client.post(reverse("leads:poll"), POLL, **JSON)
@@ -124,6 +166,18 @@ class PlatformEnquiriesTests(TestCase):
         self.client.post(reverse("leads:chat"), dict(CHAT, question="Do you take cash?", need="question"))
         self.client.post(reverse("leads:poll"), POLL)
         self.client.post(reverse("leads:poll"), dict(POLL, who="parent", reason="payments", comment=""))
+        for source in ("school", "school", "google"):
+            self.client.post(reverse("leads:heard"), {"source": source})
+
+    def test_the_platform_owner_sees_where_they_heard_about_cord(self):
+        self.client.force_login(self.platform)
+        response = self.client.get(reverse("leads:platform"))
+        self.assertEqual(response.context["heard_total"], 3)
+        rows = {row["label"]: row["count"] for row in response.context["heard_rows"]}
+        self.assertEqual(rows["Another school"], 2)
+        self.assertEqual(rows["Google search"], 1)
+        self.assertEqual(rows["Facebook"], 0)
+        self.assertContains(response, "Where they heard about CORD")
 
     def test_the_platform_owner_reads_the_chats_and_the_poll(self):
         self.client.force_login(self.platform)

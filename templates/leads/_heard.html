@@ -1,0 +1,33 @@
+{% comment %}
+The landing page's one question, inside Contact us: where the visitor heard about
+CORD. One tap answers it. With script the tap is sent at once and a thank-you takes
+the question's place; without, the Send button under <noscript> posts the form and
+the visitor comes back to #heard. Anonymous: apps/leads keeps only the answer, and
+the platform owner's Enquiries page counts them.
+{% endcomment %}
+<div id="heard" class="lp-card mt-10 max-w-2xl p-6 sm:p-7">
+  <form method="post" action="{% url 'leads:heard' %}" data-heard-form>
+    {% csrf_token %}
+    <p class="lp-trap" aria-hidden="true">
+      <label for="heard-website">Leave this empty</label>
+      <input id="heard-website" type="text" name="website" tabindex="-1" autocomplete="off">
+    </p>
+    <fieldset>
+      <legend class="text-xl font-extrabold text-ink-900">Where did you hear about {{ product_name }}?</legend>
+      <div class="lp-choices mt-4">
+        <label class="lp-choice"><input type="radio" name="source" value="whatsapp" required> WhatsApp</label>
+        <label class="lp-choice"><input type="radio" name="source" value="facebook"> Facebook</label>
+        <label class="lp-choice"><input type="radio" name="source" value="instagram"> Instagram</label>
+        <label class="lp-choice"><input type="radio" name="source" value="friend"> A friend or parent</label>
+        <label class="lp-choice"><input type="radio" name="source" value="school"> Another school</label>
+        <label class="lp-choice"><input type="radio" name="source" value="google"> Google search</label>
+        <label class="lp-choice"><input type="radio" name="source" value="other"> Other</label>
+      </div>
+    </fieldset>
+    <p class="mt-4 text-sm font-semibold text-overdue-strong" data-heard-error role="alert" hidden></p>
+    <noscript><button type="submit" class="lp-btn lp-btn-navy mt-5">Send</button></noscript>
+  </form>
+  <p id="heard-thanks" class="lp-poll-thanks" tabindex="-1" role="status" hidden>
+    Thank you. That helps us reach more schools and parents.
+  </p>
+</div>

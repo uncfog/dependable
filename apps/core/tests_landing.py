@@ -1,8 +1,9 @@
-"""The public landing page, built from the owner's landing prototype.
+"""The public landing page, cut down to the owner's simplified design.
 
 What matters functionally: every way in reaches a real route, the page is
-light-only, and it claims nothing that is not true yet. The chat widget and the
-quick poll it posts to are tested in apps/leads/tests.py.
+light-only, it claims nothing that is not true yet, and it carries nothing the
+simplified design does not. The chat widget and "Where did you hear about CORD?"
+post to apps/leads, tested in apps/leads/tests.py.
 """
 
 from __future__ import annotations
@@ -37,21 +38,22 @@ class CallToActionTests(LandingTestCase):
         )
         self.assertNotIn("Login ↗", self.html)
 
-    def test_every_set_up_and_plan_button_goes_to_signup(self):
-        signup = reverse("core:signup")
-        for label in ("Set up my school", "Take the first step to set up your school",
-                      "Create my school account"):
+    def test_run_your_school_goes_to_log_in_and_pay_school_fees_to_the_parent_app(self):
+        """The menu and the doors' buttons go straight to their pages."""
+        login, start = re.escape(reverse("login")), re.escape(reverse("parents:start"))
+        for label, href in (("Run your school", login), ("Pay school fees", start)):
             with self.subTest(label=label):
-                pattern = (
-                    rf'<a href="{re.escape(signup)}"[^>]*>\s*(<span>)?'
-                    rf"{re.escape(label)}"
-                )
-                self.assertRegex(self.html, pattern)
+                links = re.findall(rf'<a href="{href}"[^>]*>\s*{label}\s*</a>', self.html)
+                self.assertEqual(len(links), 3)  # the menu, the phone menu and the door
+        self.assertRegex(self.html, r'<a href="#contact"[^>]*>\s*Contact us\s*</a>')
+
+    def test_no_set_up_button_on_the_page(self):
+        self.assertNotIn(f'href="{reverse("core:signup")}"', self.html)
 
     def test_whatsapp_links_read_the_branding_config(self):
         self.assertEqual(
             self.html.count(f'href="{SUPPORT_WHATSAPP_URL}" target="_blank" rel="noopener"'),
-            3,  # the top strip, the questions and Contact us
+            1,  # Contact us
         )
 
     def test_whatsapp_and_footer_use_the_real_support_line(self):
@@ -100,18 +102,6 @@ class DesignCleanupTests(LandingTestCase):
         self.assertIn('font-family: "Plus Jakarta Sans"', source)
         self.assertIn('font-family: "Playfair Display"', source)
 
-    def test_the_testimonial_is_readable_size(self):
-        quote = re.search(r'<blockquote class="([^"]*)"', self.html).group(1)
-        self.assertIn("text-sm", quote)
-        self.assertIn("sm:text-base", quote)
-        self.assertNotIn("text-[11px]", quote)
-
-    def test_the_testimonial_holds_the_name_and_a_true_line(self):
-        figure = self.html[self.html.index("<figure"):self.html.index("</figure>")]
-        self.assertIn("Mrs. G. Oveh", figure)
-        self.assertIn("Built for Nigerian schools, from Warri", figure)
-        self.assertIn("<figcaption", figure)
-
     def test_the_structured_data_is_still_there(self):
         self.assertIn('<script type="application/ld+json">', self.html)
 
@@ -142,10 +132,6 @@ class TruthfulCopyTests(LandingTestCase):
                       "communicate with parents"):
             with self.subTest(claim=claim):
                 self.assertNotIn(claim, lowered)
-
-    def test_it_says_what_the_bursar_does(self):
-        self.assertIn("only once it is checked against the bank", self.html)
-        self.assertIn("Checked, then receipted", self.html)
 
 
 class NoHeavyAnimationTests(LandingTestCase):
@@ -181,127 +167,98 @@ class SignedInVisitorTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
 
-class OwnersSchoolTests(LandingTestCase):
-    def test_the_hero_receipt_is_from_the_owners_school(self):
-        self.assertIn("Fulfilled Academy, Ekete Inland, Udu", self.html)
-        self.assertNotIn("Sample school", self.html)
+class SimplifiedPageTests(LandingTestCase):
+    """The owner's simplified landing page, section by section, and nothing
+    it leaves out."""
 
-
-class NewCopyTests(LandingTestCase):
-    """The owner's landing-page copy, section by section."""
+    def section(self, start, end):
+        return self.html[self.html.index(start):self.html.index(end)]
 
     def test_the_hero(self):
-        from apps.core.branding import PRODUCT_PROMISE
+        from apps.core.branding import PRODUCT_PROMISE, PRODUCT_SUBHEAD
 
-        self.assertIn("The school office, made easy. Built for the people who run it every day.",
-                      self.html)
-        self.assertIn("the thread that holds your school’s fees together.", self.html)
-        self.assertIn(PRODUCT_PROMISE, self.html)
-
-    def test_the_features(self):
-        for line in ("What your office gets with CORD.",
-                     "Fees collected seamlessly.",
-                     "Payment records kept in order, term after term.",
-                     "Parents can pay from the comfort of their home, without calling the office.",
-                     "so whoever handles fees works from one clear record."):
-            with self.subTest(line=line):
-                self.assertIn(line, self.html)
-
-    def test_the_staff_and_trust_sections(self):
-        self.assertIn("Your day becomes lighter with every payment recorded as it comes in.",
-                      self.html)
-        self.assertIn("From the morning count to the end-of-term report, the work stays organized.",
-                      self.html)
-        self.assertIn("We built CORD so schools can collect fees and keep records without "
-                      "the daily strain.", self.html)
-        self.assertIn("Our first school, Fulfilled Academy, runs its fee collection", self.html)
-
-    def test_the_questions(self):
-        for question in ("Do I need a printer?",
-                         "Can I pay my child&#x27;s fees from anywhere in Nigeria?",
-                         "Is my payment safe?",
-                         "What if my child&#x27;s school isn&#x27;t on CORD yet?"):
-            with self.subTest(question=question):
-                self.assertIn(question.replace("&#x27;", "'"), self.html)
-        self.assertIn("The cord never holds the money.", self.html)
-        # Pricing left the page, and its question with it.
-        self.assertNotIn("How does my school pay for a plan?", self.html)
-
-    def test_parents_have_a_way_in_on_every_screen(self):
-        start = reverse("parents:start")
-        # Under the hero buttons, which no breakpoint hides.
-        self.assertRegex(self.html, rf'<a href="{re.escape(start)}" class="lp-parent-link[^"]*"')
-        hero = self.html[self.html.index("<main"):self.html.index('id="features"')]
-        self.assertIn("Pay your child", hero)
-
-    def test_the_term_steps_stay_without_the_paper_lines(self):
-        self.assertIn('id="term"', self.html)
-        for step in ("Set each class&#x27;s fees", "Transfers start arriving",
-                     "Checked, then receipted", "See exactly what is still owed",
-                     "You see the whole term"):
-            with self.subTest(step=step):
-                self.assertIn(step.replace("&#x27;", "'"), self.html)
-        for gone in ("On paper:", "lp-term-paper", "One school term, without the paperwork."):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, self.html)
-
-    def test_the_menu_says_how_a_term_runs_not_fee_recovery(self):
-        self.assertIn('<a href="#term" class="hover:underline">How a term runs</a>', self.html)
-        for gone in ("Fee recovery", "Recover your unpaid fees", 'id="calculator"',
-                     "calc-students", "How much could your school recover?", "18% to 25%"):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, self.html)
-
-    def test_claims_that_are_not_true_yet_are_gone(self):
-        for gone in ("98.4%", "Fee Reconciled", "36 states", "all 36"):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, self.html)
-        self.assertIn("Built for Nigerian schools, from Warri", self.html)
-        self.assertIn("Reachable on WhatsApp, every day.", self.html)
+        hero = self.section("<main", 'id="doors"')
+        self.assertRegex(hero, r"<h1[^>]*>The school office, made easy.</h1>")
+        self.assertIn("Built for the people who run it every day.", hero)
+        self.assertIn(PRODUCT_SUBHEAD, hero)
+        self.assertIn(PRODUCT_PROMISE, hero)
 
     def test_two_doors(self):
-        doors = self.html[self.html.index('id="doors"'):self.html.index('id="features"')]
-        self.assertIn("Two doors, one clear path.", doors)
-        self.assertRegex(doors, rf'<a href="{re.escape(reverse("parents:start"))}"[^>]*data-door="parents"')
-        self.assertRegex(doors, rf'<a href="{re.escape(reverse("core:signup"))}"[^>]*data-door="school"')
-        for line in ("Pay school fees", "For parents. Pick your child&#x27;s school and pay from home.",
+        doors = self.section('id="doors"', 'id="why"')
+        self.assertRegex(doors, r'data-door="parents"')
+        self.assertRegex(doors, r'data-door="school"')
+        for line in ("Pay school fees", "For parents. Pick your child's school and pay from home.",
                      "Run your school",
                      "For school owners, bursars and staff who run the office every day."):
             with self.subTest(line=line):
-                self.assertIn(line.replace("&#x27;", "'"), doors)
+                self.assertIn(line, doors)
+        self.assertIn(f'<a href="{reverse("parents:start")}" class="lp-btn', doors)
+        self.assertIn(f'<a href="{reverse("login")}" class="lp-btn', doors)
+
+    def test_why_we_built_it(self):
+        why = self.section('id="why"', 'id="contact"')
+        self.assertIn("We built CORD so schools can collect fees and keep records without "
+                      "the daily strain.", why)
+        self.assertIn("Our first school, Fulfilled Academy, runs its fee collection from one "
+                      "clear record. Built on a real school office, by someone who grew up in one.",
+                      why)
+        self.assertNotIn("<a ", why)
 
     def test_contact_us(self):
-        contact = self.html[self.html.index('id="contact"'):self.html.index("</main>")]
-        self.assertIn("We&#x27;re reachable whenever you need us.".replace("&#x27;", "'"), contact)
-        self.assertIn("tell us who you are and what you need.", contact)
-        self.assertIn(f'href="{SUPPORT_WHATSAPP_URL}"', contact)
-        self.assertIn('href="tel:+2348135513401"', contact)
-        self.assertIn('href="mailto:', contact)
-        for label in ("Chat with us on WhatsApp", "Call", "Email"):
-            with self.subTest(label=label):
-                self.assertIn(f"<b>{label}</b>", contact)
-        self.assertIn('<a href="#contact" class="hover:underline">Contact</a>', self.html)
+        contact = self.section('id="contact"', "</main>")
+        self.assertRegex(contact, r"<h2[^>]*>Contact us</h2>")
+        self.assertIn("We're reachable whenever you need us. Chat with us on WhatsApp, call, or "
+                      "send an email, and tell us who you are and what you need.", contact)
+        self.assertRegex(contact, rf'href="{re.escape(SUPPORT_WHATSAPP_URL)}"[^>]*>Chat on WhatsApp</a>')
+        self.assertRegex(contact, r'href="tel:\+2348135513401"[^>]*>Call \+234 813 551 3401</a>')
+        self.assertRegex(contact, r'href="mailto:hello@theschoolcord.com"[^>]*>Email hello@theschoolcord.com</a>')
 
-    def test_the_chat_widget_asks_the_four_questions_in_order(self):
+    def test_where_did_you_hear_about_cord_replaces_the_poll(self):
+        contact = self.section('id="contact"', "</main>")
+        self.assertIn(f'action="{reverse("leads:heard")}"', contact)
+        self.assertIn("csrfmiddlewaretoken", contact)
+        self.assertIn("Where did you hear about CORD?", contact)
+        for value, label in (("whatsapp", "WhatsApp"), ("facebook", "Facebook"),
+                             ("instagram", "Instagram"), ("friend", "A friend or parent"),
+                             ("school", "Another school"), ("google", "Google search"),
+                             ("other", "Other")):
+            with self.subTest(value=value):
+                self.assertIn(f'name="source" value="{value}"', contact)
+                self.assertIn(f"> {label}</label>", contact)
+        for gone in ('id="poll"', reverse("leads:poll"), "Who are you?",
+                     "What would make you try CORD?", 'name="comment"', 'name="contact"'):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, contact)
+
+    def test_the_chat_widget_stays(self):
         chat = self.html[self.html.index('id="lp-chat"'):self.html.index("</details>", self.html.index('id="lp-chat"'))]
         self.assertIn(f'action="{reverse("leads:chat")}"', chat)
-        self.assertIn("csrfmiddlewaretoken", chat)
-        questions = ["Who are you?", "What is your school&#x27;s name and location?",
+        questions = ["Who are you?", "What is your school's name and location?",
                      "What do you need?", "Best way to reach you?"]
-        positions = [chat.index(q.replace("&#x27;", "'")) for q in questions]
+        positions = [chat.index(q) for q in questions]
         self.assertEqual(positions, sorted(positions))
-        for value in ("parent", "bursar", "owner", "staff", "pay_fees", "set_up", "question",
-                      "whatsapp", "phone", "email"):
-            with self.subTest(value=value):
-                self.assertIn(f'value="{value}"', chat)
 
-    def test_the_quick_poll_is_separate_from_the_chat(self):
-        poll = self.html[self.html.index('id="poll"'):self.html.index('id="faq"')]
-        self.assertIn(f'action="{reverse("leads:poll")}"', poll)
-        self.assertNotIn('id="lp-chat"', poll)
-        for line in ("Who are you?", "What would make you try CORD? Tap one.",
-                     "Parent payments", "Easier records", "Setting up a school",
-                     "(optional)"):
-            with self.subTest(line=line):
-                self.assertIn(line, poll)
-        self.assertNotIn('name="contact"', poll)
+    def test_nothing_the_simplified_design_leaves_out(self):
+        for gone in (
+            # The top strip and the old menu.
+            "Reachable on WhatsApp, every day.", 'href="#features"', 'href="#term"',
+            'href="#faq"', f'href="{reverse("core:about")}"',
+            # The hero receipt, the parent link and the testimonial.
+            "Fee receipt", "lp-parent-link", "<blockquote", "Mrs. G. Oveh",
+            "Two doors, one clear path.",
+            # What you get, the staff's day, the term steps and the questions.
+            'id="features"', "What your office gets with CORD.", 'id="your-day"',
+            'id="term"', "Checked, then receipted", 'id="faq"', "Do I need a printer?",
+            # The old footer's extras.
+            "Social accounts", "On this page", "All rights reserved",
+        ):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, self.html)
+
+    def test_the_footer(self):
+        footer = self.html[self.html.index("<footer"):self.html.index("</footer>")]
+        self.assertIn("School fee management software, built in Nigeria for schools that "
+                      "want their office to run calmly.", footer)
+        self.assertIn("Phone", footer)
+        self.assertIn(f'href="{reverse("core:privacy")}"', footer)
+        self.assertRegex(footer, r"&copy; \d{4} CORD\.")

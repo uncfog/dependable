@@ -1,8 +1,9 @@
 """What visitors to the landing page tell us.
 
-Two things, kept apart on purpose (the owner's copy): the chat widget is a
-conversation we follow up, so it keeps a way to reach the person; the quick poll
-is a signal by audience, so it keeps nothing that names anyone.
+Kept apart on purpose (the owner's copy): the chat widget is a conversation we
+follow up, so it keeps a way to reach the person; the "Where did you hear about
+CORD?" question is a one-tap signal, so it keeps nothing that names anyone. The
+quick poll left the landing page; its answers are kept and still counted.
 
 Neither belongs to a school. A visitor is not signed in and may not be on CORD
 at all, so these are plain models, read only by the platform owner.
@@ -36,6 +37,16 @@ class Reason(models.TextChoices):
     PAYMENTS = "payments", "Parent payments"
     RECORDS = "records", "Easier records"
     SET_UP = "set_up", "Setting up a school"
+
+
+class HeardFrom(models.TextChoices):
+    WHATSAPP = "whatsapp", "WhatsApp"
+    FACEBOOK = "facebook", "Facebook"
+    INSTAGRAM = "instagram", "Instagram"
+    FRIEND = "friend", "A friend or parent"
+    SCHOOL = "school", "Another school"
+    GOOGLE = "google", "Google search"
+    OTHER = "other", "Other"
 
 
 class ChatEnquiry(models.Model):
@@ -72,3 +83,18 @@ class PollResponse(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_who_display()} · {self.get_reason_display()}"
+
+
+class HeardAbout(models.Model):
+    """One answer to "Where did you hear about CORD?". Anonymous, one tap."""
+
+    source = models.CharField("where they heard about CORD", max_length=12, choices=HeardFrom.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "where they heard about CORD"
+        verbose_name_plural = "where they heard about CORD"
+
+    def __str__(self) -> str:
+        return self.get_source_display()

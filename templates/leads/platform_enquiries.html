@@ -2,12 +2,13 @@
 
 {% comment %}
 The platform owner's Enquiries: what visitors told the landing page's chat widget
-(apps/leads), to follow up, and the quick poll counted by audience.
+(apps/leads), to follow up; where visitors heard about CORD, counted; and the
+retired quick poll's answers, counted by audience.
 {% endcomment %}
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ open|length }} to follow up &middot; {{ poll_total }} poll answer{{ poll_total|pluralize }}
+    {{ open|length }} to follow up &middot; {{ heard_total }} heard-about answer{{ heard_total|pluralize }} &middot; {{ poll_total }} poll answer{{ poll_total|pluralize }}
   </p>
 {% endblock %}
 
@@ -24,6 +25,36 @@ The platform owner's Enquiries: what visitors told the landing page's chat widge
       </ul>
     {% else %}
       <p class="text-sm text-ink-600">Nobody is waiting. New chats from the landing page show here.</p>
+    {% endif %}
+  </section>
+
+  <section class="card card-pad" aria-labelledby="heard-heading">
+    <h2 id="heard-heading" class="card-heading">Where they heard about {{ product_name }}</h2>
+    {% if heard_total %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="px-3 py-2">Where</th>
+              <th scope="col" class="px-3 py-2 text-right">Answers</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for row in heard_rows %}
+              <tr>
+                <th scope="row" class="px-3 py-2 font-semibold text-ink-900">{{ row.label }}</th>
+                <td class="px-3 py-2 text-right tabular-nums">{{ row.count }}</td>
+              </tr>
+            {% endfor %}
+            <tr>
+              <th scope="row" class="px-3 py-2 font-bold text-ink-900">All</th>
+              <td class="px-3 py-2 text-right font-bold tabular-nums">{{ heard_total }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-sm text-ink-600">No answers yet. The landing page asks visitors where they heard about {{ product_name }}.</p>
     {% endif %}
   </section>
 

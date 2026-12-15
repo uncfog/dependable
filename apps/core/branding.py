@@ -17,10 +17,14 @@ from __future__ import annotations
 #: What every user-facing surface calls this software.
 PRODUCT_NAME = "CORD"
 
-#: One line: the landing-page headline, the sign-in panel, the footer and the
-#: email sign-off. It carries its own full stops, so templates print it as-is
-#: and never add one after it.
-PRODUCT_TAGLINE = "The school office, made easy. Built for the people who run it every day."
+#: The tagline's two sentences. The landing page sets them apart: the first is
+#: its headline, the second the bold line under it.
+PRODUCT_HEADLINE = "The school office, made easy."
+PRODUCT_STRAPLINE = "Built for the people who run it every day."
+
+#: One line: the sign-in panel, the footer and the email sign-off. It carries
+#: its own full stops, so templates print it as-is and never add one after it.
+PRODUCT_TAGLINE = f"{PRODUCT_HEADLINE} {PRODUCT_STRAPLINE}"
 
 #: The sentence that sits under the tagline wherever the tagline is a headline.
 PRODUCT_SUBHEAD = (
@@ -124,6 +128,8 @@ def branding(request=None) -> dict:
     return {
         "product_name": PRODUCT_NAME,
         "product_tagline": PRODUCT_TAGLINE,
+        "product_headline": PRODUCT_HEADLINE,
+        "product_strapline": PRODUCT_STRAPLINE,
         "product_subhead": PRODUCT_SUBHEAD,
         "product_initial": PRODUCT_INITIAL,
         "product_promise": PRODUCT_PROMISE,

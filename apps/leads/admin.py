@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ChatEnquiry, PollResponse
+from .models import ChatEnquiry, HeardAbout, PollResponse
 
 
 @admin.register(ChatEnquiry)
@@ -14,3 +14,9 @@ class ChatEnquiryAdmin(admin.ModelAdmin):
 class PollResponseAdmin(admin.ModelAdmin):
     list_display = ("created_at", "who", "reason", "comment")
     list_filter = ("who", "reason")
+
+
+@admin.register(HeardAbout)
+class HeardAboutAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "source")
+    list_filter = ("source",)
