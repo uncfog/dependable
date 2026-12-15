@@ -266,6 +266,10 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 )
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3  # three days
 
+# Who hears about a finished chat on the landing page, so someone can follow it
+# up (apps/leads/alerts.py). Comma-separated; blank sends no alert.
+LEAD_ALERT_EMAILS = env_list("LEAD_ALERT_EMAILS", "hello@theschoolcord.com")
+
 # Where a school pays for its plan by bank transfer (apps/schools/plan_views.py).
 # Left blank, the billing screen takes no orders and says why, rather than
 # showing an account nobody can pay into.

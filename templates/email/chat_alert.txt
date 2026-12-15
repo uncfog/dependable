@@ -1,0 +1,15 @@
+{% autoescape off %}Someone finished the chat on the {{ product_name }} website and is waiting to hear back.
+
+Who:        {{ enquiry.get_who_display }}
+School:     {{ enquiry.school }}
+Needs:      {{ enquiry.get_need_display }}{% if enquiry.question %}
+Question:   {{ enquiry.question }}{% endif %}
+Reach by:   {{ enquiry.get_reach_by_display }}
+Contact:    {{ enquiry.contact }}
+Sent:       {{ enquiry.created_at|date:"j F Y, g:i A" }}
+{% if enquiries_url %}
+Mark it followed up once you have reached them:
+{{ enquiries_url }}
+{% endif %}
+-- {{ product_name }}
+{% endautoescape %}
