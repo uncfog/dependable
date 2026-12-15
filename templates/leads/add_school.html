@@ -1,0 +1,42 @@
+{% extends "sc/base.html" %}
+{% comment %}
+Add your school (prototype screen 6). Saves a leads.SchoolLead; the chip answer is
+kept on it and counted with the "Where did you hear" tally. Chips are radio
+buttons, so it works without script.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home %}
+    {% include "sc/_chat.html" %}
+  </div>
+  <h1 class="sc-h">Add your school</h1>
+  <p class="sc-lede">For school owners: register your school and start collecting fees.</p>
+  <form method="post" action="{% url 'leads:add_school' %}" novalidate>
+    {% csrf_token %}
+    <div hidden aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="sc-field">
+      <label for="a1">School name</label>
+      <input class="sc-input" id="a1" name="school_name" value="{{ form.school_name.value|default:'' }}" placeholder="e.g. Fulfilled Academy" maxlength="200" required>
+    </div>
+    <div class="sc-field">
+      <label for="a2">Your name</label>
+      <input class="sc-input" id="a2" name="contact_name" value="{{ form.contact_name.value|default:'' }}" autocomplete="name" placeholder="Proprietor, principal or bursar" maxlength="160" required>
+    </div>
+    <div class="sc-field">
+      <label for="a3">Phone number</label>
+      <input class="sc-input" id="a3" name="phone" type="tel" value="{{ form.phone.value|default:'' }}" autocomplete="tel" inputmode="tel" placeholder="080 0000 0000" maxlength="20" required{% if form.phone.errors %} aria-invalid="true" aria-describedby="e-add"{% endif %}>
+    </div>
+    <fieldset class="sc-card">
+      <legend class="sr-only">Where did you hear about SchoolCord?</legend>
+      <b style="font-size:19px;letter-spacing:-.3px" aria-hidden="true">Where did you hear about {{ product_name }}?</b>
+      <div class="sc-chips">
+        {% for value, label in sources %}
+          <label class="sc-chip"><input type="radio" name="heard_from" value="{{ value }}"{% if form.heard_from.value == value %} checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <p class="sc-err" id="e-add" role="alert">{% if form.errors %}{% for error in form.non_field_errors %}{{ error }} {% endfor %}{% for error in form.phone.errors %}{{ error }}{% endfor %}{% endif %}</p>
+    <button class="sc-pill sc-pill-mint" type="submit">Add your school</button>
+  </form>
+  <div class="sc-gap"></div>
+{% endblock %}

@@ -286,8 +286,8 @@ class PublicPageHeadTests(TestCase):
             # actually on the page.
             "/": ["The School Office Made Easy.",
                   "Built for the people who run it every day.",
-                  "We built SchoolCord so schools can collect fees and keep records without "
-                  "the daily strain."],
+                  "Fees, records and parent payments, all in one calm place"],
+            "/add-your-school/": ["Add your school", "Where did you hear about SchoolCord?"],
             "/signup/": ["Create your school account", 'name="school_name"'],
             "/accounts/login/": ["Sign in", "Email or username"],
         }

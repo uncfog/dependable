@@ -1,7 +1,35 @@
-{% extends "registration/_auth_switch.html" %}
+{% extends "sc/base.html" %}
 {% comment %}
-Sign in. Both panels are rendered by the shell; this template exists so the
-login view keeps a template of its own and so `{% block title %}` can differ.
-The panel shown first comes from `auth_panel` in the view's context.
+Log in (prototype screen 8), for school staff only. Parents never sign in.
+The auth itself is unchanged: Django's LoginView (core.views.RoleAwareLoginView),
+email or username and password, the login rate limits and two-step sign-in. The
+form posts to `login` and carries `next`. "New here?" goes to Add your school.
 {% endcomment %}
 {% block title %}Sign in{% endblock %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home label="Back to the home page" %}
+  </div>
+  <h1 class="sc-h">Welcome back</h1>
+  <p class="sc-lede">Log in to see your school's term at a glance.</p>
+  <form method="post" action="{% url 'login' %}" novalidate>
+    {% csrf_token %}
+    <div class="sc-field">
+      <label for="{{ form.username.id_for_label }}">Email or username</label>
+      <input class="sc-input" type="text" name="username" id="{{ form.username.id_for_label }}" value="{{ form.username.value|default:'' }}" autocomplete="username" placeholder="you@school.com" required{% if form.errors %} aria-invalid="true" aria-describedby="e-login"{% endif %}>
+    </div>
+    <div class="sc-field">
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      <input class="sc-input" type="password" name="password" id="{{ form.password.id_for_label }}" autocomplete="current-password" placeholder="Your password" required{% if form.errors %} aria-invalid="true" aria-describedby="e-login"{% endif %}>
+    </div>
+    <p class="sc-note" style="text-align:right"><a class="sc-link" href="{% url 'password_reset' %}">Forgot password?</a></p>
+    {% comment %} A wrong password, a disabled account or the rate limit: Django's own words. {% endcomment %}
+    <p class="sc-err" id="e-login" role="alert">{% for error in form.non_field_errors %}{{ error }} {% endfor %}{% for error in form.username.errors %}{{ error }} {% endfor %}{% for error in form.password.errors %}{{ error }}{% endfor %}</p>
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <div class="sc-gap"></div>
+    <button class="sc-pill sc-pill-mint sc-push" type="submit">Log in</button>
+    <p class="sc-note sc-center" style="font-size:15px">New here? <a class="sc-link" href="{% url 'leads:add_school' %}">Add your school</a></p>
+    <p class="sc-note sc-center">Staff accounts are issued by your school. Ask your principal or proprietor.</p>
+  </form>
+  <div class="sc-gap"></div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "sc/base.html" %}
+{% load money %}
+{% comment %}
+Pay (prototype screen 4). One card per child whose code was typed: what is due,
+paid of total, and the fees in the order the school has them paid. One amount
+for all; a part payment for several children is shared in proportion to what
+each owes (services.plan_shares). The school's real bank details, the code for
+the narration (matching.narration_for), and the parent's name and phone for the
+receipt and the bursar's alert. Submitting makes a *pending* payment per child.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:school' school.slug as back %}{% include "sc/_back.html" with href=back %}
+    {% include "sc/_chat.html" %}
+  </div>
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% for card in cards %}
+      <section class="sc-card"{% if forloop.first %} style="margin-top:6px"{% endif %} aria-label="{{ card.child.student.full_name }}">
+        <div class="sc-brand">
+          <span class="sc-av" aria-hidden="true">{{ card.child.student.first_name|first|upper }}</span>
+          <div class="sc-nm"><b style="font-size:17px">{{ card.child.student.full_name }}</b><div class="sc-note" style="margin:0">{{ card.child.student.school_class.display_name }} &middot; {{ school.name }}</div></div>
+          {% if family %}<button class="sc-mini" type="submit" name="action" value="remove:{{ card.child.student.pk }}" formnovalidate aria-label="Remove {{ card.child.student.first_name }}">Remove</button>{% endif %}
+        </div>
+        <div class="sc-note" style="margin-top:16px">{{ card.term }}{% if card.session %} &middot; {{ card.session }} session{% endif %}</div>
+        <div class="sc-due">{{ card.due|naira }} <small>due</small></div>
+        <div class="sc-bar" role="img" aria-label="{{ card.percent }}% paid"><i style="width:{{ card.percent }}%"></i></div>
+        <div class="sc-split"><span>Paid {{ card.paid|naira }}</span><span>Total {{ card.total|naira }}</span></div>
+        {% if card.pending %}<p class="sc-note">{{ card.pending|naira }} is waiting for the school to check.</p>{% endif %}
+        {% if family %}<p class="sc-note">Pay code <b class="numeric">{{ card.child.pay_code }}</b></p>{% endif %}
+        {% if card.lines %}
+          <details class="sc-note">
+            <summary style="cursor:pointer;font-weight:700">The fees, in the order they're paid</summary>
+            <div class="sc-lines">
+              {% for line in card.lines %}
+                <div class="{% if line.state == 'paid' %}is-done{% elif line.state == 'part' %}is-part{% endif %}"><span>{{ forloop.counter }}. {{ line.name }}</span><span>{% if line.state == 'paid' %}Paid{% elif line.state == 'part' %}{{ line.before|naira }} of {{ line.amount|naira }}{% else %}{{ line.amount|naira }}{% endif %}</span></div>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      </section>
+    {% endfor %}
+
+    {% if not max_children %}
+      <button class="sc-pill sc-pill-outline" style="margin-top:14px" type="submit" name="action" value="add" formnovalidate>Add another child</button>
+    {% endif %}
+
+    <div class="sc-field">
+      <label for="p-amt">Amount to pay (&#8358;)</label>
+      <input class="sc-input" id="p-amt" name="amount" inputmode="numeric" value="{{ amount }}" autocomplete="off">
+    </div>
+    <p class="sc-note">Part payments are allowed. The school decides which fees are paid first.{% if family %} A part payment is shared in proportion to what each child owes.{% endif %}</p>
+
+    <div class="sc-card">
+      <div class="sc-kv"><span>Account name</span><b>{{ school.bank_account_name|default:school.name }}</b></div>
+      <div class="sc-kv"><span>Bank</span><b>{{ school.bank_name }}</b></div>
+      <div class="sc-kv"><span>Account no.</span><b class="sc-copy"><span class="numeric">{{ school.bank_account_number }}</span> <button class="sc-mini" type="button" data-copy="{{ school.bank_account_number }}">Copy</button></b></div>
+      <div class="sc-kv"><span>{% if narration.kind == 'reference' %}Reference{% else %}Pay code{% endif %}</span><b class="sc-copy"><span class="numeric">{{ narration.text }}</span> <button class="sc-mini" type="button" data-copy="{{ narration.text }}">Copy</button></b></div>
+    </div>
+    <p class="sc-note">Transfer from any bank and put the {% if narration.kind == 'reference' %}reference{% else %}pay code{% endif %} in the narration, so the payment lands on your {% if family %}children's records{% else %}child's record{% endif %}.</p>
+
+    <div class="sc-field">
+      <label for="p-name">Your name</label>
+      <input class="sc-input" id="p-name" name="payer_name" value="{{ payer_name }}" autocomplete="name" maxlength="160" required>
+    </div>
+    <div class="sc-field">
+      <label for="p-phone">Your phone number</label>
+      <input class="sc-input" id="p-phone" name="payer_phone" type="tel" inputmode="tel" value="{{ payer_phone }}" autocomplete="tel" placeholder="080 0000 0000" maxlength="20" required>
+    </div>
+    <p class="sc-note">For your receipt. The school sees who sent the money.</p>
+    <details class="sc-note">
+      <summary style="cursor:pointer;font-weight:700">Add a screenshot of the transfer (optional)</summary>
+      <input class="sc-input" style="padding-top:14px;height:auto;min-height:56px" name="slip" type="file" accept="image/*,application/pdf">
+      <p class="sc-note">It helps the school find your payment faster.</p>
+    </details>
+
+    <p class="sc-err" role="alert">{{ error|default:'' }}</p>
+    <button class="sc-pill sc-pill-mint" type="submit" name="action" value="pay" style="margin-top:6px">I've made the transfer</button>
+  </form>
+  <div class="sc-gap"></div>
+{% endblock %}

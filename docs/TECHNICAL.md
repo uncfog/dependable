@@ -514,48 +514,57 @@ school switches it off.
   `student_for_code` and every pay screen require verification.
 - `python manage.py verify_bank_accounts [--commit]` checks every unverified
   account with Korapay; a dry run unless `--commit`.
-- **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
-  SchoolCord shows on the screen (no SMS or WhatsApp is sent) → find the school
-  (only schools with the module on) → find the child by the parent's name and the
-  child's first name and surname → "Is this your child?": the last 3 digits of the
-  number on file → home (one child, or a household per school) → pay in full or in part
-  → how to pay → the transfer → the receipt. Anyone else pays with a **pay code**
-  (`/parents/code/`), with no sign-in, and sees only the child's first name, class,
-  school and what is due. The receipt has **Share on WhatsApp**: a `wa.me` link that
-  opens WhatsApp with the receipt's summary for the payer to send; SchoolCord sends
-  nothing.
-- **A phone number is not proof.** The shown code proves a person is there, not that
-  they hold the phone. So a browser sees an account's children only once it is a
-  `ParentDevice` of that account (a signed, httponly cookie; only a hash is stored),
-  which it becomes by passing "Is this your child?" on that browser. A new phone signed
-  in to an account that already has children sees none until it confirms one.
-  Siblings are added from the school's families, or from the same number on file as
-  the child just proved, never from the number typed at sign-in.
-- **Parents are not staff.** `ParentAccount` is its own small table, signed in under its
-  own session key; it never becomes a `User`, has no role and no tenant, and the staff
-  shell is never drawn for it. What a parent may see is `ParentLink` and nothing else,
-  made only after the digit check. Siblings join without a second check only from the
-  school's own Families links, or when their number on file is the very number the
-  parent signed in with. Nothing matches on surnames, and no page lists pupils.
-- **Money.** There is no gateway: Card and USSD show as "soon". A parent transfers to the
-  school's own account (`School.bank_*`, set on School account) with the child's pay
-  code, or for several children the payment's `PP-…` reference, in the narration, then
-  says so. That report becomes one **pending** `Payment` per child, `source=parent`,
-  which waits in **Pending receipts** for the bursar to find it in the account and
-  confirm, exactly like a slip handed in. Nothing counts until then. `ParentPayment`
-  only groups the rows for the parent's receipt, whose status is read from them.
-- **Part payments.** For one child, any amount; above the balance is their credit. For
-  several, the school's payment rule (`ParentAppSettings`, on the staff page) shares it:
-  in proportion to what each owes (the default), equally, or oldest debt first, all
-  through `allocation.plan_split`, in whole naira. Several children are never paid more
-  than they owe together.
-- **Staff side** (`/parent-app/`, every school role reads it, the owner changes the
-  rule): parent payments to check, pay codes by class for fee slips, the links to give
-  parents. The student profile shows the child's pay code. The bursar's notification
-  says who sent the money and which narration to look for.
-- **Limits.** Codes, digit checks, searches and pay-code look-ups are rate limited
-  (`signin.py`). Parents are not messaged when a payment is confirmed: the receipt and
-  home page show it on their next visit.
+- **The flow** (no account, no sign-in; the design is `design/schoolcord-prototype.html`):
+  splash (`/`) → **Pick your child's school** (`/parents/schools/`, a real search; no
+  match shows "Not on SchoolCord yet?") → **Enter your child's pay code**
+  (`/parents/schools/<slug>/`) → **Pay** (`/parents/pay/`: the child card, the amount,
+  the school's own bank details with copy buttons, the narration, the payer's name and
+  phone, "I've made the transfer") → **Receipt** (`/parents/receipts/<PP-…>/`, readable
+  only from the browser that made it). `/parents/code/` takes a code with no school
+  picked first. The receipt has **Share on WhatsApp** (a `wa.me` link; SchoolCord sends
+  nothing).
+- **Pay codes** are found, never browsed: no page lists pupils. New codes are
+  `CD-` + 7 characters from an alphabet with no look-alikes (`new_pay_code_body`); old
+  5-character codes still work. `services.normalise_code` ignores case, spaces, dashes
+  and the `CD` prefix. A wrong code, or another school's code, always reads "We couldn't
+  find that code. Check your child's fee slip or ask the school office." Look-ups are
+  rate limited per IP, per session and per phone (`signin.PAYCODE_*`). Codes are printed
+  on the staff pay-codes page, the payment receipt and the student profile.
+- **Families.** "Add another child" adds more codes to the same payment (up to 8, all at
+  one school). One transfer then carries the `PP-…` reference instead of a pay code.
+- **Matching is one function.** `matching.narration_for` decides what goes in the
+  narration and `matching.match_narration(school, text)` turns a narration back into
+  children or a parent payment. Views call only these, so a virtual-account provider
+  (Korapay, Paystack, Flutterwave) can replace narration matching without touching them.
+- **Money.** SchoolCord never holds funds and has no gateway. Bank details come only from
+  `School.bank_*`. The parent's report becomes one **pending** `Payment` per child,
+  `source=parent`, which waits in **Pending receipts** for the bursar to find it in the
+  account and confirm, exactly like a slip handed in. Nothing counts until then.
+  `ParentPayment` only groups the rows for the receipt, whose status is read from them.
+  The bursar's notification reads "[payer] sent ₦X to [school]'s account for [child]".
+- **Part payments** (`services.plan_shares`, pure maths, tested). The amount must be
+  above ₦0 and no more than what is owed less what is already waiting to be checked. One
+  child takes the whole amount. Several children paid in full each get what they owe; a
+  part payment is shared in proportion to what each owes, in whole naira.
+- **Which fees are paid first** (`services.order_fees` / `fee_lines`): arrears first,
+  then the fee structure's items in their `FeeComponent.position` order (the school sets
+  it on the fee structure), then extra charges; a discount comes off the last items. The
+  balance itself stays one figure; the order only explains it to the parent.
+- **The old parent sign-in is retired.** `/parents/sign-in/`, `/parents/home/`, the old
+  pay steps and `/parents/pay/<slug>/` redirect to the new screens. `ParentAccount`,
+  `ParentLink`, `ParentDevice`, `SignInCode` and `ParentAppSettings.split_rule` keep their
+  data but nothing reads them any more.
+- **Staff side** (`/parent-app/`, every school role reads it): parent payments waiting to
+  be checked, pay codes by class for fee slips, the links to give parents.
+- **Limits.** Pay-code look-ups and reports are rate limited (`signin.py`). Parents are
+  not messaged when a payment is confirmed: the receipt shows it when they open it again.
+
+### Add your school (`apps/leads/`)
+
+`/add-your-school/` is a call-back form: school name, your name, phone, and "Where did
+you hear about SchoolCord?" chips, saved as `leads.SchoolLead` (and counted in
+`HeardAbout`). Leads show on the platform's Enquiries page under "Schools to add". The
+done page offers WhatsApp, the phone and email, and "Set it up yourself" (`/signup/`).
 
 ### Records import (`apps/onboarding/`)
 

@@ -41,6 +41,13 @@ CHECK_CHILD = Limit("parent-check-child", 5, HOUR)
 CHECK_PARENT = Limit("parent-check-parent", 15, HOUR)
 FIND_CLIENT = Limit("parent-find-client", 40, HOUR)
 PAYCODE_CLIENT = Limit("parent-paycode-client", 30, HOUR)
+#: Pay-code look-ups from one visit (session), and for one phone number once the
+#: parent has given it: an address can be changed, these are harder to.
+PAYCODE_SESSION = Limit("parent-paycode-session", 10, 15 * MINUTE)
+PAYCODE_PHONE = Limit("parent-paycode-phone", 15, HOUR)
+#: "I've made the transfer" reports, by phone and by address.
+REPORT_PHONE = Limit("parent-report-phone", 10, HOUR)
+REPORT_CLIENT = Limit("parent-report-client", 40, HOUR)
 
 
 class SignInError(Exception):

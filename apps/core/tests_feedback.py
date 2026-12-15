@@ -196,11 +196,6 @@ class AuthPanelSwitchTests(FeedbackTestCase):
                 (hidden if match.group(1) else visible).add(f"{kind}/{side}")
         return visible, hidden
 
-    def test_the_sign_in_url_shows_the_sign_in_panel(self):
-        visible, hidden = self.panels(reverse("login"))
-        self.assertEqual(visible, {"form/login", "visual/login"})
-        self.assertEqual(hidden, {"form/signup", "visual/signup"})
-
     def test_the_sign_up_url_shows_the_sign_up_panel(self):
         visible, hidden = self.panels(reverse("core:signup"))
         self.assertEqual(visible, {"form/signup", "visual/signup"})
@@ -209,11 +204,9 @@ class AuthPanelSwitchTests(FeedbackTestCase):
     def test_both_forms_are_present_on_both_urls(self):
         """That presence is the whole point -- it is what makes the switch
         instant. It is also what makes the two tests above necessary."""
-        for url in (reverse("login"), reverse("core:signup")):
-            with self.subTest(url=url):
-                html = self.client.get(url).content.decode()
-                self.assertIn('name="username"', html)
-                self.assertIn('name="school_name"', html)
+        html = self.client.get(reverse("core:signup")).content.decode()
+        self.assertIn('name="username"', html)
+        self.assertIn('name="school_name"', html)
 
     def test_each_form_posts_to_its_own_view(self):
         """A sign-in submitted while the URL says /signup/ must still reach the
@@ -225,7 +218,7 @@ class AuthPanelSwitchTests(FeedbackTestCase):
     def test_the_switch_links_stay_real_urls(self):
         """js/ui.js intercepts them; with the script blocked they must still
         navigate."""
-        html = self.client.get(reverse("login")).content.decode()
+        html = self.client.get(reverse("core:signup")).content.decode()
         self.assertIn(f'href="{reverse("core:signup")}"', html)
         self.assertIn('data-auth-switch="signup"', html)
 

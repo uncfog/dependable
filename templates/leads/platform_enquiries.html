@@ -28,6 +28,25 @@ retired quick poll's answers, counted by audience.
     {% endif %}
   </section>
 
+  <section class="card card-pad" aria-labelledby="add-heading">
+    <h2 id="add-heading" class="card-heading">Schools to add</h2>
+    {% if school_leads %}
+      <ul class="mt-3 divide-y divide-ink-200">
+        {% for lead in school_leads %}
+          <li class="flex flex-wrap items-baseline justify-between gap-2 py-3">
+            <span class="min-w-0">
+              <span class="block font-bold text-ink-900">{{ lead.school_name }}</span>
+              <span class="text-sm text-ink-600">{{ lead.contact_name }} &middot; <a href="tel:{{ lead.phone }}" class="underline">{{ lead.phone }}</a>{% if lead.heard_from %} &middot; heard via {{ lead.get_heard_from_display }}{% endif %}</span>
+            </span>
+            <span class="text-xs text-ink-600">{{ lead.created_at|date:"j M Y, H:i" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mt-2 text-sm text-ink-600">Nobody has asked to add a school yet.</p>
+    {% endif %}
+  </section>
+
   <section class="card card-pad" aria-labelledby="heard-heading">
     <h2 id="heard-heading" class="card-heading">Where they heard about {{ product_name }}</h2>
     {% if heard_total %}

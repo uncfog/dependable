@@ -1,349 +1,38 @@
-{% extends "base.html" %}
+{% extends "sc/base.html" %}
 {% load static %}
-
 {% comment %}
-The public home page, cut down to the owner's simplified landing page and nothing
-more: the menu, the hero and its two doors, why we built it, Contact us with one
-question, and the footer. In the dashboard's colours: the navy panel band, mint for
-the doors' buttons, white cards with a 1px line on the pale ground, Plus Jakarta Sans.
-Light-only: `html_attrs` pins data-theme="light" and `theme_init` drops the script
-that would follow a stored choice into dark mode.
+The splash (design/schoolcord-prototype.html, screen 1): the front door, and the
+only public page. Three ways in: "Pay school fees" to the parent flow
+(parents:find_school), "Log in" for school staff only (login), and "Add your
+school" (leads:add_school). The WhatsApp button reads branding.SUPPORT_WHATSAPP_URL.
 
-The hero reads `product_headline`, `product_strapline`, `product_subhead` and
-`product_promise` from apps/core/branding.py, so sign-in, emails and the About page
-say the same.
-
-Every way in goes to a real route: "Pay school fees" to the parent app
-(`parents:start`), "Add your school" to sign-up (`core:signup`), and Log in to `login`. The WhatsApp link reads
-`support_whatsapp_url`, the phone and email `support_phone_tel` and `contact_email`.
-
-No claim here that is not true yet, no demo and no prices.
-
-The chat widget (leads/_chat_widget.html) and "Where did you hear about SchoolCord?"
-(leads/_heard.html) post to apps/leads, which keeps the answers for the platform
-owner's Enquiries page. Both are plain forms that work without script.
-Title, meta description and JSON-LD come from apps/core/seo.py.
+The photo is the original static/img/hero-classroom.jpg (an empty classroom, no
+child identifiable), under the prototype's navy gradient. Light-only: the splash
+is navy whatever the theme.
 {% endcomment %}
 
 {% block html_attrs %} data-theme="light" data-theme-lock{% endblock %}
-
 {% block theme_init %}{% endblock %}
+{% block sc_head %}<script type="application/ld+json">{{ structured_data }}</script>{% endblock %}
 
-{% block extra_head %}
-  <script type="application/ld+json">{{ structured_data }}</script>
-{% endblock %}
+{% block sc_class %}sc-splash{% endblock %}
+{% block sc_style %}{% if hero_image %}style="--sc-hero: url('{% static hero_image %}')"{% endif %}{% endblock %}
 
-{% block anonymous_content %}
-<div class="lp-lattice lp-drawn min-h-full">
-
-  {# ===== Band: navigation, the opening claim and the two doors =========== #}
-  <header class="lp-band relative z-40">
-      <div class="lp-frame flex h-20 items-center justify-between gap-4">
-        <a href="{% url 'core:landing' %}" class="flex items-center gap-2.5" aria-label="{{ product_name }} home">
-          <span class="grid size-10 place-items-center rounded-xl bg-white p-2">
-            {% include "core/_lattice_mark.html" with svg_class="w-full h-full text-panel" %}
-          </span>
-          <span class="text-xl font-extrabold tracking-tight text-white">{{ product_name }}</span>
-        </a>
-
-        <div class="flex items-center gap-7">
-          <nav class="hidden items-center gap-7 text-sm font-semibold text-white lg:flex" aria-label="Main">
-            <a href="{% url 'parents:start' %}" class="hover:underline">Pay school fees</a>
-            <a href="{% url 'core:signup' %}" class="hover:underline">Add your school</a>
-            <a href="#contact" class="hover:underline">Contact us</a>
-          </nav>
-          <div class="flex items-center gap-2.5">
-            <a href="{% url 'login' %}" class="lp-btn lp-btn-ghost">Log in</a>
-            <button type="button" id="lp-menu-button" class="lp-btn lp-btn-ghost lg:hidden"
-                    aria-controls="mobile-menu" aria-expanded="false" aria-label="Menu">
-              <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div id="mobile-menu" class="hidden lg:hidden">
-        <div class="lp-frame pb-5">
-          <div class="space-y-1 rounded-[22px] bg-white p-3 text-base font-semibold text-ink-900 shadow-panel">
-            <a href="{% url 'parents:start' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Pay school fees</a>
-            <a href="{% url 'core:signup' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Add your school</a>
-            <a href="#contact" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Contact us</a>
-          </div>
-        </div>
-      </div>
-  </header>
-
-  <main id="main">
-  {% comment %}
-  The hero's photo: an empty classroom (static/img/hero-classroom.jpg, chosen in
-  apps/core/views.py HERO_IMAGE), never an identifiable child. Decorative, so it
-  has no alt text. The navy shade over it keeps the white text readable and
-  starts solid at the top so the photo meets the header band without a seam.
-  {% endcomment %}
-  <div class="lp-band lp-hero">
-    {% if hero_image %}
-      <img src="{% static hero_image %}" alt="" aria-hidden="true" class="lp-hero-photo" loading="eager" decoding="async">
-    {% endif %}
-    <div class="lp-hero-shade" aria-hidden="true"></div>
-    <section class="lp-frame relative pb-20 pt-6 sm:pt-10 lg:pb-24">
-      <h1 class="lp-display text-white">{{ product_headline }}</h1>
-      <p class="mt-4 text-lg font-bold text-white sm:text-xl">{{ product_strapline }}</p>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-panel-copy sm:text-xl">
-        {{ product_subhead }}
-      </p>
-      <p class="mt-8 max-w-3xl text-lg font-bold text-white sm:text-xl">{{ product_promise }}</p>
-
-      <div id="doors" class="mt-12 grid gap-4 md:grid-cols-2">
-        <div class="lp-card lp-door" data-door="parents">
-          <h2 class="lp-door-title">Pay school fees</h2>
-          <p class="lp-door-copy">For parents. Pick your child's school and pay from home.</p>
-          <a href="{% url 'parents:start' %}" class="lp-btn lp-btn-mint lp-btn-lg mt-2 self-start">Pay school fees</a>
-        </div>
-        <div class="lp-card lp-door" data-door="school">
-          <h2 class="lp-door-title">Add your school</h2>
-          <p class="lp-door-copy">For school owners: register your school and start collecting fees.</p>
-          <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-mint lp-btn-lg mt-2 self-start">Add your school</a>
-        </div>
-      </div>
-    </section>
+{% block sc_screen %}
+  <div class="sc-top">
+    <a class="sc-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" %}<span class="sc-wm">{{ product_name }}</span></a>
+    {% include "sc/_chat.html" %}
   </div>
-
-  {# ===== Why we built it ================================================= #}
-  <section id="why" class="border-y border-ink-200 bg-white" aria-labelledby="why-heading"> {# taste-skill-ignore: the band's own top and bottom rule #}
-    <div class="lp-frame py-16 lg:py-20">
-      <h2 id="why-heading" class="max-w-2xl text-2xl font-extrabold leading-snug tracking-tight text-ink-900 sm:text-3xl">We built {{ product_name }} so schools can collect fees and keep records without the daily strain.</h2>
-      <p class="lp-lede">Our first school, Fulfilled Academy, runs its fee collection from one clear record. Built on a real school office, by someone who grew up in one.</p>
+  <div>
+    <h1 class="sc-hero">The School Office Made Easy</h1>
+    <p class="sc-tagl">Built for the people who run it every day.</p>
+    <p class="sc-subl">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
+    <div class="sc-stack">
+      <a class="sc-pill sc-pill-mint" href="{% url 'parents:find_school' %}">Pay school fees</a>
+      <p class="sc-loginline">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
+      <a class="sc-pill sc-pill-glass" href="{% url 'leads:add_school' %}">Add your school</a>
+      <p class="sc-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+      <p class="sc-legal">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
     </div>
-  </section>
-
-  {# ===== Contact us, and where they heard about us ======================= #}
-  <section id="contact" class="lp-frame py-16 lg:py-20" aria-labelledby="contact-heading">
-    <h2 id="contact-heading" class="lp-heading">Contact us</h2>
-    <p class="lp-lede">We're reachable whenever you need us. Chat with us on WhatsApp, call, or send an email, and tell us who you are and what you need.</p>
-    <div class="mt-8 flex flex-wrap items-center gap-3">
-      <a href="{{ support_whatsapp_url }}" target="_blank" rel="noopener" class="lp-btn lp-btn-navy lp-btn-lg">Chat on WhatsApp</a>
-      <a href="tel:{{ support_phone_tel }}" class="lp-btn lp-btn-line lp-btn-lg tabular-nums">Call {{ support_phone }}</a>
-      <a href="mailto:{{ contact_email }}" class="lp-btn lp-btn-line lp-btn-lg">Email {{ contact_email }}</a>
-    </div>
-
-    {% include "leads/_heard.html" %}
-  </section>
-
-  </main>
-
-  {% include "leads/_chat_widget.html" %}
-
-
-  <script>
-    // The landing page's behaviour: the mobile menu, the chat's questions one at a
-    // time, and sending the chat and "Where did you hear about SchoolCord?" without
-    // leaving the page. Both forms post normally when this script does not run.
-    (function () {
-      function byId(id) { return document.getElementById(id); }
-
-      // --- Mobile menu -------------------------------------------------------
-      var menuButton = byId('lp-menu-button');
-      var menu = byId('mobile-menu');
-      menuButton.addEventListener('click', function () {
-        var open = menu.classList.toggle('hidden') === false;
-        menuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      menu.addEventListener('click', function (e) {
-        if (e.target.closest('a')) {
-          menu.classList.add('hidden');
-          menuButton.setAttribute('aria-expanded', 'false');
-        }
-      });
-
-      // --- Sending a form and reading the JSON answer -----------------------
-      function send(form) {
-        return fetch(form.action, {
-          method: 'POST',
-          body: new FormData(form),
-          headers: { 'Accept': 'application/json' },
-          credentials: 'same-origin'
-        }).then(function (r) {
-          return r.json().catch(function () { return { ok: false, errors: {} }; });
-        }).catch(function () {
-          return { ok: false, errors: { __all__: ['We could not send that. Check your connection, or reach us on WhatsApp.'] } };
-        });
-      }
-      function firstError(errors) {
-        for (var k in errors) { if (errors[k] && errors[k].length) return errors[k][0]; }
-        return 'Something was missing. Please check your answers.';
-      }
-
-      // --- Chat widget -------------------------------------------------------
-      var chat = byId('lp-chat');
-      if (chat) {
-        var form = chat.querySelector('[data-chat-form]');
-        var steps = Array.prototype.slice.call(form.querySelectorAll('[data-chat-step]'));
-        var log = chat.querySelector('[data-chat-log]');
-        var error = chat.querySelector('[data-chat-error]');
-        var done = chat.querySelector('[data-chat-done]');
-        var current = 0;
-
-        form.classList.add('is-stepped');
-        form.noValidate = true;
-        form.querySelectorAll('[data-js-only]').forEach(function (el) { el.hidden = false; });
-
-        function stepWanted(step) {
-          if (step.getAttribute('data-chat-step') !== 'question') return true;
-          var need = form.querySelector('input[name="need"]:checked');
-          return need && need.value === 'question';
-        }
-        function show(index) {
-          current = index;
-          steps.forEach(function (step, i) { step.hidden = i !== index; });
-          error.hidden = true;
-          var field = steps[index].querySelector('input:not([type="hidden"]), textarea');
-          if (field && chat.open) field.focus({ preventScroll: true });
-          var body = chat.querySelector('.lp-chat-body');
-          body.scrollTop = body.scrollHeight;
-        }
-        function next() {
-          var i = current + 1;
-          while (i < steps.length && !stepWanted(steps[i])) i++;
-          show(i);
-        }
-        function answered(step) {
-          var question = step.querySelector('legend, label').textContent.trim();
-          var checked = step.querySelector('input:checked');
-          var text = step.querySelector('input[type="text"], textarea');
-          var answer = checked ? checked.closest('label').textContent.trim() : (text ? text.value.trim() : '');
-          if (!answer) answer = 'No question';
-          var q = document.createElement('p'); q.className = 'lp-chat-q'; q.textContent = question;
-          var a = document.createElement('p'); a.className = 'lp-chat-a'; a.textContent = answer;
-          log.appendChild(q); log.appendChild(a);
-        }
-        function complain(message) {
-          error.textContent = message;
-          error.hidden = false;
-        }
-
-        // A tap on a choice answers the question and moves on.
-        form.addEventListener('change', function (e) {
-          var step = e.target.closest('[data-chat-step]');
-          if (!step || e.target.type !== 'radio' || step.hasAttribute('data-chat-last')) return;
-          answered(step);
-          next();
-        });
-        // A typed answer moves on with Next, or Enter.
-        function advanceTyped(step) {
-          var field = step.querySelector('input[type="text"], textarea');
-          if (field && field.required && !field.value.trim()) { complain('Please answer before going on.'); return; }
-          answered(step);
-          next();
-        }
-        form.addEventListener('click', function (e) {
-          var button = e.target.closest('[data-chat-next]');
-          if (button) advanceTyped(button.closest('[data-chat-step]'));
-        });
-        form.addEventListener('keydown', function (e) {
-          if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type !== 'text') return;
-          var step = e.target.closest('[data-chat-step]');
-          if (step && !step.hasAttribute('data-chat-last')) { e.preventDefault(); advanceTyped(step); }
-        });
-        // The last question: how to reach you, and where.
-        var contact = form.querySelector('#chat-contact');
-        var contactLabel = form.querySelector('label[for="chat-contact"]');
-        var LABELS = { whatsapp: 'Your WhatsApp number', phone: 'Your phone number', email: 'Your email address' };
-        form.querySelectorAll('input[name="reach_by"]').forEach(function (input) {
-          input.addEventListener('change', function () {
-            contactLabel.textContent = LABELS[input.value];
-            contact.type = input.value === 'email' ? 'email' : 'tel';
-            contact.inputMode = input.value === 'email' ? 'email' : 'tel';
-            contact.focus();
-          });
-        });
-
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          if (!form.querySelector('input[name="reach_by"]:checked')) { complain('Please pick the best way to reach you.'); return; }
-          if (!contact.value.trim()) { complain('Please tell us where to reach you.'); return; }
-          var button = form.querySelector('[type="submit"]');
-          button.disabled = true;
-          send(form).then(function (reply) {
-            button.disabled = false;
-            if (reply.ok) {
-              form.hidden = true;
-              done.hidden = false;
-              done.focus();
-            } else {
-              var errors = reply.errors || {};
-              for (var i = 0; i < steps.length; i++) {
-                var names = (steps[i].getAttribute('data-fields') || '').split(' ');
-                if (names.some(function (n) { return errors[n]; })) { show(i); break; }
-              }
-              complain(firstError(errors));
-            }
-          });
-        });
-        chat.querySelector('[data-chat-restart]').addEventListener('click', function () {
-          form.reset();
-          log.innerHTML = '';
-          form.hidden = false;
-          done.hidden = true;
-          contactLabel.textContent = LABELS.whatsapp;
-          show(0);
-        });
-
-        // Any "Start a chat" link opens the widget rather than jumping to it.
-        document.querySelectorAll('[data-chat-open]').forEach(function (link) {
-          link.addEventListener('click', function (e) {
-            e.preventDefault();
-            chat.open = true;
-            show(current);
-          });
-        });
-        chat.addEventListener('toggle', function () { if (chat.open) show(current); });
-        document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape' && chat.open) { chat.open = false; chat.querySelector('summary').focus(); }
-        });
-        show(0);
-      }
-
-      // --- Where did you hear about SchoolCord? -----------------------------------
-      // One tap sends it; the thank-you takes the question's place.
-      var heard = document.querySelector('[data-heard-form]');
-      if (heard) {
-        var heardError = heard.querySelector('[data-heard-error]');
-        var heardThanks = byId('heard-thanks');
-        heard.addEventListener('change', function (e) {
-          if (e.target.name !== 'source') return;
-          heardError.hidden = true;
-          send(heard).then(function (reply) {
-            if (reply.ok) {
-              heard.hidden = true;
-              heardThanks.hidden = false;
-              heardThanks.focus();
-            } else {
-              heardError.textContent = firstError(reply.errors || {});
-              heardError.hidden = false;
-            }
-          });
-        });
-      }
-    })();
-  </script>
-
-  <footer class="bg-panel text-white">
-    <div class="lp-frame space-y-3 py-12">
-      <a href="{% url 'core:landing' %}" class="flex items-center gap-2.5" aria-label="{{ product_name }} home">
-        <span class="grid size-10 place-items-center rounded-xl bg-white p-2">
-          {% include "core/_lattice_mark.html" with svg_class="w-full h-full text-panel" %}
-        </span>
-        <span class="text-xl font-extrabold">{{ product_name }}</span>
-      </a>
-      <p class="pt-1 text-panel-copy">School fee management software, built in Nigeria for schools that want their office to run calmly.</p>
-      <p class="text-panel-copy">
-        Phone <a href="tel:{{ support_phone_tel }}" class="tabular-nums hover:text-white hover:underline">{{ support_phone }}</a>
-        &middot;
-        <a href="mailto:{{ contact_email }}" class="hover:text-white hover:underline">{{ contact_email }}</a>
-      </p>
-      <p class="text-panel-copy">&copy; {% now "Y" %} {{ product_name }}. <a href="{% url 'core:privacy' %}" class="text-white underline underline-offset-2">Privacy policy</a></p>
-    </div>
-  </footer>
-
-</div>
+  </div>
 {% endblock %}

@@ -39,11 +39,25 @@ CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 #: What a pay code starts with: "CD" for SchoolCord. Read off a fee slip and typed into
 #: a bank narration, so short.
 CODE_PREFIX = "CD-"
-PAY_CODE_LENGTH = 5
+#: New codes: 7 characters from a 31-letter alphabet, about 27 billion codes, so
+#: guessing one is hopeless under the look-up limits (signin.PAYCODE_*).
+PAY_CODE_LENGTH = 7
+#: Codes made before December 2026 have 5. They stay valid: they are printed on
+#: fee slips already.
+LEGACY_CODE_LENGTH = 5
 
 
 def random_code(length: int = PAY_CODE_LENGTH) -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
+
+
+def new_pay_code_body() -> str:
+    """A new code's characters. Never starting "CD", so a code typed without its
+    prefix can't be read as an older code typed with it (see normalise_code)."""
+    while True:
+        body = random_code()
+        if not body.startswith(CODE_PREFIX.rstrip("-")):
+            return body
 
 
 class ParentAccount(TimeStampedModel):

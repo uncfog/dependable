@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load money %}
+{% comment %}
+"Checked, then receipted" (prototype screen 11). The receipt itself, to print or
+save as PDF, is the existing payments:receipt page.
+{% endcomment %}
+{% block back_href %}{% url 'payments:quick' %}{% endblock %}
+{% block content %}
+<div class="sc-shell-col">
+  {% include "sc/_okring.html" %}
+  <h1 class="sc-h sc-center">Checked, then receipted</h1>
+  <p class="sc-lede sc-center">{% if left %}Recorded against {{ payment.student.full_name }}'s name. {{ left|naira }} still owed.{% else %}{{ payment.student.full_name }}'s {{ term_word }} fees are paid.{% endif %}</p>
+  <div class="sc-card">
+    <div class="sc-kv"><span>Student</span><b>{{ payment.student.full_name }}</b></div>
+    <div class="sc-kv"><span>Class</span><b>{{ payment.student.school_class.display_name }}</b></div>
+    <div class="sc-kv"><span>Amount</span><b>{{ payment.amount|naira }}</b></div>
+    <div class="sc-kv"><span>Balance now</span><b>{% if left %}{{ left|naira }}{% else %}Fully paid{% endif %}</b></div>
+  </div>
+  <div class="sc-stack sc-push">
+    <a class="sc-pill sc-pill-outline" href="{% url 'payments:receipt' payment.pk %}">Print or save as PDF</a>
+    <a class="sc-pill sc-pill-navy" href="{{ home_href }}">Close</a>
+  </div>
+</div>
+{% endblock %}

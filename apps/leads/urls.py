@@ -9,6 +9,8 @@ from . import views
 app_name = "leads"
 
 urlpatterns = [
+    path("add-your-school/", views.AddSchoolView.as_view(), name="add_school"),
+    path("add-your-school/done/", views.AddSchoolDoneView.as_view(), name="add_school_done"),
     path("leads/chat/", views.ChatView.as_view(), name="chat"),
     path("leads/heard/", views.HeardView.as_view(), name="heard"),
     path("leads/poll/", views.PollView.as_view(), name="poll"),

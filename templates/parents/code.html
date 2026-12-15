@@ -1,0 +1,38 @@
+{% extends "sc/base.html" %}
+{% comment %}
+Enter the pay code (replaces the prototype's "Which child are you paying for?",
+screen 3). The school gives each child a code, on the fee slip or by WhatsApp.
+Nothing about any child shows until a code matches. Codes already added on this
+visit (brothers and sisters) are listed so the parent can carry on to pay.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:find_school' as back %}{% include "sc/_back.html" with href=back %}
+    {% include "sc/_chat.html" %}
+  </div>
+  {% if school %}<p class="sc-note" style="margin-top:4px">{{ school.name }}{% if school.town %}, {{ school.town }}{% endif %}</p>{% endif %}
+  <h1 class="sc-h">{% if children %}Add another child{% else %}Enter your child's pay code{% endif %}</h1>
+  <p class="sc-lede">It's on your child's fee slip, or the school office can send it to you on WhatsApp.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="sc-field">
+      <label for="code">Pay code</label>
+      <input class="sc-input sc-code-input" id="code" name="code" value="{{ typed|default:'' }}" placeholder="CD-XXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="e-code"{% endif %}>
+    </div>
+    <p class="sc-err" id="e-code" role="alert">{{ error|default:'' }}</p>
+    <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child</button>
+  </form>
+  {% if children %}
+    <div class="sc-card sc-card-list">
+      {% for student in children %}
+        <div class="sc-row">
+          <span class="sc-av" aria-hidden="true">{{ student.first_name|first|upper }}</span>
+          <span class="sc-nm"><b>{{ student.full_name }}</b><small>{{ student.school_class.display_name }}</small></span>
+        </div>
+      {% endfor %}
+    </div>
+    <a class="sc-pill sc-pill-outline" style="margin-top:14px" href="{% url 'parents:pay' %}">Back to paying</a>
+  {% endif %}
+  <p class="sc-note">No code? The school office can give it to you.</p>
+  <div class="sc-gap"></div>
+{% endblock %}

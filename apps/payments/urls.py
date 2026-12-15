@@ -10,6 +10,9 @@ urlpatterns = [
     path("ledger.pdf", views.PaymentLedgerPdfView.as_view(), name="ledger_pdf"),
     path("new/", views.RecordHubView.as_view(), name="new"),
     path("record/", views.PaymentCreateView.as_view(), name="record"),
+    # The prototype's short form: a transfer found in the account, then the receipt.
+    path("quick/", views.QuickRecordView.as_view(), name="quick"),
+    path("<int:pk>/recorded/", views.RecordedView.as_view(), name="recorded"),
     # Before the <int:pk> patterns, so these words are never read as ids.
     path("pending/", views.PendingQueueView.as_view(), name="pending"),
     path("daily/", views.DailyPaymentsView.as_view(), name="daily"),

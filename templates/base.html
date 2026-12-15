@@ -10,7 +10,7 @@
   {% endcomment %}
   <title>{% if seo_title %}{{ seo_title }}{% else %}{% block title %}{{ page_title|default:product_name }}{% endblock %} &middot; {{ product_name }}{% endif %}</title>
   {% include "partials/_seo_meta.html" %}
-  <meta name="theme-color" content="#0f2547">
+  <meta name="theme-color" content="#142444">
 
   {% comment %}
   SVG first: every current browser prefers it and gets a mark that stays crisp
@@ -20,11 +20,12 @@
   {% endcomment %}
   <link rel="icon" href="{% static 'img/schoolcord-logo.svg' %}" type="image/svg+xml">
   <link rel="alternate icon" href="{% static 'img/schoolcord-logo.png' %}" type="image/png">
-  <link rel="apple-touch-icon" href="{% static 'img/schoolcord-logo.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SchoolCord">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   {% if pwa_enabled %}<meta name="schoolcord-pwa" content="on">{% endif %}
   {% if push_public_key %}
     {# Phone notifications for everyone signed in: js/push.js signs this device up. #}

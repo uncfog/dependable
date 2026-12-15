@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load money %}
+{% comment %}
+Record a payment (prototype screen 10): a transfer the office has found in the
+school account. Student and amount; recorded as a confirmed transfer and the
+balance updates. The full form (method, date, slip) is one link away.
+{% endcomment %}
+{% block back_href %}{{ home_href }}{% endblock %}
+{% block content %}
+<div class="sc-shell-col">
+  <h1 class="sc-h">Record a payment</h1>
+  <p class="sc-lede">Transfers start arriving. Check each one, then record it and the balance updates.</p>
+  {% if rows %}
+    <form method="post" action="{% url 'payments:quick' %}" novalidate>
+      {% csrf_token %}
+      <div class="sc-field">
+        <label for="r-st">Student</label>
+        <select class="sc-input" id="r-st" name="student" data-quick-student>
+          {% for row in rows %}
+            <option value="{{ row.student.pk }}" data-owed="{{ row.owed|floatformat:0 }}"{% if chosen and row.student.pk == chosen.student.pk %} selected{% endif %}>{{ row.student.full_name }} &middot; {{ row.student.school_class.display_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="sc-field">
+        <label for="r-amt">Amount received (&#8358;)</label>
+        <input class="sc-input" id="r-amt" name="amount" inputmode="numeric" value="{{ amount }}" autocomplete="off"{% if error %} aria-invalid="true" aria-describedby="e-rec"{% endif %}>
+      </div>
+      <p class="sc-note" data-quick-owed>{% if chosen %}{% if chosen.owes %}Still owed: {{ chosen.owed|naira }}. Part payments are fine.{% else %}This student has paid in full this term.{% endif %}{% endif %}</p>
+      <p class="sc-err" id="e-rec" role="alert">{{ error|default:'' }}</p>
+      <button class="sc-pill sc-pill-mint sc-push" type="submit" style="margin-top:22px">Record and update the balance</button>
+      <p class="sc-note sc-center">Cash, POS, a slip or a family payment? <a class="sc-link" href="{% url 'payments:new' %}">Use the full form</a></p>
+    </form>
+  {% else %}
+    <p class="sc-card">No students yet. Add students before recording payments.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_body %}
+<script>
+  // The "still owed" line and the amount follow the chosen student. The server
+  // checks the amount again; this only saves a tap.
+  (function () {
+    var select = document.querySelector('[data-quick-student]');
+    if (!select) return;
+    var amount = document.getElementById('r-amt');
+    var note = document.querySelector('[data-quick-owed]');
+    select.addEventListener('change', function () {
+      var owed = Number(select.selectedOptions[0].getAttribute('data-owed')) || 0;
+      amount.value = owed ? String(owed) : '';
+      note.textContent = owed
+        ? 'Still owed: ₦' + owed.toLocaleString('en-NG') + '. Part payments are fine.'
+        : 'This student has paid in full this term.';
+    });
+  })();
+</script>
+{% endblock %}

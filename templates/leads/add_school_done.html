@@ -1,0 +1,18 @@
+{% extends "sc/base.html" %}
+{% comment %}
+"Your school is on the list" (prototype screen 7). The prototype's "See the school
+demo" is replaced by setting the school up yourself (core:signup), since the live
+site has no demo; WhatsApp, the phone line and the email are the real ones.
+{% endcomment %}
+{% block sc_screen %}
+  {% include "sc/_okring.html" %}
+  <h1 class="sc-h sc-center">Your school is on the list</h1>
+  <p class="sc-lede sc-center">We'll reach out within a day to set up your classes and fees.</p>
+  <div class="sc-stack sc-push">
+    <a class="sc-pill sc-pill-mint" href="{{ support_whatsapp_url }}" target="_blank" rel="noopener">Chat on WhatsApp</a>
+    <a class="sc-pill sc-pill-outline" href="{% url 'core:signup' %}">Set it up yourself</a>
+  </div>
+  <p class="sc-note sc-center">Or call <a class="sc-link" href="tel:{{ support_phone_tel }}">{{ support_phone }}</a> &middot; <a class="sc-link" href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+  <p class="sc-note sc-center"><a class="sc-link" href="{% url 'core:landing' %}">Back to the home page</a></p>
+  <div class="sc-gap"></div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+The app screens from design/schoolcord-prototype.html: one phone-width column
+(max 430px) on the pale page, centred on a dark desk from 700px up. Used by the
+splash, the parent pay flow, Add your school and Log in. Never the staff shell:
+every view rendering one of these sets `public_preview`, so base.html stays on
+its signed-out branch.
+
+Blocks:
+  sc_class    extra classes on the column (e.g. sc-splash)
+  sc_style    inline style on the column (the splash photo)
+  sc_screen   the screen itself
+{% endcomment %}
+{% block extra_head %}<script src="{% static 'js/sc.js' %}" defer></script>{% block sc_head %}{% endblock %}{% endblock %}
+{% block anonymous_content %}
+<div class="sc-stage">
+  <main id="main" class="sc-phone {% block sc_class %}{% endblock %}" {% block sc_style %}{% endblock %}>
+    <div class="sc-screen">
+      {% block sc_screen %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

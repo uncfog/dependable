@@ -153,7 +153,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
         self.go(page, "/accounts/login/")
         page.fill('input[name="username"]', user.username)
         page.fill('input[name="password"]', PASSWORD)
-        page.click('button[type="submit"]:has-text("Sign in")')
+        page.click('button[type="submit"]:has-text("Log in")')
         page.wait_for_url(f"**{ROLES[role][0]}")
 
 

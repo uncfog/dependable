@@ -121,6 +121,14 @@ nothing else.
           </dt>
           <dd class="mt-1 text-sm text-ink-900">{{ payment.term.name }}</dd>
         </div>
+        {% if pay_code %}
+          <div>
+            <dt class="text-xs font-semibold text-ink-500">
+              Pay code
+            </dt>
+            <dd class="numeric mt-1 text-sm font-bold tracking-wider text-ink-900">{{ pay_code }}</dd>
+          </div>
+        {% endif %}
         <div>
           <dt class="text-xs font-semibold text-ink-500">
             Method
