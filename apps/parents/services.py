@@ -39,12 +39,14 @@ from apps.students.validators import normalise_phone
 
 from .models import (
     CODE_PREFIX,
+    LEGACY_CODE_LENGTH,
     PAY_CODE_LENGTH,
     ParentAppSettings,
     ParentLink,
     ParentPayment,
     PayCode,
     SplitRule,
+    new_pay_code_body,
     random_code,
 )
 
@@ -125,7 +127,7 @@ def pay_code_for(student) -> str:
         try:
             with transaction.atomic():
                 return PayCode.objects.create(
-                    student=student, code=f"{CODE_PREFIX}{random_code()}"
+                    student=student, code=f"{CODE_PREFIX}{new_pay_code_body()}"
                 ).code
         except IntegrityError:
             # Another request made this child's code first, or the random code was taken.
@@ -150,13 +152,21 @@ def pay_codes_for(students) -> dict[int, str]:
 
 
 def normalise_code(value: str) -> str:
-    """``"cd 4f7k2"``, ``"CD-4F7K2"`` or ``"4F7K2"`` all read as ``"CD-4F7K2"``."""
+    """``"cd 4f7k2xq"``, ``"CD-4F7K-2XQ"`` or ``"4f7k2xq"`` all read as ``"CD-4F7K2XQ"``.
+
+    Case, spaces, dashes and dots are ignored. The prefix is dropped only from a
+    full code (2 + 5 or 2 + 7 characters). That is unambiguous because no 7-character
+    code starts with "CD" (``new_pay_code_body``), so a 7-character entry starting
+    "CD" can only be an older 5-character code typed with its prefix.
+    """
     value = re.sub(r"[^A-Za-z0-9]", "", (value or "")).upper()
     letters = CODE_PREFIX.rstrip("-")
-    # Only a full code carries the prefix: a bare code may itself start with "CD".
-    if len(value) == len(letters) + PAY_CODE_LENGTH and value.startswith(letters):
+    full = {len(letters) + PAY_CODE_LENGTH, len(letters) + LEGACY_CODE_LENGTH}
+    if len(value) in full and value.startswith(letters):
         value = value[len(letters):]
-    return f"{CODE_PREFIX}{value}" if value else ""
+    if len(value) not in {PAY_CODE_LENGTH, LEGACY_CODE_LENGTH}:
+        return ""
+    return f"{CODE_PREFIX}{value}"
 
 
 def code_owner(code: str) -> Student | None:
@@ -387,6 +397,89 @@ def balances(students, *, with_components: bool = False) -> list[ChildBalance]:
     return [result[s.pk] for s in students]
 
 
+# ===========================================================================
+# The order fees are paid in
+# ===========================================================================
+
+
+@dataclass
+class FeeLine:
+    """One item of a child's fees, and how far the money reaches it."""
+
+    name: str
+    amount: Decimal
+    #: Covered before this payment: confirmed money and money waiting to be checked.
+    before: Decimal = ZERO
+    #: Covered once this payment counts.
+    after: Decimal = ZERO
+
+    @property
+    def state(self) -> str:
+        if self.after >= self.amount:
+            return "paid" if self.before >= self.amount else "now"
+        return "part" if self.after > ZERO else "due"
+
+    @property
+    def this_payment(self) -> Decimal:
+        return self.after - self.before
+
+
+def order_fees(items, *, already: Decimal, paying: Decimal = ZERO) -> list[FeeLine]:
+    """Fill ``items`` (``[(name, amount), ...]`` in the school's order) with money.
+
+    ``already`` is what has reached them before this payment; ``paying`` is this
+    payment. Each item is filled before the next one gets anything, so a part
+    payment settles the school's first items first. Pure arithmetic, no database.
+    """
+    lines = []
+    before_left = max(Decimal(already), ZERO)
+    after_left = before_left + max(Decimal(paying), ZERO)
+    for name, amount in items:
+        amount = Decimal(amount)
+        if amount <= ZERO:
+            continue
+        before = min(amount, before_left)
+        after = min(amount, after_left)
+        before_left -= before
+        after_left -= after
+        lines.append(FeeLine(name=name, amount=amount, before=before, after=after))
+    return lines
+
+
+def fee_items(child: ChildBalance) -> list[tuple[str, Decimal]]:
+    """What a child owes, item by item, in the order the school set.
+
+    Earlier terms first (money always settles the oldest debt first, see
+    ``fees.FeePosition``), then this term's items in the order on the fee structure
+    (Fees › the class's fee structure, where the school drags them into order), then
+    any extra charges. A discount comes off the last items.
+    """
+    position = child.position
+    items: list[list] = []
+    if position.arrears > ZERO:
+        items.append(["Owed from earlier terms", position.arrears])
+    items.extend([c.name, c.amount] for c in child.components)
+    if position.adjustment > ZERO:
+        items.append(["Extra charges", position.adjustment])
+    discount = max(-position.adjustment, ZERO)
+    for item in reversed(items):
+        if discount <= ZERO:
+            break
+        if item[0] == "Owed from earlier terms":
+            continue
+        cut = min(item[1], discount)
+        item[1] -= cut
+        discount -= cut
+    return [(name, amount) for name, amount in items if amount > ZERO]
+
+
+def fee_lines(child: ChildBalance, paying: Decimal = ZERO) -> list[FeeLine]:
+    """``order_fees`` for one child: what is covered now, and after ``paying``."""
+    position = child.position
+    already = position.paid + max(-position.arrears, ZERO) + child.pending
+    return order_fees(fee_items(child), already=already, paying=paying)
+
+
 def recent_payments(students, limit: int = 5):
     return list(
         Payment.all_objects.filter(student__in=list(students))
@@ -408,45 +501,33 @@ class PayError(Exception):
 def plan_shares(school, children: list[ChildBalance], amount: Decimal, *, part: bool) -> dict:
     """``{student_pk: share}`` for a payment of ``amount`` across ``children``.
 
-    In full, each child gets what they owe. In part, the school's own rule shares it.
-    One child may be paid more than they owe, and the extra is their credit. Across
-    several children the total is held to what they owe together, because a
-    leftover would belong to no child in particular.
+    Never more than they owe: a parent pays at most each child's balance, less any
+    money already waiting for the school to check (``ChildBalance.owed``). In full,
+    each child gets what they owe. In part, the amount is shared in proportion to
+    what each owes (``allocation.plan_split``), in whole naira.
     """
     if amount <= ZERO:
         raise PayError("Enter an amount to pay.")
     if not children:
-        raise PayError("Tick at least one child.")
+        raise PayError("Add a child's pay code first.")
+    together = sum((c.owed for c in children), ZERO)
+    if together <= ZERO:
+        raise PayError("These fees are already fully paid.")
+    if amount > together:
+        raise PayError(f"Enter an amount between ₦1 and ₦{together:,.0f}.")
     if len(children) == 1:
         return {children[0].student.pk: amount}
-    together = sum((c.owed for c in children), ZERO)
-    if amount > together:
-        raise PayError(
-            f"That is more than they owe together (₦{together:,.0f}). Pay up to that."
-        )
-    if not part:
+    if not part or amount == together:
         return {c.student.pk: c.owed for c in children if c.owed > ZERO}
-    rule = split_rule_for(school)
-    mode = {
-        SplitRule.PROPORTIONAL: allocation.SPLIT_PROPORTIONAL,
-        SplitRule.EQUAL: allocation.SPLIT_EQUAL,
-        SplitRule.OLDEST: allocation.SPLIT_OLDEST,
-    }[rule]
-    split_children = []
-    for child in children:
-        lines = []
-        if mode == allocation.SPLIT_OLDEST:
-            with scope_to(school_id=school.pk, role=Role.SCHOOL_OWNER):
-                lines = [
-                    line for line in fees.statement_for(child.student) if line.balance > ZERO
-                ]
-        first = min(lines, key=lambda line: line.term.sort_key) if lines else None
-        split_children.append(allocation.SplitChild(
-            student=child.student,
-            owed=child.owed,
-            oldest=first.term.sort_key if first and child.owed > ZERO else None,
-        ))
-    return _whole_naira(allocation.plan_split(amount, split_children, mode), children, amount)
+    split_children = [
+        allocation.SplitChild(student=c.student, owed=c.owed, oldest=None)
+        for c in children if c.owed > ZERO
+    ]
+    owing = [c for c in children if c.owed > ZERO]
+    return _whole_naira(
+        allocation.plan_split(amount, split_children, allocation.SPLIT_PROPORTIONAL),
+        owing, amount,
+    )
 
 
 def _whole_naira(shares: dict, children, amount: Decimal) -> dict:

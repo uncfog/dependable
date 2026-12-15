@@ -7,10 +7,10 @@ parents have reported that waits for a check, and the payment rule.
 
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-4">
-  <section class="page-hero" aria-label="Parent app">
-    <p class="page-hero-label">Children with a parent in the app</p>
-    <p class="page-hero-figure">{{ linked_count }} <span class="text-base font-semibold text-panel-muted">of {{ student_count }} children</span></p>
-    <p class="mt-1 text-[13px] text-panel-muted">Parents find {{ school.name|default:"the school" }}, confirm their child with the last digits of the number on file, and report their transfers.</p>
+  <section class="page-hero" aria-label="Parent payments">
+    <p class="page-hero-label">Reported by parents, waiting for a check</p>
+    <p class="page-hero-figure">{{ waiting_total|naira }} <span class="text-base font-semibold text-panel-muted">&middot; {{ waiting_count }} payment{{ waiting_count|pluralize }}</span></p>
+    <p class="mt-1 text-[13px] text-panel-muted">Parents pick {{ school.name|default:"the school" }}, type their child's pay code from the fee slip, and transfer to your account with the code in the narration. No parent account or sign-in.</p>
   </section>
 
   {% if school and not school.has_bank_account %}
@@ -47,11 +47,11 @@ parents have reported that waits for a check, and the payment rule.
     <h2 id="share-heading" class="card-heading">Share with parents</h2>
     <dl class="space-y-3 text-sm">
       <div>
-        <dt class="row-meta mt-0">The parent app</dt>
+        <dt class="row-meta mt-0">Pay school fees</dt>
         <dd class="numeric break-all font-bold text-ink-900">{{ parents_url }}</dd>
       </div>
       <div>
-        <dt class="row-meta mt-0">Anyone paying with a pay code, no sign-in</dt>
+        <dt class="row-meta mt-0">Straight to typing a pay code</dt>
         <dd class="numeric break-all font-bold text-ink-900">{{ paycode_url }}</dd>
       </div>
     </dl>
@@ -59,29 +59,12 @@ parents have reported that waits for a check, and the payment rule.
 
   <section class="card p-4" aria-labelledby="rules-heading">
     <h2 id="rules-heading" class="card-heading">Payment rules</h2>
-    <p class="text-sm text-ink-600">When a parent pays part of what several children owe, this decides each child's share. Parents only type an amount. A single child can be paid more than they owe; the extra is their credit.</p>
-    {% if can_manage %}
-      <form method="post" class="mt-4 space-y-2.5">
-        {% csrf_token %}
-        <fieldset class="space-y-2.5">
-          <legend class="sr-only">Between children</legend>
-          {% for rule in rules %}
-            <label class="pick-row">
-              <input type="radio" name="split_rule" value="{{ rule.value }}" {% if rule.checked %}checked{% endif %}>
-              <span class="pick-dot" aria-hidden="true"></span>
-              <span class="min-w-0 flex-1">
-                <span class="row-title">{{ rule.label }}</span>
-                <span class="row-meta">{{ rule.hint }}</span>
-              </span>
-            </label>
-          {% endfor %}
-        </fieldset>
-        <button type="submit" class="btn btn-primary">Save rules</button>
-      </form>
-    {% else %}
-      {% for rule in rules %}{% if rule.checked %}<p class="mt-3 text-sm"><b>{{ rule.label }}.</b> {{ rule.hint }}</p>{% endif %}{% endfor %}
-      <p class="mt-1 text-xs text-ink-600">The school owner sets this.</p>
-    {% endif %}
+    <ul class="mt-1 list-disc space-y-1.5 pl-5 text-sm text-ink-600">
+      <li>Parents may pay part of what is owed, never more than the balance.</li>
+      <li>A part payment settles earlier terms first, then this term's fees in the order they are listed on the class's fee structure. {% url 'fees:structure_list' as fees_url %}{% if fees_url in nav_hrefs %}<a href="{{ fees_url }}" class="font-semibold text-ink-900 underline">Change the order on Fees</a>.{% endif %}</li>
+      <li>A part payment for brothers and sisters is shared in proportion to what each owes.</li>
+      <li>Nothing counts until you find the transfer in the school account and confirm it.</li>
+    </ul>
   </section>
 </div>
 {% endblock %}

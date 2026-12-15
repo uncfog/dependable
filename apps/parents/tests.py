@@ -1,20 +1,21 @@
-"""The parent app, end to end: sign in, find, confirm, pay, and the bursar's check."""
+"""The parent pay flow: pick the school, type the pay code, pay, the receipt, and
+the bursar's check. Also the payment maths (part payments, the proportional family
+split, the school's fee order), pay-code matching and the rate limits."""
 
 from __future__ import annotations
 
-from datetime import timedelta
 from decimal import Decimal
+from html import unescape
 from types import SimpleNamespace
-from unittest import mock
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.models import User
 from apps.academics.models import Class, Level
+from apps.accounts.models import User
 from apps.core.roles import Role
 from apps.fees.models import FeeComponent, FeeStructure, Term, TermSequence
 from apps.notifications.models import Notification
@@ -23,18 +24,26 @@ from apps.payments.models import Payment, PaymentSource, PaymentStatus
 from apps.schools.models import Branch, School, SchoolModule
 from apps.students.models import Sex, Student
 
-from apps.core.ratelimit import DIRECTORY_ASK_CLIENT
-from apps.directory.models import DirectoryInterest, DirectorySchool
-
-from . import services
-from .models import ParentAccount, ParentAppSettings, ParentLink, ParentPayment, SplitRule
+from . import matching, services, views
+from .models import (
+    CODE_ALPHABET,
+    LEGACY_CODE_LENGTH,
+    PAY_CODE_LENGTH,
+    ParentPayment,
+    PayCode,
+    new_pay_code_body,
+)
 
 D = Decimal
-CODE = 123456
 
 
 def child(pk, owed):
     return allocation.SplitChild(student=SimpleNamespace(pk=pk, full_name=f"C{pk}"), owed=D(owed))
+
+
+# ===========================================================================
+# Payment maths, with no database
+# ===========================================================================
 
 
 class ProportionalSplitTests(SimpleTestCase):
@@ -53,6 +62,132 @@ class ProportionalSplitTests(SimpleTestCase):
         self.assertEqual(shares, {1: D("10000"), 2: D("20000")})
 
 
+class FeeOrderTests(SimpleTestCase):
+    """The school sets the order fees are paid in; a part payment fills them in turn."""
+
+    ITEMS = [("School fees", D("100000")), ("Books", D("30000")), ("Uniform", D("20000"))]
+
+    def states(self, lines):
+        return [(line.name, line.state, line.after) for line in lines]
+
+    def test_a_part_payment_settles_the_first_items_first(self):
+        lines = services.order_fees(self.ITEMS, already=D("0"), paying=D("115000"))
+        self.assertEqual(self.states(lines), [
+            ("School fees", "now", D("100000")),
+            ("Books", "part", D("15000")),
+            ("Uniform", "due", D("0")),
+        ])
+        self.assertEqual(lines[1].this_payment, D("15000"))
+
+    def test_money_already_paid_counts_first(self):
+        lines = services.order_fees(self.ITEMS, already=D("100000"), paying=D("40000"))
+        self.assertEqual(self.states(lines), [
+            ("School fees", "paid", D("100000")),
+            ("Books", "now", D("30000")),
+            ("Uniform", "part", D("10000")),
+        ])
+
+    def test_never_more_than_an_item_and_zero_items_are_skipped(self):
+        lines = services.order_fees(
+            [("Tuition", D("50")), ("Nothing", D("0"))], already=D("0"), paying=D("80"),
+        )
+        self.assertEqual(self.states(lines), [("Tuition", "now", D("50"))])
+
+    def fake_child(self, *, arrears="0", adjustment="0", paid="0", pending="0"):
+        position = SimpleNamespace(
+            arrears=D(arrears), adjustment=D(adjustment), paid=D(paid),
+        )
+        components = [SimpleNamespace(name=n, amount=a) for n, a in self.ITEMS]
+        return SimpleNamespace(position=position, components=components, pending=D(pending))
+
+    def test_earlier_terms_come_before_this_terms_items(self):
+        items = services.fee_items(self.fake_child(arrears="5000"))
+        self.assertEqual(items[0], ("Owed from earlier terms", D("5000")))
+        self.assertEqual([name for name, _ in items[1:]], ["School fees", "Books", "Uniform"])
+
+    def test_a_discount_comes_off_the_last_items(self):
+        items = services.fee_items(self.fake_child(adjustment="-25000"))
+        self.assertEqual(items, [("School fees", D("100000")), ("Books", D("25000"))])
+
+    def test_extra_charges_come_last(self):
+        items = services.fee_items(self.fake_child(adjustment="7000"))
+        self.assertEqual(items[-1], ("Extra charges", D("7000")))
+
+    def test_money_waiting_for_a_check_counts_as_on_its_way(self):
+        lines = services.fee_lines(self.fake_child(paid="90000", pending="10000"), D("5000"))
+        self.assertEqual(lines[0].state, "paid")
+        self.assertEqual(lines[1].after, D("5000"))
+
+
+class PayCodeFormatTests(SimpleTestCase):
+    def test_new_codes_are_seven_characters_never_starting_cd(self):
+        for _ in range(300):
+            body = new_pay_code_body()
+            self.assertEqual(len(body), PAY_CODE_LENGTH)
+            self.assertFalse(body.startswith("CD"))
+            self.assertTrue(set(body) <= set(CODE_ALPHABET))
+
+    def test_codes_are_random_not_a_sequence(self):
+        bodies = {new_pay_code_body() for _ in range(200)}
+        self.assertEqual(len(bodies), 200)
+
+    def test_case_spaces_dashes_and_the_prefix_are_ignored(self):
+        for typed in ("CD-4F7K2XQ", "cd-4f7k2xq", "cd 4f7k 2xq", "4F7K-2XQ", " 4f7k2xq ", "CD.4F7K2XQ"):
+            with self.subTest(typed=typed):
+                self.assertEqual(services.normalise_code(typed), "CD-4F7K2XQ")
+
+    def test_older_five_character_codes_still_read(self):
+        self.assertEqual(services.normalise_code("cd-4f7k2"), "CD-4F7K2")
+        self.assertEqual(services.normalise_code("4F7K2"), "CD-4F7K2")
+        # An old code that itself starts "CD", typed with or without its prefix.
+        self.assertEqual(services.normalise_code("CDK7M"), "CD-CDK7M")
+        self.assertEqual(services.normalise_code("cd cdk7m"), "CD-CDK7M")
+
+    def test_wrong_lengths_read_as_nothing(self):
+        for typed in ("", "ABC", "CD-ABCDEFGHIJ", "123456"):
+            with self.subTest(typed=typed):
+                self.assertEqual(services.normalise_code(typed), "")
+        self.assertEqual(LEGACY_CODE_LENGTH, 5)
+
+
+class ReceiptWordingTests(SimpleTestCase):
+    WORDS = {"term": "First term", "session": "2026/2027"}
+
+    def wording(self, status, cleared, names=("Ada Eze",)):
+        return views.receipt_wording(
+            status=status, names=list(names), amount=D("50000"), words=self.WORDS, cleared=cleared,
+        )
+
+    def test_confirmed_full_payment_uses_the_owners_words(self):
+        self.assertEqual(self.wording("confirmed", True), (
+            "Payment received",
+            "Ada Eze's first term fees for the 2026/2027 session are paid.",
+        ))
+
+    def test_pending_is_never_shown_as_received(self):
+        title, line = self.wording("pending", True)
+        self.assertEqual(title, "Transfer sent to the school")
+        self.assertEqual(
+            line, "Once the school confirms it, Ada Eze's first term fees for the 2026/2027 "
+                  "session are paid.",
+        )
+
+    def test_part_payment(self):
+        self.assertEqual(self.wording("confirmed", False), (
+            "Part payment received", "₦50,000 is recorded against Ada Eze's name.",
+        ))
+        self.assertEqual(self.wording("pending", False)[0], "Transfer sent to the school")
+
+    def test_two_children_and_a_void(self):
+        self.assertIn("Ada Eze and Tobi Eze's", self.wording("confirmed", True, ("Ada Eze", "Tobi Eze"))[1])
+        self.assertEqual(self.wording("void", True)[0], "The school couldn't find this transfer")
+
+
+# ===========================================================================
+# The flow
+# ===========================================================================
+
+
 class ParentAppTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -63,7 +198,6 @@ class ParentAppTestCase(TestCase):
             bank_verified_at=timezone.now(),
         )
         SchoolModule.all_objects.create(school=cls.school, key="parents", enabled=True)
-        cls.closed = School.all_objects.create(name="Grace Closed School")
         cls.branch = Branch.all_objects.create(school=cls.school, name="Main")
         cls.p4 = Class.all_objects.create(
             branch=cls.branch, name="Primary 4", level=Level.PRIMARY, year_in_level=4
@@ -77,470 +211,389 @@ class ParentAppTestCase(TestCase):
         FeeComponent.all_objects.create(
             fee_structure=structure, name="Books", amount=D("10000"), position=1
         )
-        cls.ejiro = cls.student("GH/1", "Ejiro", "Okafor", "Ngozi Okafor", "08031112345")
-        cls.chioma = cls.student("GH/2", "Chioma", "Okafor", "Ngozi Okafor", "0803 111 2345")
-        cls.other = cls.student("GH/3", "Ejiro", "Bello", "Musa Bello", "08099998888")
+        cls.ejiro = cls.student("GH/1", "Ejiro", "Okafor")
+        cls.chioma = cls.student("GH/2", "Chioma", "Okafor")
+        cls.other = cls.student("GH/3", "Tunde", "Bello")
         cls.bursar = User.objects.create_user(
             "gh.bursar", password="pw", role=Role.BURSAR, school=cls.school, branch=cls.branch
         )
         cls.owner = User.objects.create_user(
             "gh.owner", password="pw", role=Role.SCHOOL_OWNER, school=cls.school
         )
+        # Another school, with its own child and code.
+        cls.elsewhere = School.all_objects.create(
+            name="Hilltop College", bank_name="GTBank", bank_account_number="5555555555",
+            bank_verified_at=timezone.now(),
+        )
+        other_branch = Branch.all_objects.create(school=cls.elsewhere, name="Main")
+        other_class = Class.all_objects.create(
+            branch=other_branch, name="JSS 1", level=Level.JUNIOR_SECONDARY, year_in_level=1
+        )
+        cls.stranger = Student.all_objects.create(
+            branch=other_branch, school_class=other_class, admission_number="HC/1",
+            first_name="Amaka", last_name="Obi", sex=Sex.FEMALE,
+        )
 
     @classmethod
-    def student(cls, number, first, last, parent, phone):
+    def student(cls, number, first, last):
         return Student.all_objects.create(
             branch=cls.branch, school_class=cls.p4, admission_number=number,
             first_name=first, last_name=last, sex=Sex.FEMALE,
-            parent_name=parent, parent_phone=phone,
+            parent_name="Ngozi Okafor", parent_phone="08031112345",
         )
 
-    def sign_in(self, phone="08031112345"):
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": phone})
-        response = self.client.post(reverse("parents:signin"), {"code": str(CODE)})
-        self.assertEqual(response.status_code, 302)
-        return ParentAccount.objects.get(phone=phone.replace(" ", ""))
+    def code_of(self, student):
+        return services.pay_code_for(student)
 
-    def link_ejiro(self, phone="08031112345"):
-        parent = self.sign_in(phone)
-        self.client.post(
-            reverse("parents:find_child", args=[self.school.slug]),
-            {"parent_name": "Mrs Ngozi Okafor", "child_name": "Ejiro Okafor"},
+    def enter(self, student, school=None):
+        school = school or self.school
+        return self.client.post(
+            reverse("parents:school", args=[school.slug]), {"code": self.code_of(student)},
         )
-        self.client.post(
-            reverse("parents:confirm", args=[self.school.slug]), {"digit": ["3", "4", "5"]}
-        )
-        if phone != "08031112345":
-            # Tests signed in on another number want Ejiro on her own.
-            ParentLink.objects.filter(parent=parent, student=self.chioma).delete()
-        return parent
+
+    def pay(self, amount, name="Ngozi Okafor", phone="0803 111 2345", **extra):
+        return self.client.post(reverse("parents:pay"), {
+            "amount": amount, "payer_name": name, "payer_phone": phone, **extra,
+        })
 
 
-class BankVerificationTests(ParentAppTestCase):
-    """A school is listed and payable only once its bank account is verified."""
-
+class PickSchoolTests(ParentAppTestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
         cls.unverified = School.all_objects.create(
-            name="Grace Unverified College", town="Warri, Delta State",
-            bank_name="Zenith Bank", bank_account_number="0987654321",
-            bank_account_name="Grace Unverified College",
+            name="Grace Unverified College", bank_name="Zenith Bank",
+            bank_account_number="0987654321",
         )
-        SchoolModule.all_objects.create(school=cls.unverified, key="parents", enabled=True)
 
-    def test_an_unverified_school_is_listed_but_not_payable(self):
-        self.sign_in()
+    def test_real_schools_are_listed_and_searchable(self):
+        response = self.client.get(reverse("parents:find_school"))
+        self.assertContains(response, "Pick your child's school")
+        self.assertContains(response, reverse("parents:school", args=[self.school.slug]))
+        response = self.client.get(reverse("parents:find_school"), {"q": "hilltop"})
+        self.assertEqual(response.context["schools"], [self.elsewhere])
+
+    def test_an_unverified_school_is_listed_with_no_link_and_cannot_be_paid(self):
         response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
-        self.assertContains(response, "Grace Heritage Academy")
-        self.assertNotIn(self.unverified, response.context["schools"])
         self.assertIn(self.unverified, response.context["waiting_schools"])
-        self.assertNotIn(self.school, response.context["waiting_schools"])
+        self.assertNotContains(response, reverse("parents:school", args=[self.unverified.slug]))
+        self.assertEqual(
+            self.client.get(reverse("parents:school", args=[self.unverified.slug])).status_code, 404,
+        )
+
+    def test_no_match_shows_not_on_schoolcord_yet_with_whatsapp(self):
+        response = self.client.get(reverse("parents:find_school"), {"q": "zzz nowhere"})
+        self.assertTrue(response.context["not_found"])
         html = response.content.decode()
-        waiting = html.split("data-waiting-list", 1)[1].split("Can't find your school?", 1)[0]
-        waiting = waiting.split("Other schools", 1)[0]
-        self.assertIn("Grace Unverified College", waiting)
-        self.assertIn("Not taking payments yet", waiting)
-        self.assertNotIn("<a ", waiting)
-        self.assertNotIn("<form", waiting)
-        self.assertNotIn(reverse("parents:find_child", args=[self.unverified.slug]), html)
-        self.assertNotIn(self.unverified, services.schools_for_parents("grace"))
-
-    def test_an_unverified_school_cannot_be_paid(self):
-        self.assertFalse(services.school_takes_parents(self.unverified))
-        self.assertIsNone(services.school_by_slug(self.unverified.slug))
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_child", args=[self.unverified.slug]))
-        self.assertEqual(response.status_code, 404)
-
-    def test_on_by_default_but_still_unlisted_until_verified(self):
-        fresh = School.all_objects.create(name="Grace Fresh Academy")
-        self.assertFalse(SchoolModule.all_objects.filter(school=fresh).exists())
-        self.assertNotIn(fresh, services.schools_for_parents("grace"))
-        fresh.bank_verified_at = timezone.now()
-        fresh.save(update_fields=["bank_verified_at"])
-        self.assertIn(fresh, services.schools_for_parents("grace"))
-        self.assertTrue(services.school_takes_parents(fresh))
+        card = html[html.index("data-school-none"):]
+        self.assertNotIn("hidden", card[:card.index(">")])
+        self.assertIn("Not on SchoolCord yet?", card)
+        self.assertIn("https://wa.me/2348135513401", card)
 
     def test_a_school_that_switches_it_off_is_not_listed(self):
         SchoolModule.all_objects.filter(school=self.school, key="parents").update(enabled=False)
         self.assertNotIn(self.school, services.schools_for_parents("grace"))
 
-    def test_verifying_lists_it(self):
-        self.unverified.bank_verified_at = timezone.now()
-        self.unverified.save(update_fields=["bank_verified_at"])
-        self.assertIn(self.unverified, services.schools_for_parents("unverified"))
 
+class PayCodeEntryTests(ParentAppTestCase):
+    def test_nothing_about_any_child_shows_before_a_code(self):
+        html = self.client.get(reverse("parents:school", args=[self.school.slug])).content.decode()
+        for name in ("Ejiro", "Chioma", "Tunde", "Okafor", "Bello"):
+            self.assertNotIn(name, html)
+        self.assertIn("csrfmiddlewaretoken", html)
 
-class DirectoryTests(ParentAppTestCase):
-    """Schools not on SchoolCord show under Other schools, and can never be paid."""
+    def test_a_code_typed_any_way_opens_that_child_only(self):
+        code = self.code_of(self.ejiro).replace("-", " ").lower()
+        response = self.client.post(reverse("parents:school", args=[self.school.slug]), {"code": code})
+        self.assertRedirects(response, reverse("parents:pay"))
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        self.assertIn("Ejiro Okafor", html)
+        self.assertIn("Primary 4", html)
+        self.assertNotIn("Chioma", html)
+        self.assertNotIn("Tunde", html)
 
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        cls.entry = DirectorySchool.objects.create(
-            name="Grace Directory College", slug="grace-directory-college",
-            town="Sapele", state="Delta",
+    def test_a_wrong_code_says_so(self):
+        response = self.client.post(
+            reverse("parents:school", args=[self.school.slug]), {"code": "CD-ZZZZZZZ"},
         )
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(
+            "We couldn't find that code. Check your child's fee slip or ask the school office.",
+            unescape(response.content.decode()),
+        )
+
+    def test_another_schools_code_reads_as_wrong_and_says_nothing_of_it(self):
+        response = self.enter(self.stranger)
+        self.assertEqual(response.status_code, 404)
+        self.assertNotContains(response, "Amaka", status_code=404)
+        self.assertNotContains(response, "Hilltop", status_code=404)
+
+    def test_a_code_without_a_school_finds_its_school(self):
+        response = self.client.post(reverse("parents:paycode"), {"code": self.code_of(self.stranger)})
+        self.assertRedirects(response, reverse("parents:pay"))
+        self.assertContains(self.client.get(reverse("parents:pay")), "5555555555")
+
+    def test_a_code_at_an_unverified_school_says_why(self):
+        School.all_objects.filter(pk=self.elsewhere.pk).update(bank_verified_at=None)
+        response = self.client.post(reverse("parents:paycode"), {"code": self.code_of(self.stranger)})
+        self.assertContains(response, "not taking payments", status_code=409)
+
+    def test_a_child_who_left_is_not_found(self):
+        code = self.code_of(self.other)
+        Student.all_objects.filter(pk=self.other.pk).update(status="withdrawn")
+        response = self.client.post(reverse("parents:school", args=[self.school.slug]), {"code": code})
+        self.assertEqual(response.status_code, 404)
+
+
+class PayingTests(ParentAppTestCase):
+    def test_the_pay_screen_reads_the_schools_own_bank_details(self):
+        self.enter(self.ejiro)
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        for text in ("1234567890", "Zenith Bank", "Grace Heritage Academy", self.code_of(self.ejiro),
+                     "₦50,000", "First term", "2026/2027 session", "I've made the transfer",
+                     "Part payments are allowed. The school decides which fees are paid first."):
+            with self.subTest(text=text):
+                self.assertIn(text, html)
+        School.all_objects.filter(pk=self.school.pk).update(bank_account_number="1111111111")
+        self.assertContains(self.client.get(reverse("parents:pay")), "1111111111")
+
+    def test_paying_in_full_waits_for_the_bursar_then_counts(self):
+        self.enter(self.ejiro)
+        response = self.pay("50000")
+        report = ParentPayment.objects.get()
+        self.assertRedirects(response, reverse("parents:receipt", args=[report.reference]))
+        payment = report.child_payments().get()
+        self.assertEqual(
+            (payment.amount, payment.status, payment.source, payment.reference),
+            (D("50000"), PaymentStatus.PENDING, PaymentSource.PARENT, self.code_of(self.ejiro)),
+        )
+        self.assertEqual((report.payer_name, report.payer_phone), ("Ngozi Okafor", "08031112345"))
+
+        receipt = self.client.get(response.url).content.decode()
+        self.assertIn("Transfer sent to the school", receipt)
+        self.assertNotIn("Payment received", receipt)
+
+        # The bursar is told who sent what, to whose account, for whom.
+        titles = [n.title for n in Notification.objects.filter(recipient=self.bursar)]
+        self.assertIn(
+            "Ngozi Okafor sent ₦50,000 to Grace Heritage Academy's account for Ejiro Okafor", titles,
+        )
+
+        payment.confirm(by=self.bursar)
+        receipt = unescape(self.client.get(response.url).content.decode())
+        self.assertIn("Payment received", receipt)
+        self.assertIn("Ejiro Okafor's first term fees for the 2026/2027 session are paid.", receipt)
+
+    def test_a_part_payment_settles_the_schools_first_items(self):
+        self.enter(self.ejiro)
+        response = self.pay("45000")
+        receipt = self.client.get(response.url)
+        self.assertContains(receipt, "Once the school confirms it, ₦45,000 is recorded")
+        lines = receipt.context["rows"][0]["lines"]
+        self.assertEqual([(line.name, line.after) for line in lines],
+                         [("Tuition", D("40000")), ("Books", D("5000"))])
+
+    def test_amounts_are_checked_on_the_server(self):
+        self.enter(self.ejiro)
+        for amount, message in (("0", "Enter an amount to pay."),
+                                ("", "Enter an amount to pay."),
+                                ("-500", "Enter an amount to pay."),
+                                ("50001", "Enter an amount between ₦1 and ₦50,000.")):
+            with self.subTest(amount=amount):
+                response = self.pay(amount)
+                self.assertContains(response, message, status_code=400)
+        self.assertFalse(ParentPayment.objects.exists())
+
+    def test_money_waiting_for_a_check_lowers_what_can_be_paid(self):
+        self.enter(self.ejiro)
+        self.pay("30000")
+        self.enter(self.ejiro)
+        response = self.pay("30000")
+        self.assertContains(response, "Enter an amount between ₦1 and ₦20,000.", status_code=400)
+
+    def test_name_and_phone_are_needed(self):
+        self.enter(self.ejiro)
+        self.assertContains(self.pay("100", name=""), "Enter your name and phone number", status_code=400)
+        self.assertContains(self.pay("100", phone="12"), "Enter a Nigerian phone number", status_code=400)
+        self.assertFalse(ParentPayment.objects.exists())
+
+    def test_a_family_pays_together_split_in_proportion(self):
+        Payment.all_objects.create(
+            student=self.chioma, term=self.term, amount=D("30000"),
+            date_paid=timezone.localdate(), status=PaymentStatus.CONFIRMED,
+        )
+        self.enter(self.ejiro)
+        response = self.client.post(reverse("parents:pay"), {"action": "add"})
+        self.assertRedirects(response, reverse("parents:school", args=[self.school.slug]))
+        self.enter(self.chioma)
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        self.assertIn("Ejiro Okafor", html)
+        self.assertIn("Chioma Okafor", html)
+        self.assertIn("PP-", html)  # one reference for the one transfer
+
+        # Owed: Ejiro 50,000, Chioma 20,000. Pay 35,000: 25,000 and 10,000.
+        response = self.pay("35000")
+        report = ParentPayment.objects.get()
+        shares = {p.student_id: p.amount for p in report.child_payments()}
+        self.assertEqual(shares, {self.ejiro.pk: D("25000"), self.chioma.pk: D("10000")})
+        self.assertTrue(report.reference.startswith("PP-"))
+        self.assertTrue(report.is_part)
+
+    def test_a_family_cannot_pay_more_than_they_owe_together(self):
+        self.enter(self.ejiro)
+        self.enter(self.chioma)
+        self.assertContains(self.pay("100001"), "between ₦1 and ₦100,000", status_code=400)
+
+    def test_a_child_can_be_taken_off_the_list(self):
+        self.enter(self.ejiro)
+        self.enter(self.chioma)
+        self.client.post(reverse("parents:pay"), {"action": f"remove:{self.chioma.pk}"})
+        self.assertNotContains(self.client.get(reverse("parents:pay")), "Chioma")
+
+    def test_a_code_from_another_school_starts_a_new_list(self):
+        self.enter(self.ejiro)
+        self.client.post(reverse("parents:paycode"), {"code": self.code_of(self.stranger)})
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        self.assertIn("Amaka Obi", html)
+        self.assertNotIn("Ejiro", html)
+
+    def test_a_slip_is_kept_and_a_bad_one_refused(self):
+        self.enter(self.ejiro)
+        bad = SimpleUploadedFile("x.exe", b"MZ", content_type="application/octet-stream")
+        self.assertEqual(self.pay("100", slip=bad).status_code, 400)
+        png = SimpleUploadedFile("slip.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64, content_type="image/png")
+        self.pay("100", slip=png)
+        self.assertTrue(ParentPayment.objects.get().child_payments().get().receipt)
+
+    def test_a_receipt_is_only_for_whoever_paid(self):
+        self.enter(self.ejiro)
+        response = self.pay("100")
+        self.assertEqual(Client().get(response.url).status_code, 404)
+
+    def test_a_voided_payment_shows_on_the_receipt(self):
+        self.enter(self.ejiro)
+        response = self.pay("100")
+        report = ParentPayment.objects.get()
+        Payment.all_objects.filter(parent_reports=report).update(status=PaymentStatus.VOID)
+        self.assertIn("couldn't find this transfer",
+                      unescape(self.client.get(response.url).content.decode()))
+
+    def test_forms_need_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(reverse("parents:school", args=[self.school.slug]),
+                               {"code": self.code_of(self.ejiro)})
+        self.assertEqual(response.status_code, 403)
+        response = client.post(reverse("parents:pay"), {"amount": "1"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_the_pay_page_with_no_codes_goes_back(self):
+        self.assertRedirects(self.client.get(reverse("parents:pay")), reverse("parents:find_school"))
+
+
+@override_settings(RATE_LIMITS_ENABLED=True)
+class RateLimitTests(ParentAppTestCase):
+    def setUp(self):
+        cache.clear()
 
     def tearDown(self):
         cache.clear()
 
-    def test_a_directory_school_cannot_be_paid(self):
-        self.assertIsNone(services.school_by_slug(self.entry.slug))
-        self.link_ejiro()
-        for name in ("find_child", "confirm", "fees"):
-            response = self.client.get(reverse(f"parents:{name}", args=[self.entry.slug]))
-            self.assertIn(response.status_code, (302, 404), name)
-            self.assertNotEqual(response.status_code, 200, name)
-        response = self.client.get(reverse("parents:find_child", args=[self.entry.slug]))
-        self.assertEqual(response.status_code, 404)
+    def wrong(self, client=None, ip="10.0.0.1"):
+        client = client or self.client
+        return client.post(reverse("parents:school", args=[self.school.slug]),
+                           {"code": "CD-ZZZZZZZ"}, REMOTE_ADDR=ip)
 
-    def test_a_directory_school_is_listed_apart_with_no_pay_button(self):
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
-        self.assertEqual(response.context["directory_schools"], [self.entry])
-        self.assertNotIn(self.entry, response.context["schools"])
-        html = response.content.decode()
-        self.assertIn("Schools on SchoolCord take payments here.", html)
-        self.assertNotIn("Only schools verified by", html)
-        self.assertIn("Other schools", html)
-        # The Other schools list, up to the "Can't find your school?" card.
-        section = html.split("data-directory-list", 1)[1].split("Can't find your school?", 1)[0]
-        self.assertIn("Not on SchoolCord yet", section)
-        self.assertIn("Ask this school to join", section)
-        self.assertIn(reverse("parents:ask_to_join", args=[self.entry.slug]), section)
-        self.assertNotIn(reverse("parents:find_child", args=[self.entry.slug]), html)
-        self.assertNotIn("/parents/pay/", section)
-        self.assertNotIn(">Pay", section)
+    def test_one_visit_gets_ten_tries_then_waits(self):
+        for _ in range(10):
+            self.assertEqual(self.wrong().status_code, 404)
+        self.assertEqual(self.wrong().status_code, 429)
+        # Even a right code is refused while the visit is blocked.
+        self.assertEqual(self.enter(self.ejiro).status_code, 429)
 
-    def test_the_directory_shows_before_any_search(self):
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_school"))
-        self.assertEqual(response.context["directory_schools"], [self.entry])
-        self.assertContains(response, "Other schools")
-        self.assertContains(response, "Ask this school to join")
+    def test_one_address_gets_thirty_tries_across_visits(self):
+        for _ in range(30):
+            self.assertEqual(self.wrong(client=Client()).status_code, 404)
+        self.assertEqual(self.wrong(client=Client()).status_code, 429)
+        self.assertEqual(self.wrong(client=Client(), ip="10.0.0.2").status_code, 404)
 
-    def test_a_linked_directory_school_is_not_shown_twice(self):
-        self.entry.school = self.school
-        self.entry.save()
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
-        self.assertEqual(response.context["directory_schools"], [])
+    def test_once_a_phone_is_given_it_is_counted_too(self):
+        phone = "08031112345"
+        self.enter(self.ejiro)
+        self.client.post(reverse("parents:pay"), {"action": "add", "payer_name": "N", "payer_phone": phone})
+        from . import signin
 
-    def test_a_join_request_stores_no_parent_details(self):
-        parent = self.sign_in()
-        response = self.client.post(
-            reverse("parents:ask_to_join", args=[self.entry.slug]), {"q": "grace"}
-        )
-        self.assertRedirects(
-            response, reverse("parents:find_school") + "?q=grace", fetch_redirect_response=False
-        )
-        interest = DirectoryInterest.objects.get()
-        self.assertEqual(interest.school, self.entry)
-        self.assertEqual(
-            {f.name for f in DirectoryInterest._meta.concrete_fields}, {"id", "school", "created_at"}
-        )
-        row = DirectoryInterest.objects.values().get()
-        self.assertEqual(set(row), {"id", "school_id", "created_at"})
-        self.assertNotIn(parent.phone, " ".join(str(v) for v in row.values()))
+        for _ in range(15):
+            signin.PAYCODE_PHONE.hit(phone)
+        self.assertEqual(self.wrong(ip="10.9.9.9").status_code, 429)
 
-    def test_join_requests_need_a_parent_and_a_post(self):
-        url = reverse("parents:ask_to_join", args=[self.entry.slug])
-        self.assertEqual(self.client.post(url).status_code, 302)
-        self.assertFalse(DirectoryInterest.objects.exists())
-        self.sign_in()
-        self.assertEqual(self.client.get(url).status_code, 405)
-        self.entry.school = self.school
-        self.entry.save()
-        self.assertEqual(self.client.post(url).status_code, 404)
+    def test_reports_are_limited_per_phone(self):
+        from . import signin
 
-    @override_settings(RATE_LIMITS_ENABLED=True)
-    def test_join_requests_are_rate_limited(self):
-        self.sign_in()
-        url = reverse("parents:ask_to_join", args=[self.entry.slug])
-        self.client.post(url)
-        self.client.post(url)
-        # One parent counts once a day for each school.
-        self.assertEqual(DirectoryInterest.objects.count(), 1)
-        for _ in range(DIRECTORY_ASK_CLIENT.limit):
-            self.client.post(url)
-        self.assertTrue(DIRECTORY_ASK_CLIENT.is_exhausted("127.0.0.1"))
+        self.enter(self.ejiro)
+        for _ in range(10):
+            signin.REPORT_PHONE.hit("08031112345")
+        self.assertContains(self.pay("100"), "Too many payments", status_code=429)
 
 
-class SignInTests(ParentAppTestCase):
-    def test_a_parent_signs_in_with_the_code_texted_to_them(self):
-        parent = self.sign_in()
-        self.assertEqual(self.client.session["parent_account_id"], parent.pk)
-
-    def test_a_wrong_code_is_refused(self):
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        response = self.client.post(reverse("parents:signin"), {"code": "000000"})
-        self.assertEqual(response.status_code, 400)
-        self.assertNotIn("parent_account_id", self.client.session)
-
-    def test_parent_pages_need_a_parent(self):
-        response = self.client.get(reverse("parents:home"))
-        self.assertRedirects(
-            response, f"{reverse('parents:signin')}?next={reverse('parents:home')}",
-            fetch_redirect_response=False,
-        )
-
-    def test_a_parent_is_never_a_member_of_staff(self):
-        self.sign_in()
-        response = self.client.get(reverse("payments:index"))
-        self.assertEqual(response.status_code, 302)
+class OldAddressTests(ParentAppTestCase):
+    def test_old_parent_paths_redirect_to_the_new_flow(self):
+        find = reverse("parents:find_school")
+        school = reverse("parents:school", args=[self.school.slug])
+        for path, target in (
+            ("/parents/", find),
+            ("/parents/sign-in/", find),
+            ("/parents/home/", find),
+            ("/parents/sign-out/", find),
+            (f"/parents/schools/{self.school.slug}/confirm/", school),
+            (f"/parents/pay/{self.school.slug}/", school),
+            ("/parents/pay/method/", reverse("parents:pay")),
+            ("/parents/pay/transfer/", reverse("parents:pay")),
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, target)
 
 
-class FindAndConfirmTests(ParentAppTestCase):
-    def test_only_schools_with_the_parent_app_are_listed(self):
-        # The parent app is on by default; this school has switched it off.
-        SchoolModule.all_objects.create(school=self.closed, key="parents", enabled=False)
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
-        self.assertContains(response, "Grace Heritage Academy")
-        self.assertNotContains(response, "Grace Closed School")
-        self.assertEqual(
-            self.client.get(reverse("parents:find_child", args=[self.closed.slug])).status_code, 404
-        )
+class MatchingTests(ParentAppTestCase):
+    def test_a_pay_code_is_found_in_a_mangled_narration(self):
+        code = self.code_of(self.ejiro)
+        narration = f"TRF FRM NGOZI/{code.replace('-', '').lower()} school fees"
+        match = matching.match_narration(self.school, narration)
+        self.assertEqual(match.pay_code.student, self.ejiro)
 
-    def test_the_parent_name_must_match_the_record(self):
-        self.sign_in()
-        response = self.client.post(
-            reverse("parents:find_child", args=[self.school.slug]),
-            {"parent_name": "Somebody Else", "child_name": "Ejiro Okafor"},
-        )
-        self.assertEqual(response.status_code, 404)
-        self.assertNotContains(response, "Primary 4", status_code=404)
-
-    def test_wrong_digits_link_nothing(self):
-        self.sign_in("08070000000")
-        self.client.post(
-            reverse("parents:find_child", args=[self.school.slug]),
-            {"parent_name": "Ngozi Okafor", "child_name": "Okafor Ejiro"},
-        )
-        response = self.client.post(
-            reverse("parents:confirm", args=[self.school.slug]), {"digit": ["9", "9", "9"]}
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(ParentLink.objects.exists())
-
-    def test_confirming_links_the_child_and_their_siblings_on_the_same_number(self):
-        parent = self.link_ejiro()
-        linked = set(parent.active_links().values_list("student_id", flat=True))
-        self.assertEqual(linked, {self.ejiro.pk, self.chioma.pk})
-        response = self.client.get(reverse("parents:home"))
-        self.assertContains(response, "Total outstanding for 2 children")
-        self.assertContains(response, "₦100,000")
-        self.assertNotContains(response, "Bello")
-
-    def test_siblings_follow_the_number_on_file_not_the_one_typed(self):
-        parent = self.sign_in("08070000000")
-        self.client.post(
-            reverse("parents:find_child", args=[self.school.slug]),
-            {"parent_name": "Ngozi Okafor", "child_name": "Ejiro Okafor"},
-        )
-        self.client.post(reverse("parents:confirm", args=[self.school.slug]), {"digits": "345"})
-        linked = set(parent.active_links().values_list("student_id", flat=True))
-        self.assertEqual(linked, {self.ejiro.pk, self.chioma.pk})
-
-
-class ShownCodeTests(ParentAppTestCase):
-    def test_the_code_is_shown_on_screen_and_nothing_is_sent(self):
-        with mock.patch("apps.messaging.providers.get_provider") as provider:
-            with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-                response = self.client.post(
-                    reverse("parents:signin"), {"phone": "08031112345"}, follow=True
-                )
-        provider.assert_not_called()
-        self.assertContains(response, "Your SchoolCord code")
-        self.assertContains(response, str(CODE))
-        self.assertNotContains(response, "SMS")
-
-    def test_a_number_alone_never_opens_an_accounts_children(self):
-        self.link_ejiro()
-        # Someone else, on another phone, types the same number and the shown code.
-        stranger = self.client_class()
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            stranger.post(reverse("parents:signin"), {"phone": "08031112345"})
-        stranger.post(reverse("parents:signin"), {"code": str(CODE)})
-        self.assertRedirects(stranger.get(reverse("parents:home")),
-                             reverse("parents:find_school"), fetch_redirect_response=False)
-        self.assertContains(stranger.get(reverse("parents:find_school")),
-                            "find one of them and confirm")
-        self.assertEqual(
-            stranger.get(reverse("parents:fees", args=[self.school.slug])).status_code, 404
-        )
-        # The parent's own phone still sees them.
-        self.assertContains(self.client.get(reverse("parents:home")), "Ejiro")
-
-    def test_a_new_phone_sees_the_children_after_confirming_one(self):
-        self.link_ejiro()
-        self.client.post(reverse("parents:signout"))
-        self.client.cookies.pop("sc_parent_device", None)
-        self.link_ejiro()
-        response = self.client.get(reverse("parents:home"))
-        self.assertContains(response, "Ejiro")
-        self.assertContains(response, "Chioma")
-
-    def test_signing_out_keeps_this_phone_trusted(self):
-        self.link_ejiro()
-        self.client.post(reverse("parents:signout"))
-        self.sign_in()
-        self.assertContains(self.client.get(reverse("parents:home")), "Ejiro")
-
-    def test_a_tampered_device_cookie_is_ignored(self):
-        self.link_ejiro()
-        self.client.cookies["sc_parent_device"] = "1:forged"
-        self.assertEqual(self.client.get(reverse("parents:home")).status_code, 302)
-
-    def test_the_receipt_can_be_shared_on_whatsapp(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        response = self.client.post(reverse("parents:transfer"), {}, follow=True)
-        self.assertContains(response, "Share on WhatsApp")
-        self.assertContains(response, "https://wa.me/?text=SchoolCord%20receipt%20PP-")
-        self.assertContains(response, "Ejiro")
-
-
-class PayingTests(ParentAppTestCase):
-    def test_paying_in_full_waits_for_the_bursar_then_counts(self):
-        self.link_ejiro("08070000000")
-        response = self.client.get(reverse("parents:fees", args=[self.school.slug]))
-        self.assertContains(response, "Tuition")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        response = self.client.get(reverse("parents:transfer"))
-        self.assertContains(response, "1234567890")
-        code = services.pay_code_for(self.ejiro)
-        self.assertContains(response, code)
-        response = self.client.post(reverse("parents:transfer"), {"date_paid": ""})
+    def test_a_family_reference_is_found(self):
+        self.enter(self.ejiro)
+        self.enter(self.chioma)
+        self.pay("100")
         report = ParentPayment.objects.get()
-        self.assertRedirects(response, reverse("parents:receipt", args=[report.reference]))
+        match = matching.match_narration(self.school, f"fees {report.reference.replace('-', ' ')}")
+        self.assertEqual(match.report, report)
 
-        payment = report.child_payments().get()
-        self.assertEqual(payment.amount, D("50000"))
-        self.assertEqual(payment.status, PaymentStatus.PENDING)
-        self.assertEqual(payment.source, PaymentSource.PARENT)
-        self.assertEqual(payment.reference, code)
-        self.assertContains(self.client.get(response.url), "will confirm it")
+    def test_another_schools_code_or_nothing_matches_nothing(self):
+        self.assertIsNone(matching.match_narration(self.school, self.code_of(self.stranger)))
+        self.assertIsNone(matching.match_narration(self.school, "school fees"))
+        self.assertIsNone(matching.match_narration(self.school, ""))
 
-        # The bursar sees it in Pending receipts, and is told who sent it.
-        bursar = self.client_class()
-        bursar.force_login(self.bursar)
-        self.assertContains(bursar.get(reverse("payments:pending")), "From the parent app")
-        bodies = [n.body for n in Notification.objects.filter(recipient=self.bursar)]
-        self.assertTrue(any("says they transferred it" in body for body in bodies), bodies)
+    def test_the_narration_is_the_code_for_one_child(self):
+        narration = matching.narration_for([self.ejiro])
+        self.assertEqual((narration.text, narration.kind), (self.code_of(self.ejiro), "pay_code"))
 
-        payment.confirm(by=self.bursar)
-        self.assertContains(self.client.get(response.url), "fees are paid")
 
-    def test_part_payment_for_several_children_follows_the_school_rule(self):
-        Payment.all_objects.create(
-            student=self.chioma, term=self.term, amount=D("20000"),
-            status=PaymentStatus.CONFIRMED,
-        )
-        self.link_ejiro()
-        self.client.post(
-            reverse("parents:fees", args=[self.school.slug]),
-            {"mode": "part", "amount": "40,000"},
-        )
-        self.client.post(reverse("parents:method"), {"method": "transfer"})
-        self.client.post(reverse("parents:transfer"), {})
-        shares = {
-            p.student_id: p.amount
-            for p in ParentPayment.objects.get().child_payments()
-        }
-        self.assertEqual(shares, {self.ejiro.pk: D("25000"), self.chioma.pk: D("15000")})
+class PayCodeStorageTests(ParentAppTestCase):
+    def test_codes_are_unique_and_kept(self):
+        first = self.code_of(self.ejiro)
+        self.assertEqual(self.code_of(self.ejiro), first)
+        self.assertRegex(first, r"^CD-[23456789A-HJ-NP-Z]{7}$")
+        self.assertNotEqual(first, self.code_of(self.chioma))
+        self.assertEqual(PayCode.objects.count(), 2)
 
-    def test_shares_are_whole_naira_and_add_up(self):
-        Payment.all_objects.create(
-            student=self.chioma, term=self.term, amount=D("20000"),
-            status=PaymentStatus.CONFIRMED,
-        )
-        children = services.balances([self.ejiro, self.chioma])
-        shares = services.plan_shares(self.school, children, D("10001"), part=True)
-        self.assertEqual(shares, {self.ejiro.pk: D("6251"), self.chioma.pk: D("3750")})
-
-    def test_equal_rule(self):
-        ParentAppSettings.objects.create(school=self.school, split_rule=SplitRule.EQUAL)
-        self.link_ejiro()
-        self.client.post(
-            reverse("parents:fees", args=[self.school.slug]), {"mode": "part", "amount": "30000"},
-        )
-        self.client.post(reverse("parents:transfer"), {})
-        amounts = sorted(p.amount for p in ParentPayment.objects.get().child_payments())
-        self.assertEqual(amounts, [D("15000"), D("15000")])
-
-    def test_several_children_cannot_be_paid_more_than_they_owe_together(self):
-        self.link_ejiro()
+    def test_an_older_five_character_code_still_works(self):
+        PayCode.objects.create(student=self.other, code="CD-4F7K2")
         response = self.client.post(
-            reverse("parents:fees", args=[self.school.slug]), {"mode": "part", "amount": "500000"},
+            reverse("parents:school", args=[self.school.slug]), {"code": "cd 4f7k2"},
         )
-        self.assertEqual(response.status_code, 400)
-        self.assertNotIn("parent_draft", self.client.session)
-
-    def test_a_slip_is_kept_with_the_payment(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        slip = SimpleUploadedFile("slip.pdf", b"%PDF-1.4 test", content_type="application/pdf")
-        self.client.post(reverse("parents:transfer"), {"slip": slip})
-        self.assertTrue(ParentPayment.objects.get().child_payments().get().has_attachment)
-
-    def test_a_receipt_is_only_for_whoever_paid(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        self.client.post(reverse("parents:transfer"), {})
-        url = reverse("parents:receipt", args=[ParentPayment.objects.get().reference])
-        self.assertEqual(self.client_class().get(url).status_code, 404)
-
-    def test_a_school_never_linked_is_not_payable(self):
-        self.sign_in()
-        response = self.client.get(reverse("parents:fees", args=[self.school.slug]))
-        self.assertEqual(response.status_code, 404)
-
-
-class PayCodeTests(ParentAppTestCase):
-    def test_anyone_can_pay_with_a_code_and_sees_only_the_first_name(self):
-        code = services.pay_code_for(self.ejiro)
-        response = self.client.post(reverse("parents:paycode"), {"code": code.lower()}, follow=True)
-        self.assertContains(response, "Ejiro")
-        self.assertNotContains(response, "Okafor")
-        self.client.post(reverse("parents:paycode"), {"continue": "1", "amount": "20000"})
-        response = self.client.post(reverse("parents:transfer"), {})
-        self.assertEqual(response.status_code, 400)  # the payer's name is needed
-        response = self.client.post(reverse("parents:transfer"), {"payer_name": "Uncle Tunde"})
-        report = ParentPayment.objects.get()
-        self.assertTrue(report.via_code)
-        self.assertTrue(report.is_part)
-        self.assertEqual(report.child_payments().get().amount, D("20000"))
-        self.assertEqual(self.client.get(response.url).status_code, 200)
-
-    def test_an_unknown_code_reveals_nothing(self):
-        response = self.client.post(reverse("parents:paycode"), {"code": "CD-ZZZZZ"})
-        self.assertEqual(response.status_code, 404)
-
-    def test_a_code_at_an_unverified_school_says_why_then_works_once_verified(self):
-        School.all_objects.filter(pk=self.school.pk).update(bank_verified_at=None)
-        code = services.pay_code_for(self.ejiro)
-        response = self.client.post(reverse("parents:paycode"), {"code": code})
-        self.assertEqual(response.status_code, 409)
-        self.assertContains(response, "This code is for Grace Heritage Academy", status_code=409)
-        self.assertContains(response, "need to confirm their bank account", status_code=409)
-        self.assertNotContains(response, "We don't recognise", status_code=409)
-        self.assertNotIn("parent_code_student", self.client.session)
-        # The platform owner verifies the account: the same code now works.
-        School.all_objects.filter(pk=self.school.pk).update(bank_verified_at=timezone.now())
-        response = self.client.post(reverse("parents:paycode"), {"code": code}, follow=True)
-        self.assertContains(response, "Ejiro")
-
-    def test_a_code_typed_any_way_is_recognised(self):
-        code = services.pay_code_for(self.ejiro)
-        bare = code.split("-", 1)[1]
-        for typed in (code, code.lower(), bare, bare.lower(), f" {code[:2]} {bare} "):
-            with self.subTest(typed=typed):
-                self.assertEqual(services.code_owner(typed), self.ejiro)
+        self.assertRedirects(response, reverse("parents:pay"))
 
 
 class StaffSideTests(ParentAppTestCase):
@@ -548,17 +601,9 @@ class StaffSideTests(ParentAppTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("parent_app:index"))
         self.assertContains(response, "Payment rules")
-        self.assertNotContains(response, "Save rules")
+        self.assertContains(response, "in proportion to what each owes")
         response = self.client.get(reverse("parent_app:pay_codes"))
-        self.assertContains(response, services.pay_code_for(self.ejiro))
-        self.assertEqual(
-            self.client.post(reverse("parent_app:index"), {"split_rule": "equal"}).status_code, 403
-        )
-
-    def test_the_owner_sets_the_rule(self):
-        self.client.force_login(self.owner)
-        self.client.post(reverse("parent_app:index"), {"split_rule": "oldest"})
-        self.assertEqual(services.split_rule_for(self.school), SplitRule.OLDEST)
+        self.assertContains(response, self.code_of(self.ejiro))
 
     def test_switched_off_the_page_is_closed(self):
         SchoolModule.all_objects.filter(school=self.school).update(enabled=False)
@@ -568,226 +613,12 @@ class StaffSideTests(ParentAppTestCase):
     def test_the_student_profile_shows_the_pay_code(self):
         self.client.force_login(self.owner)
         response = self.client.get(self.ejiro.get_absolute_url())
-        self.assertContains(response, services.pay_code_for(self.ejiro))
+        self.assertContains(response, self.code_of(self.ejiro))
 
-
-class EdgeTests(ParentAppTestCase):
-    """The refusals and guards: each one keeps a parent, or a stranger, where they belong."""
-
-    def test_phone_numbers_are_read_in_local_form(self):
-        from . import signin
-
-        self.assertEqual(signin.valid_phone("+234 803 111 2345"), "08031112345")
-        self.assertEqual(signin.valid_phone("8031112345"), "08031112345")
-        self.assertEqual(signin.valid_phone("12345"), "")
-
-    def test_a_bad_number_is_refused(self):
-        response = self.client.post(reverse("parents:signin"), {"phone": "12"})
-        self.assertEqual(response.status_code, 400)
-
-    def test_change_number_starts_again(self):
-        self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        response = self.client.get(reverse("parents:signin") + "?change=1")
-        self.assertNotIn("parent_pending_phone", self.client.session)
-        self.assertEqual(response.status_code, 200)
-
-    def test_a_code_with_no_number_goes_back(self):
-        response = self.client.post(reverse("parents:signin"), {"code": "123456"})
-        self.assertRedirects(response, reverse("parents:signin"), fetch_redirect_response=False)
-
-    @override_settings(RATE_LIMITS_ENABLED=True)
-    def test_too_many_codes_are_refused(self):
-        cache.clear()
-        for _ in range(5):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        response = self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        self.assertEqual(response.status_code, 429)
-        cache.clear()
-
-    def test_an_expired_code_is_refused(self):
-        from .models import SignInCode
-
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        SignInCode.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
-        response = self.client.post(reverse("parents:signin"), {"code": str(CODE)})
-        self.assertContains(response, "expired", status_code=400)
-
-    def test_six_wrong_codes_burn_the_code(self):
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        for _ in range(5):
-            self.client.post(reverse("parents:signin"), {"code": "000000"})
-        response = self.client.post(reverse("parents:signin"), {"code": str(CODE)})
-        self.assertContains(response, "Too many wrong codes", status_code=400)
-
-    def test_a_blocked_number_cannot_sign_in(self):
-        ParentAccount.objects.create(phone="08031112345", is_active=False)
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        response = self.client.post(reverse("parents:signin"), {"code": str(CODE)})
-        self.assertContains(response, "can&#x27;t sign in", status_code=400)
-
-    def test_next_outside_the_parent_app_is_ignored(self):
-        with mock.patch("apps.parents.signin.secrets.randbelow", return_value=CODE):
-            self.client.post(reverse("parents:signin"), {"phone": "08031112345"})
-        response = self.client.post(
-            reverse("parents:signin"), {"code": str(CODE), "next": "https://evil.example/"}
+    def test_another_schools_staff_cannot_read_these_codes(self):
+        outsider = User.objects.create_user(
+            "hc.owner", password="pw", role=Role.SCHOOL_OWNER, school=self.elsewhere,
         )
-        self.assertRedirects(response, reverse("parents:start"), fetch_redirect_response=False)
-        # Signed in, the sign-in page moves on, and start leads to finding a school.
-        response = self.client.get(reverse("parents:signin"))
-        self.assertRedirects(response, reverse("parents:start"), fetch_redirect_response=False)
-        response = self.client.get(reverse("parents:start"))
-        self.assertRedirects(response, reverse("parents:find_school"), fetch_redirect_response=False)
-
-    def test_start_sends_a_stranger_to_sign_in_and_a_parent_home(self):
-        response = self.client.get(reverse("parents:start"))
-        self.assertRedirects(response, reverse("parents:signin"), fetch_redirect_response=False)
-        self.link_ejiro()
-        response = self.client.get(reverse("parents:start"))
-        self.assertRedirects(response, reverse("parents:home"), fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse("parents:home")), "Ejiro")
-
-    def test_signing_out_forgets_the_parent(self):
-        self.link_ejiro()
-        self.client.post(reverse("parents:signout"))
-        self.assertNotIn("parent_account_id", self.client.session)
-
-    def test_a_deactivated_parent_is_signed_out(self):
-        parent = self.sign_in()
-        ParentAccount.objects.filter(pk=parent.pk).update(is_active=False)
-        response = self.client.get(reverse("parents:home"))
-        self.assertEqual(response.status_code, 302)
-        self.assertNotIn("parent_account_id", self.client.session)
-
-    def test_finding_needs_both_names_and_a_match(self):
-        self.sign_in()
-        url = reverse("parents:find_child", args=[self.school.slug])
-        self.assertEqual(self.client.get(url).status_code, 200)
-        response = self.client.post(url, {"parent_name": "Ngozi", "child_name": "Ejiro"})
-        self.assertEqual(response.status_code, 400)
-        response = self.client.post(url, {"parent_name": "Ngozi Okafor", "child_name": "Ada Okafor"})
-        self.assertEqual(response.status_code, 404)
-        closed = reverse("parents:find_child", args=[self.closed.slug])
-        self.assertEqual(self.client.get(closed).status_code, 404)
-
-    def test_schools_are_searched_by_name(self):
-        self.sign_in()
-        response = self.client.get(reverse("parents:find_school") + "?q=Heritage")
-        self.assertContains(response, "Grace Heritage Academy")
-        self.assertNotContains(response, "Grace Closed School")
-
-    def test_confirm_without_a_search_goes_back(self):
-        self.sign_in()
-        url = reverse("parents:confirm", args=[self.school.slug])
-        self.assertRedirects(self.client.get(url), reverse("parents:find_school"),
-                             fetch_redirect_response=False)
-        self.assertRedirects(self.client.post(url, {"digits": "345"}),
-                             reverse("parents:find_school"), fetch_redirect_response=False)
-
-    @override_settings(RATE_LIMITS_ENABLED=True)
-    def test_guessing_digits_is_stopped(self):
-        cache.clear()
-        self.sign_in("08070000000")
-        self.client.post(
-            reverse("parents:find_child", args=[self.school.slug]),
-            {"parent_name": "Ngozi Okafor", "child_name": "Ejiro Okafor"},
-        )
-        url = reverse("parents:confirm", args=[self.school.slug])
-        for _ in range(5):
-            self.client.post(url, {"digits": "999"})
-        response = self.client.post(url, {"digits": "345"})
-        self.assertEqual(response.status_code, 429)
-        self.assertFalse(ParentLink.objects.exists())
-        cache.clear()
-
-    def test_the_method_page_only_opens_transfer(self):
-        self.assertRedirects(self.client.get(reverse("parents:method")),
-                             reverse("parents:start"), fetch_redirect_response=False)
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        self.assertContains(self.client.get(reverse("parents:method")), "Bank transfer")
-        response = self.client.post(reverse("parents:method"), {"method": "card"})
-        self.assertRedirects(response, reverse("parents:method"), fetch_redirect_response=False)
-
-    def test_a_future_date_is_refused(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        later = (timezone.localdate() + timedelta(days=3)).isoformat()
-        response = self.client.post(reverse("parents:transfer"), {"date_paid": later})
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(ParentPayment.objects.exists())
-
-    def test_a_bad_slip_is_refused(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        slip = SimpleUploadedFile("slip.exe", b"MZ", content_type="application/octet-stream")
-        response = self.client.post(reverse("parents:transfer"), {"slip": slip})
-        self.assertEqual(response.status_code, 400)
-
-    def test_a_part_payment_needs_an_amount(self):
-        self.link_ejiro()
-        response = self.client.post(
-            reverse("parents:fees", args=[self.school.slug]), {"mode": "part", "amount": ""},
-        )
-        self.assertEqual(response.status_code, 400)
-
-    def test_ticking_one_child_pays_only_that_child(self):
-        self.link_ejiro()
-        self.client.post(
-            reverse("parents:fees", args=[self.school.slug]),
-            {"mode": "full", "child": [str(self.chioma.pk)]},
-        )
-        response = self.client.get(reverse("parents:transfer"))
-        self.assertContains(response, services.pay_code_for(self.chioma))
-
-    def test_a_pay_code_page_forgets_on_reset(self):
-        code = services.pay_code_for(self.ejiro)
-        self.client.post(reverse("parents:paycode"), {"code": code})
-        self.client.get(reverse("parents:paycode") + "?reset=1")
-        self.assertNotIn("parent_code_student", self.client.session)
-        response = self.client.post(reverse("parents:paycode"), {"continue": "1"})
-        self.assertRedirects(response, reverse("parents:paycode"), fetch_redirect_response=False)
-
-    def test_paying_by_code_in_full_is_not_a_part_payment(self):
-        code = services.pay_code_for(self.ejiro)
-        self.client.post(reverse("parents:paycode"), {"code": code})
-        self.client.post(reverse("parents:paycode"), {"continue": "1", "amount": ""})
-        self.client.post(reverse("parents:transfer"), {"payer_name": "Aunty Ese"})
-        report = ParentPayment.objects.get()
-        self.assertFalse(report.is_part)
-        self.assertEqual(report.amount, D("50000"))
-
-    def test_a_voided_payment_shows_on_the_receipt(self):
-        self.link_ejiro("08070000000")
-        self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
-        response = self.client.post(reverse("parents:transfer"), {})
-        report = ParentPayment.objects.get()
-        Payment.all_objects.filter(parent_reports=report).update(status=PaymentStatus.VOID)
-        self.assertEqual(report.status, "void")
-        self.assertEqual(self.client.get(response.url).status_code, 200)
-        # The home page lists the report.
-        self.assertContains(self.client.get(reverse("parents:home")), report.reference)
-
-    def test_pay_codes_are_read_loosely(self):
-        code = services.pay_code_for(self.ejiro)
-        self.assertEqual(services.student_for_code(code.replace("-", " ").lower()), self.ejiro)
-        self.assertIsNone(services.student_for_code(""))
-
-    def test_the_owner_picks_a_class_for_pay_codes(self):
-        self.client.force_login(self.owner)
+        self.client.force_login(outsider)
         response = self.client.get(reverse("parent_app:pay_codes") + f"?class={self.p4.pk}")
-        self.assertContains(response, services.pay_code_for(self.chioma))
-        response = self.client.post(reverse("parent_app:index"), {"split_rule": "nonsense"})
-        self.assertEqual(services.split_rule_for(self.school), SplitRule.PROPORTIONAL)
-
-
-class PayCodePrefixTests(ParentAppTestCase):
-    def test_pay_codes_start_cd(self):
-        self.assertRegex(services.pay_code_for(self.ejiro), r"^CD-[23456789A-Z]{5}$")
-
-    def test_a_bare_code_starting_cd_is_not_cut_short(self):
-        self.assertEqual(services.normalise_code("CDK7M"), "CD-CDK7M")
-        self.assertEqual(services.normalise_code("cd cdk7m"), "CD-CDK7M")
-        self.assertEqual(services.normalise_code("CD-4F7K2"), "CD-4F7K2")
+        self.assertNotContains(response, self.code_of(self.ejiro), status_code=response.status_code)

@@ -86,15 +86,21 @@ def _payment_created(event):
         from apps.payments.models import PaymentSource
 
         body = f"Recorded by {_who(event)}. Check it against the bank before it counts."
+        title = f"{what} is waiting to be checked"
         if payment.source == PaymentSource.PARENT:
             payer = (payment.transaction.payer_name if payment.transaction_id else "") or "A parent"
+            # "[parent name] sent ₦X to [school]'s account for [child]", as the owner asked.
+            title = (
+                f"{payer} sent {naira(payment.amount)} to {payment.school.name}'s account "
+                f"for {payment.student.full_name}"
+            )[:160]
             body = (
-                f"{payer} says they transferred it, from the parent app. Find it in the "
-                f"school account (narration {payment.reference or 'not given'}) and confirm it."
+                f"Find it in the school account (narration {payment.reference or 'not given'}) "
+                "and confirm it. It counts once you do."
             )
         notify(
             campus_everyone(payment.school_id, payment.branch_id),
-            kind=Kind.PAYMENT_WAITING, title=f"{what} is waiting to be checked",
+            kind=Kind.PAYMENT_WAITING, title=title,
             body=body,
             url=url, school_id=payment.school_id, branch_id=payment.branch_id,
             event=event, exclude=event.actor,

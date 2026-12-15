@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   document.addEventListener('click', function (event) {
+    if (event.target.closest('[data-print]')) { window.print(); return; }
     var btn = event.target.closest('[data-copy]');
     if (!btn) return;
     var label = btn.textContent;

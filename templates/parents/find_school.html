@@ -1,96 +1,48 @@
-{% extends "parents/base.html" %}
+{% extends "sc/base.html" %}
 {% comment %}
-2 Find your child's school. Three lists, kept apart on purpose:
-  schools            on SchoolCord, the parent app on, the bank account verified: each opens Find your child.
-  waiting_schools    on SchoolCord, the parent app on, bank account not verified yet: no link, no pay.
-  directory_schools  not on SchoolCord (apps/directory), shown with or without a search: no link, no pay route,
-                     only "Ask this school to join".
+Pick your child's school (prototype screen 2). Real schools: on SchoolCord, the
+parent app on, the bank account verified (services.schools_for_parents). Schools
+here but not verified yet are listed with no link. No match: "Not on SchoolCord
+yet?" with WhatsApp. The search posts nothing; script filters as you type.
 {% endcomment %}
-{% block parent_title %}Find your child's school{% endblock %}
-{% block parent_back %}{% if has_children %}{% url 'parents:home' %}{% else %}{% url 'parents:signin' %}{% endif %}{% endblock %}
-{% block parent_step %}{% if not has_children %}Step 1 of 3{% endif %}{% endblock %}
-
-{% block parent_body %}
-<h1 class="auth-title mt-2">Find your child's school</h1>
-<p class="parent-lead">Schools on SchoolCord take payments here.</p>
-{% if new_device %}
-  <p class="note-banner mt-4">Your children are already on this number. To see them on this phone, find one of them and confirm it's you. You only do this once on each phone.</p>
-{% endif %}
-
-<form method="get" class="mt-6" role="search">
-  <label for="q" class="field-label">School name, town or state</label>
-  <div class="flex gap-2">
-    <input id="q" name="q" type="search" value="{{ query }}" class="field-input flex-1" placeholder="Search for a school" autocomplete="off">
-    <button type="submit" class="btn btn-primary">Search</button>
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home %}
+    {% include "sc/_chat.html" %}
   </div>
-</form>
-
-<h2 class="section-label mt-6">{% if query %}Matching schools{% else %}Verified schools{% endif %}</h2>
-{% if schools %}
-  <div class="list-card mt-2">
+  <h1 class="sc-h">Pick your child's school</h1>
+  <p class="sc-lede">For parents. Pick your child's school and pay from home.</p>
+  <form method="get" action="{% url 'parents:find_school' %}" role="search">
+    <div class="sc-field">
+      <label for="q">School name</label>
+      <input class="sc-input" id="q" name="q" type="search" value="{{ query }}" placeholder="Search schools" autocomplete="off" enterkeyhint="search" data-school-filter>
+    </div>
+  </form>
+  <div class="sc-card sc-card-list" data-school-list{% if not schools %} hidden{% endif %}>
     {% for school in schools %}
-      <a href="{% url 'parents:find_child' school.slug %}" class="list-row">
-        <span class="tile-icon" aria-hidden="true">
-          <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5"/></svg>
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="row-title">{{ school.name }}</span>
-          {% if school.town %}<span class="row-meta">{{ school.town }}</span>{% endif %}
-        </span>
-        {% include "partials/_chevron.html" %}
+      <a class="sc-row" href="{% url 'parents:school' school.slug %}" data-school-name="{{ school.name|lower }} {{ school.town|lower }}">
+        <span class="sc-av" aria-hidden="true">{{ school.name|first|upper }}</span>
+        <span class="sc-nm"><b>{{ school.name }}</b>{% if school.town %}<small>{{ school.town }}</small>{% endif %}</span>
+        <span class="sc-chev" aria-hidden="true">&rsaquo;</span>
       </a>
     {% endfor %}
   </div>
-{% else %}
-  <p class="mt-3 text-sm text-ink-600">{% if query %}No school matching &ldquo;{{ query }}&rdquo; is taking payments here yet.{% else %}No schools are taking payments here yet.{% endif %}</p>
-{% endif %}
-
-{% if waiting_schools %}
-  <h2 class="section-label mt-6">On {{ product_name }}, not taking payments yet</h2>
-  <p class="mt-1 text-sm text-ink-600">These schools use {{ product_name }} but haven't confirmed their bank account yet, so you can't pay them here for now.</p>
-  <div class="list-card mt-2" data-waiting-list>
-    {% for school in waiting_schools %}
-      <div class="list-row">
-        <span class="tile-icon" aria-hidden="true">
-          <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5"/></svg>
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="row-title">{{ school.name }}</span>
-          {% if school.town %}<span class="row-meta">{{ school.town }}</span>{% endif %}
-          <span class="row-meta">Not taking payments yet</span>
-        </span>
-      </div>
-    {% endfor %}
+  {% if waiting_schools %}
+    <div class="sc-card sc-card-list">
+      <p class="sc-note" style="margin:8px 0 4px">On {{ product_name }}, not taking payments yet</p>
+      {% for school in waiting_schools %}
+        <div class="sc-row">
+          <span class="sc-av" aria-hidden="true">{{ school.name|first|upper }}</span>
+          <span class="sc-nm"><b>{{ school.name }}</b><small>Please pay the school directly for now</small></span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  <div class="sc-card" data-school-none{% if not not_found %} hidden{% endif %}>
+    <b style="font-size:17px">Not on {{ product_name }} yet?</b>
+    <p class="sc-note" style="font-size:15px">Ask your child's school to contact us. We'll help them set up, and we'll reach out to them too. Your payment will be ready once they're live.</p>
+    <a class="sc-pill sc-pill-navy" style="margin-top:14px" href="{{ support_whatsapp_url }}" target="_blank" rel="noopener">Chat on WhatsApp</a>
   </div>
-{% endif %}
-
-{% if directory_schools %}
-  <h2 class="section-label mt-6">Other schools</h2>
-  <p class="mt-1 text-sm text-ink-600">These schools are not on {{ product_name }} yet, so you can't pay them here.</p>
-  <div class="list-card mt-2" data-directory-list>
-    {% for entry in directory_schools %}
-      <div class="list-row">
-        <span class="tile-icon" aria-hidden="true">
-          <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5"/></svg>
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="row-title">{{ entry.name }}</span>
-          {% if entry.place %}<span class="row-meta">{{ entry.place }}</span>{% endif %}
-          <span class="row-meta">Not on SchoolCord yet</span>
-          <form method="post" action="{% url 'parents:ask_to_join' entry.slug %}" class="mt-2">
-            {% csrf_token %}
-            <input type="hidden" name="q" value="{{ query }}">
-            <button type="submit" class="btn btn-secondary min-h-11 px-3 text-sm" aria-label="Ask {{ entry.name }} to join">Ask this school to join</button>
-          </form>
-        </span>
-      </div>
-    {% endfor %}
-  </div>
-{% endif %}
-
-<div class="card mt-6 p-4">
-  <p class="row-title">Can't find your school?</p>
-  <p class="row-meta">Ask the bursar to switch on the {{ product_name }} parent app, or ask them for your child's pay code.</p>
-  <a href="{% url 'parents:paycode' %}" class="auth-link mt-2 inline-flex min-h-11 items-center text-sm">Pay with a pay code</a>
-</div>
+  <p class="sc-note">Have a pay code but can't find the school? <a class="sc-link" href="{% url 'parents:paycode' %}">Enter the code</a></p>
+  <div class="sc-gap"></div>
 {% endblock %}

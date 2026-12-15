@@ -1,7 +1,7 @@
 """The school's side of the parent app, at /parent-app/ (module ``parents``).
 
 * **Parent app**: where parents go, whether they can pay (the school account), the
-  payments parents reported that are waiting for a check, and the payment rule.
+  payments parents reported that are waiting for a check, and the payment rules.
 * **Pay codes**: each child's code by class, for fee slips. Parents type it in a
   transfer's narration, and anyone can pay with it without signing in.
 
@@ -11,9 +11,7 @@ payment handed in is checked the same way.
 
 from __future__ import annotations
 
-from django.contrib import messages
 from django.db.models import Count, Sum
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic import TemplateView
 
@@ -24,7 +22,6 @@ from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
 
 from . import services
-from .models import SPLIT_RULE_HINTS, ParentAppSettings, ParentLink, SplitRule
 
 
 def _school(request):
@@ -42,45 +39,16 @@ class ParentAppView(CapabilityRequiredMixin, TemplateView):
         waiting = Payment.objects.filter(
             source=PaymentSource.PARENT, status=PaymentStatus.PENDING
         ).aggregate(count=Count("id"), total=Sum("amount"))
-        students = Student.objects.filter(status=StudentStatus.ACTIVE)
-        linked = (
-            ParentLink.objects.filter(student__in=students, ended_at__isnull=True)
-            .values("student").distinct().count()
-        )
-        rule = services.split_rule_for(school) if school else SplitRule.PROPORTIONAL
         context.update({
             "page_title": "Parent app",
             "school": school,
-            "parents_url": request.build_absolute_uri(reverse("parents:start")),
+            "parents_url": request.build_absolute_uri(reverse("parents:find_school")),
             "paycode_url": request.build_absolute_uri(reverse("parents:paycode")),
             "waiting_count": waiting["count"] or 0,
             "waiting_total": waiting["total"] or 0,
-            "linked_count": linked,
-            "student_count": students.count(),
-            "rule": rule,
-            "rules": [
-                {"value": value, "label": label, "hint": SPLIT_RULE_HINTS[value],
-                 "checked": value == rule}
-                for value, label in SplitRule.choices
-            ],
-            "can_manage": has_capability(request.user, Capability.MANAGE_PARENT_APP),
             "can_set_account": has_capability(request.user, Capability.MANAGE_SCHOOL_PROFILE),
         })
         return context
-
-    def post(self, request, *args, **kwargs):
-        if not has_capability(request.user, Capability.MANAGE_PARENT_APP):
-            from django.core.exceptions import PermissionDenied
-
-            raise PermissionDenied("Only the school owner changes the payment rules.")
-        school = _school(request)
-        rule = request.POST.get("split_rule")
-        if school is None or rule not in SplitRule.values:
-            messages.error(request, "Choose how a part payment is shared.")
-            return redirect("parent_app:index")
-        ParentAppSettings.objects.update_or_create(school=school, defaults={"split_rule": rule})
-        messages.success(request, "Payment rules saved.")
-        return redirect("parent_app:index")
 
 
 class PayCodesView(CapabilityRequiredMixin, TemplateView):
