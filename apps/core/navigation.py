@@ -274,6 +274,8 @@ NAVIGATION: tuple[NavSection, ...] = (
             NavItem("Sender IDs", "messaging:identity", "identity",
                     (Role.PLATFORM_OWNER,)),
             NavItem("Plans & billing", "core:platform_billing", "money", (Role.PLATFORM_OWNER,)),
+            # What visitors told the landing page's chat widget and poll.
+            NavItem("Enquiries", "leads:platform", "chat", (Role.PLATFORM_OWNER,)),
         ),
     ),
     NavSection(

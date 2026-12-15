@@ -3215,16 +3215,6 @@
   .lp-faq summary::-webkit-details-marker { display: none; }
 }
 
-/* The demo's printable receipt: printing from the demo prints that card and
-   nothing else on the page. */
-@media print {
-  .lp-lattice.lp-printing * { visibility: hidden; }
-  .lp-lattice.lp-printing #printable-receipt,
-  .lp-lattice.lp-printing #printable-receipt * { visibility: visible; }
-  .lp-lattice.lp-printing #printable-receipt {
-    position: absolute; left: 0; top: 0; width: 100%;
-  }
-}
 
 /* The page subtitle in the header is a utility-coloured <p>. A utility sits in a
    later cascade layer than @layer components, so this override has to sit outside
@@ -4264,24 +4254,98 @@ a.list-row:hover .row-title { text-decoration: underline; }
 
 .lp-drawn .tile { box-shadow: none; }
 .lp-drawn .note-banner { width: 100%; }
-/* The fixed row height is for the table. Below `sm` each row is a stacked card
-   of seven lines (ui.js and the demo script label the cells), and a 60px row
-   made those cards spill over one another. */
-@media (min-width: 640px) {
-  .lp-drawn #demo-table-body tr { height: 3.75rem; }
-}
-@media (max-width: 639.98px) {
-  .lp-drawn #demo-table-body tr { padding-block: 0.75rem; }
-  .lp-drawn #demo-table-body td.demo-actions::before { content: none; }
-  .lp-drawn #demo-table-body td.demo-actions > div { width: 100%; padding-top: 0.5rem; }
-  .lp-drawn #demo-table-body td.demo-actions .lp-btn { flex: 1 1 0; min-height: var(--spacing-touch); }
-}
+/* Two doors: the parents' way in and the school's, as two big cards. */
+.lp-door { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.75rem; transition: border-color 150ms ease; }
+.lp-door:hover { border-color: #0f2547; }
+.lp-door:focus-visible { outline: 3px solid #0b6e4b; outline-offset: 3px; }
+.lp-door-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; color: #0f2547; }
+.lp-door-copy { font-size: 1.0625rem; color: #55657d; }
+.lp-door-go { margin-top: auto; padding-top: 0.5rem; font-weight: 700; color: #0b6e4b; }
+.lp-door-navy { background-color: #0f2547; border-color: #0f2547; }
+.lp-door-navy:hover { border-color: #5ee0ae; }
+.lp-door-navy .lp-door-title { color: #ffffff; }
+.lp-door-navy .lp-door-copy { color: #c9d6ea; }
+.lp-door-navy .lp-door-go { color: #5ee0ae; }
+.lp-door-navy .lp-feature-icon { background-color: #5ee0ae; color: #08111f; }
 
-/* The demo tour's start button, under the "Try it" heading. */
-.sc-demo-tour-start { margin-top: 20px; }
-/* The floating WhatsApp helper sits above everything and would cover the rows a
-   tour step points at. It comes back when the tour ends. */
-body.driver-active .sc-helper { visibility: hidden; }
+/* Contact us: one row for each way to reach us. */
+.lp-reach {
+  display: flex; align-items: center; gap: 1rem;
+  min-height: 4.5rem; padding: 0.75rem 1rem;
+  border: 1px solid #e3e9f2; border-radius: 18px;
+  color: #0f2547;
+}
+.lp-reach:hover { background-color: #f3f6fb; }
+.lp-reach:focus-visible { outline: 3px solid #0b6e4b; outline-offset: 2px; }
+.lp-reach .lp-feature-icon { width: 2.75rem; height: 2.75rem; flex: none; }
+
+/* Pill choices, for the poll and the chat: a radio inside each label. */
+.lp-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lp-choice {
+  position: relative;
+  display: inline-flex; align-items: center;
+  min-height: 2.75rem; padding: 0 1.125rem;
+  border: 1px solid #cdd6e3; border-radius: 999px;
+  background-color: #ffffff; color: #0f2547;
+  font-size: 0.9375rem; font-weight: 700;
+  cursor: pointer;
+}
+.lp-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.lp-choice:hover { border-color: #0f2547; }
+.lp-choice:has(input:checked) { background-color: #0f2547; border-color: #0f2547; color: #ffffff; }
+.lp-choice:has(input:focus-visible) { outline: 3px solid #0b6e4b; outline-offset: 2px; }
+.lp-poll-thanks { padding: 1.25rem; border-radius: 18px; background-color: #e6f6ef; color: #0f2547; font-weight: 700; }
+
+/* A field no person sees: the honeypot on the poll and the chat. */
+.lp-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* The chat widget: a pill in the corner that opens a panel above it. */
+.lp-chat { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 45; }
+.lp-chat-toggle {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  min-height: 3.25rem; padding: 0 1.25rem;
+  border-radius: 999px; background-color: #5ee0ae; color: #08111f;
+  font-weight: 800; cursor: pointer; list-style: none;
+  box-shadow: 0 10px 30px -8px rgb(15 37 71 / 0.45);
+}
+.lp-chat-toggle::-webkit-details-marker { display: none; }
+.lp-chat-toggle:hover { background-color: #4fd3a0; }
+.lp-chat-toggle:focus-visible { outline: 3px solid #0f2547; outline-offset: 2px; }
+.lp-chat-close-label { display: none; }
+.lp-chat[open] .lp-chat-toggle-label { display: none; }
+.lp-chat[open] .lp-chat-close-label { display: inline; }
+.lp-chat[open] .lp-chat-toggle { float: right; }
+.lp-chat-panel {
+  position: absolute; right: 0; bottom: calc(100% + 0.75rem);
+  display: flex; flex-direction: column;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100vh - 7rem));
+  overflow: hidden;
+  border: 1px solid #e3e9f2; border-radius: 22px; background-color: #ffffff;
+  box-shadow: 0 24px 60px -20px rgb(15 37 71 / 0.5);
+}
+.lp-chat-head { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.125rem; background-color: #0f2547; color: #ffffff; }
+.lp-chat-body { flex: 1 1 auto; overflow-y: auto; padding: 1rem 1.125rem 1.25rem; }
+.lp-chat-log { display: flex; flex-direction: column; gap: 0.5rem; }
+.lp-chat-log:not(:empty) { margin-bottom: 0.75rem; }
+.lp-chat-q { display: block; max-width: 90%; font-size: 0.9375rem; font-weight: 700; color: #0f2547; }
+.lp-chat-log .lp-chat-q { align-self: flex-start; padding: 0.5rem 0.875rem; border-radius: 16px 16px 16px 4px; background-color: #f3f6fb; font-weight: 600; }
+.lp-chat-a { align-self: flex-end; max-width: 85%; padding: 0.5rem 0.875rem; border-radius: 16px 16px 4px 16px; background-color: #0f2547; color: #ffffff; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.lp-chat-a-us { align-self: flex-start; border-radius: 16px 16px 16px 4px; background-color: #e6f6ef; color: #0f2547; }
+.lp-chat-form fieldset { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
+.lp-chat-form.is-stepped fieldset { margin-bottom: 0; }
+.lp-chat-form.is-stepped .lp-chat-q { padding: 0.5rem 0.875rem; border-radius: 16px 16px 16px 4px; background-color: #f3f6fb; }
+.lp-chat-row { display: flex; gap: 0.5rem; }
+.lp-chat-row .field-input { flex: 1 1 auto; min-width: 0; }
+.lp-chat-error { margin-top: 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--color-overdue-strong); }
+.lp-chat-done { display: flex; flex-direction: column; align-items: flex-start; }
+.lp-chat-done[hidden], .lp-chat-form[hidden], .lp-chat-form fieldset[hidden] { display: none; }
+@media (max-width: 639.98px) {
+  .lp-chat { right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+  .lp-chat-toggle { min-height: 3rem; padding: 0 1rem; }
+}
+@media print { .lp-chat { display: none; } }
+
 
 @media (min-width: 1024px) { #lp-menu-button { display: none; } }
 .lp-drawn .filter-chip { min-height: 2.75rem; }

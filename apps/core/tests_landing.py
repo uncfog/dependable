@@ -1,7 +1,8 @@
 """The public landing page, built from the owner's landing prototype.
 
 What matters functionally: every way in reaches a real route, the page is
-light-only, and the demo is a demo -- labelled, and unable to reach the server.
+light-only, and it claims nothing that is not true yet. The chat widget and the
+quick poll it posts to are tested in apps/leads/tests.py.
 """
 
 from __future__ import annotations
@@ -27,16 +28,6 @@ class LandingTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.html = response.content.decode()
 
-    def demo(self) -> str:
-        """The demo section, plus its three dialogs and the page script."""
-        section = self.html[
-            self.html.index('id="live-demo"'):self.html.index('id="pricing"')
-        ]
-        dialogs_and_script = self.html[
-            self.html.index("<!-- DEMO DIALOG: RECORD PAYMENT"):self.html.index("<footer")
-        ]
-        return section + dialogs_and_script
-
 
 class CallToActionTests(LandingTestCase):
     def test_login_goes_to_the_login_route_and_has_no_arrow(self):
@@ -56,17 +47,11 @@ class CallToActionTests(LandingTestCase):
                     rf"{re.escape(label)}"
                 )
                 self.assertRegex(self.html, pattern)
-        # Each plan's button names its plan, so sign-up can open Plans & billing on it.
-        for label, plan in (("Start free", "free"), ("Choose Starter", "starter"),
-                            ("Choose Growth", "growth"), ("Choose Professional", "professional")):
-            with self.subTest(label=label):
-                pattern = rf'<a href="{re.escape(signup)}\?plan={plan}"[^>]*>\s*{re.escape(label)}'
-                self.assertRegex(self.html, pattern)
 
     def test_whatsapp_links_read_the_branding_config(self):
         self.assertEqual(
             self.html.count(f'href="{SUPPORT_WHATSAPP_URL}" target="_blank" rel="noopener"'),
-            2,  # Enterprise's "Talk to us" and "Chat with us on WhatsApp"
+            3,  # the top strip, the questions and Contact us
         )
 
     def test_whatsapp_and_footer_use_the_real_support_line(self):
@@ -75,14 +60,12 @@ class CallToActionTests(LandingTestCase):
         self.assertIn("+234 813 551 3401", self.html)
         self.assertNotIn("800 CORD", self.html)
 
-    def test_no_call_to_action_dead_ends_on_the_demo_anchor(self):
-        """The design pointed every button at #live-demo; only demo links may."""
-        for label in ("SET UP MY SCHOOL NOW", "CHOOSE STARTER",
-                      "CREATE MY SCHOOL ACCOUNT", "<span>Login</span>"):
-            with self.subTest(label=label):
-                self.assertNotRegex(
-                    self.html, rf'href="#live-demo"[^>]*>\s*{re.escape(label)}'
-                )
+    def test_nothing_points_at_the_demo_or_the_prices_any_more(self):
+        """The owner's copy took the demo and the pricing off this page."""
+        for gone in ('href="#live-demo"', 'href="#pricing"', 'id="live-demo"', 'id="pricing"',
+                     "Try the demo", "demo-tour", "driver.js"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, self.html)
 
 
 class LightOnlyTests(LandingTestCase):
@@ -123,10 +106,10 @@ class DesignCleanupTests(LandingTestCase):
         self.assertIn("sm:text-base", quote)
         self.assertNotIn("text-[11px]", quote)
 
-    def test_the_testimonial_holds_the_name_and_the_badge(self):
+    def test_the_testimonial_holds_the_name_and_a_true_line(self):
         figure = self.html[self.html.index("<figure"):self.html.index("</figure>")]
         self.assertIn("Mrs. G. Oveh", figure)
-        self.assertIn("98.4% Fee Reconciled", figure)
+        self.assertIn("Built for Nigerian schools, from Warri", figure)
         self.assertIn("<figcaption", figure)
 
     def test_the_structured_data_is_still_there(self):
@@ -188,37 +171,6 @@ class NoHeavyAnimationTests(LandingTestCase):
         self.assertIn("#0f2547", band)  # the dashboard's panel navy
 
 
-class DemoIsADemoTests(LandingTestCase):
-    def test_it_is_labelled_as_a_demo(self):
-        demo = self.demo()
-        self.assertIn("Demo only", demo)
-        self.assertIn("Nothing you do here is saved, sent or charged.", demo)
-        self.assertIn("Demo receipt", demo)
-
-    def test_it_cannot_reach_the_server(self):
-        demo = self.demo()
-        self.assertNotIn("<form", demo)
-        for call in ("fetch(", "XMLHttpRequest", "sendBeacon", "navigator.send",
-                     ".submit(", "action="):
-            with self.subTest(call=call):
-                self.assertNotIn(call, demo)
-
-    def test_it_links_to_no_app_route(self):
-        demo = self.demo()
-        for name in ("payments:record", "payments:index", "messaging:compose"):
-            with self.subTest(route=name):
-                self.assertNotIn(f'href="{reverse(name)}"', demo)
-
-    def test_it_opens_no_messaging_app(self):
-        demo = self.demo()
-        self.assertNotIn("wa.me", demo)
-        self.assertNotIn("window.open", demo)
-
-    def test_every_demo_button_is_a_plain_button(self):
-        demo = self.demo()
-        self.assertEqual(re.findall(r"<button(?![^>]*type=\"button\")", demo), [])
-
-
 class SignedInVisitorTests(TestCase):
     def test_a_signed_in_user_is_still_sent_to_their_dashboard(self):
         user = User.objects.create_user(
@@ -227,58 +179,6 @@ class SignedInVisitorTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse("core:landing"))
         self.assertEqual(response.status_code, 302)
-
-
-class PricingMatchesTheCheckoutTests(LandingTestCase):
-    """The page advertises exactly what apps/schools/plans.py charges."""
-
-    def test_every_plan_and_price_is_the_checkouts(self):
-        from apps.schools.plans import offers
-
-        pricing = self.html[self.html.index('id="pricing"'):self.html.index('id="faq"')]
-        for offer in offers():
-            with self.subTest(plan=offer.plan):
-                self.assertIn(offer.name, pricing)
-                self.assertIn(offer.price_display, pricing)
-                self.assertIn(offer.students, pricing)
-
-
-class DemoTourTests(LandingTestCase):
-    """The guided tour over the demo: vendored, optional, and pointing at real targets."""
-
-    def test_the_tour_uses_the_vendored_driver_and_no_cdn(self):
-        self.assertIn("/static/js/vendor/driver.js.iife.js", self.html)
-        self.assertIn("/static/css/vendor/driver.css", self.html)
-        self.assertIn("/static/js/demo-tour.js", self.html)
-        self.assertTrue(Path(settings.BASE_DIR, "static", "js", "demo-tour.js").exists())
-        for host in ("cdn.jsdelivr", "unpkg.com", "cdnjs"):
-            self.assertNotIn(host, self.html)
-
-    def test_the_start_button_is_hidden_until_the_script_shows_it(self):
-        button = re.search(r"<button[^>]*data-demo-tour-start[^>]*>", self.html)
-        self.assertIsNotNone(button)
-        self.assertIn("hidden", button.group(0))
-
-    def test_every_step_target_is_on_the_page(self):
-        for target in ('data-tour="demo-totals"', 'data-tour="demo-payment"',
-                       'data-tour="demo-signup"', 'id="tab-PARTIAL"', 'id="tab-UNPAID"',
-                       'id="demo-table-body"', 'id="demo-submit-payment"', 'id="printable-receipt"'):
-            with self.subTest(target=target):
-                self.assertIn(target, self.html)
-
-    def test_the_tour_ends_on_sign_up(self):
-        signup = re.search(r'<a href="([^"]+)"[^>]*data-tour="demo-signup"', self.html)
-        self.assertIsNotNone(signup)
-        self.assertEqual(signup.group(1), reverse("core:signup"))
-
-    def test_the_tour_makes_no_requests(self):
-        source = Path(settings.BASE_DIR, "static", "js", "demo-tour.js").read_text()
-        for call in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage"):
-            self.assertNotIn(call, source)
-
-    def test_demo_rows_label_their_cells_for_phones(self):
-        self.assertIn("setAttribute('data-label'", self.demo())
-        self.assertIn("demo-actions", self.demo())
 
 
 class OwnersSchoolTests(LandingTestCase):
@@ -323,7 +223,9 @@ class NewCopyTests(LandingTestCase):
                          "What if my child&#x27;s school isn&#x27;t on CORD yet?"):
             with self.subTest(question=question):
                 self.assertIn(question.replace("&#x27;", "'"), self.html)
-        self.assertIn("never holds the money", self.html)
+        self.assertIn("The cord never holds the money.", self.html)
+        # Pricing left the page, and its question with it.
+        self.assertNotIn("How does my school pay for a plan?", self.html)
 
     def test_parents_have_a_way_in_on_every_screen(self):
         start = reverse("parents:start")
@@ -350,10 +252,56 @@ class NewCopyTests(LandingTestCase):
             with self.subTest(gone=gone):
                 self.assertNotIn(gone, self.html)
 
-    def test_the_demo_leads_with_recording_a_payment(self):
-        demo = self.demo()
-        self.assertIn("Record a payment in three steps", demo)
-        self.assertIn('id="summary-recorded"', demo)
-        for gone in ("summary-outstanding", "summary-rate", "Collection rate", "summary-expected"):
+    def test_claims_that_are_not_true_yet_are_gone(self):
+        for gone in ("98.4%", "Fee Reconciled", "36 states", "all 36"):
             with self.subTest(gone=gone):
-                self.assertNotIn(gone, demo)
+                self.assertNotIn(gone, self.html)
+        self.assertIn("Built for Nigerian schools, from Warri", self.html)
+        self.assertIn("Reachable on WhatsApp, every day.", self.html)
+
+    def test_two_doors(self):
+        doors = self.html[self.html.index('id="doors"'):self.html.index('id="features"')]
+        self.assertIn("Two doors, one clear path.", doors)
+        self.assertRegex(doors, rf'<a href="{re.escape(reverse("parents:start"))}"[^>]*data-door="parents"')
+        self.assertRegex(doors, rf'<a href="{re.escape(reverse("core:signup"))}"[^>]*data-door="school"')
+        for line in ("Pay school fees", "For parents. Pick your child&#x27;s school and pay from home.",
+                     "Run your school",
+                     "For school owners, bursars and staff who run the office every day."):
+            with self.subTest(line=line):
+                self.assertIn(line.replace("&#x27;", "'"), doors)
+
+    def test_contact_us(self):
+        contact = self.html[self.html.index('id="contact"'):self.html.index("</main>")]
+        self.assertIn("We&#x27;re reachable whenever you need us.".replace("&#x27;", "'"), contact)
+        self.assertIn("tell us who you are and what you need.", contact)
+        self.assertIn(f'href="{SUPPORT_WHATSAPP_URL}"', contact)
+        self.assertIn('href="tel:+2348135513401"', contact)
+        self.assertIn('href="mailto:', contact)
+        for label in ("Chat with us on WhatsApp", "Call", "Email"):
+            with self.subTest(label=label):
+                self.assertIn(f"<b>{label}</b>", contact)
+        self.assertIn('<a href="#contact" class="hover:underline">Contact</a>', self.html)
+
+    def test_the_chat_widget_asks_the_four_questions_in_order(self):
+        chat = self.html[self.html.index('id="lp-chat"'):self.html.index("</details>", self.html.index('id="lp-chat"'))]
+        self.assertIn(f'action="{reverse("leads:chat")}"', chat)
+        self.assertIn("csrfmiddlewaretoken", chat)
+        questions = ["Who are you?", "What is your school&#x27;s name and location?",
+                     "What do you need?", "Best way to reach you?"]
+        positions = [chat.index(q.replace("&#x27;", "'")) for q in questions]
+        self.assertEqual(positions, sorted(positions))
+        for value in ("parent", "bursar", "owner", "staff", "pay_fees", "set_up", "question",
+                      "whatsapp", "phone", "email"):
+            with self.subTest(value=value):
+                self.assertIn(f'value="{value}"', chat)
+
+    def test_the_quick_poll_is_separate_from_the_chat(self):
+        poll = self.html[self.html.index('id="poll"'):self.html.index('id="faq"')]
+        self.assertIn(f'action="{reverse("leads:poll")}"', poll)
+        self.assertNotIn('id="lp-chat"', poll)
+        for line in ("Who are you?", "What would make you try CORD? Tap one.",
+                     "Parent payments", "Easier records", "Setting up a school",
+                     "(optional)"):
+            with self.subTest(line=line):
+                self.assertIn(line, poll)
+        self.assertNotIn('name="contact"', poll)

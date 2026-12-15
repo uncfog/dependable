@@ -9,20 +9,23 @@ that would follow a stored choice into dark mode.
 
 The copy is the owner's landing-page copy: the hero (`product_tagline`,
 `product_subhead` and `product_promise` from apps/core/branding.py, so sign-in,
-emails and the About page say the same), what the office gets, the staff's day,
-why we built it, and the questions schools and parents ask.
+emails and the About page say the same), two doors (parents, and the people who run
+the school), what the office gets, the staff's day, why we built it, a quick poll,
+the questions schools and parents ask, and how to reach us.
 
 Every way in goes to a real route: Log in to `login`, every set-up button to
 `core:signup`, "Pay school fees" to the parent app (`parents:start`). The WhatsApp
-links read `support_whatsapp_url`, and the footer prints `support_phone`.
+links read `support_whatsapp_url`, the phone and email `support_phone_tel` and
+`contact_email`.
 
-The prices are not typed here. They come from apps/schools/plans.py, the same list
-the billing screen charges from, so the page and the checkout cannot disagree.
+No claim here that is not true yet: no reconciliation rate, no "all 36 states". No
+demo and no prices (the owner's copy took both off this page; prices live on the
+school's Plan page and the platform's Plans & billing).
 
-The "Try it" section is a client-side demo with made-up records. It is labelled as
-such, it contains no form, and its script never calls the server: recording a
-payment only edits an array in the page and shows a printable sample receipt. The
-demo has a guided tour (static/js/demo-tour.js). Nothing on the page animates.
+The chat widget (leads/_chat_widget.html) and the quick poll post to apps/leads,
+which keeps the answers for the platform owner's Enquiries page. Both are plain
+forms that work without script; the script below only steps through the chat's
+questions one at a time and sends both without leaving the page.
 
 The hero receipt and the dashboard card are drawn in HTML with invented figures.
 Title, meta description and JSON-LD come from apps/core/seo.py.
@@ -34,24 +37,13 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
 
 {% block extra_head %}
   <script type="application/ld+json">{{ structured_data }}</script>
-  {% comment %}
-  The demo's guided tour. Driver.js is the copy base.html already loads for the
-  signed-in tour (vendored, MIT, no CDN); base.html only loads it for signed-in
-  users, so a visitor gets it here. The start button stays hidden until the tour
-  script finds Driver.js, so with either file blocked the demo works as before.
-  {% endcomment %}
-  {% if not user.is_authenticated %}
-    <link rel="stylesheet" href="{% static 'css/vendor/driver.css' %}">
-    <script src="{% static 'js/vendor/driver.js.iife.js' %}" defer></script>
-  {% endif %}
-  <script src="{% static 'js/demo-tour.js' %}" defer></script>
 {% endblock %}
 
 {% block anonymous_content %}
 <div class="lp-lattice lp-drawn min-h-full">
 
-  <a href="#live-demo" class="block bg-ink-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:underline">
-    See it working: try the demo with sample students
+  <a href="{{ support_whatsapp_url }}" target="_blank" rel="noopener" class="block bg-ink-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:underline">
+    Reachable on WhatsApp, every day. Chat with us
   </a>
 
   {# ===== Band: navigation and the opening claim ============================ #}
@@ -67,9 +59,8 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <nav class="hidden items-center gap-7 text-sm font-semibold text-white lg:flex" aria-label="Page sections">
           <a href="#features" class="hover:underline">What you get</a>
           <a href="#term" class="hover:underline">How a term runs</a>
-          <a href="#live-demo" class="hover:underline">Demo</a>
-          <a href="#pricing" class="hover:underline">Pricing</a>
           <a href="#faq" class="hover:underline">Questions</a>
+          <a href="#contact" class="hover:underline">Contact</a>
           <a href="{% url 'core:about' %}" class="hover:underline">About</a>
         </nav>
 
@@ -88,9 +79,8 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <div class="space-y-1 rounded-[22px] bg-white p-3 text-base font-semibold text-ink-900 shadow-panel">
             <a href="#features" class="block rounded-xl px-3 py-3 hover:bg-ink-100">What you get</a>
             <a href="#term" class="block rounded-xl px-3 py-3 hover:bg-ink-100">How a term runs</a>
-            <a href="#live-demo" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Demo</a>
-            <a href="#pricing" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Pricing</a>
             <a href="#faq" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Questions</a>
+            <a href="#contact" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Contact</a>
             <a href="{% url 'core:about' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">About</a>
             <a href="{% url 'parents:start' %}" class="block rounded-xl px-3 py-3 hover:bg-ink-100">Pay school fees (parents)</a>
             <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-mint mt-2 w-full">Set up my school</a>
@@ -110,7 +100,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         </p>
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <a href="{% url 'core:signup' %}" class="lp-btn lp-btn-mint lp-btn-lg">Set up my school</a>
-          <a href="#live-demo" class="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
+          <a href="#contact" class="lp-btn lp-btn-ghost lp-btn-lg">Contact us</a>
         </div>
         <a href="{% url 'parents:start' %}" class="lp-parent-link mt-5" data-parent-entry>
           <span class="lp-parent-icon" aria-hidden="true">
@@ -171,10 +161,37 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         </figcaption>
       </div>
       <p class="justify-self-start rounded-2xl bg-panel px-5 py-3 text-white lg:justify-self-end">
-        <span class="block text-xs text-panel-copy">This term</span>
-        <span class="text-lg font-extrabold">98.4% Fee Reconciled</span>
+        <span class="block text-xs text-panel-copy">Made at home</span>
+        <span class="text-lg font-extrabold">Built for Nigerian schools, from Warri</span>
       </p>
     </figure>
+  </section>
+
+  {# ===== Two doors ========================================================= #}
+  <section id="doors" class="lp-frame lp-section" aria-labelledby="doors-heading">
+    <div class="max-w-3xl">
+      <p class="lp-eyebrow">Where to start</p>
+      <h2 id="doors-heading" class="lp-heading mt-3">Two doors, one clear path.</h2>
+    </div>
+    <div class="mt-10 grid gap-4 md:grid-cols-2">
+      <a href="{% url 'parents:start' %}" class="lp-card lp-door" data-door="parents">
+        <span class="lp-feature-icon" aria-hidden="true">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 11l8-6 8 6M6 10v9h12v-9M10 19v-5h4v5"/></svg>
+        </span>
+        <span class="lp-door-title">Pay school fees</span>
+        <span class="lp-door-copy">For parents. Pick your child's school and pay from home.</span>
+        <span class="lp-door-go">Pay school fees <span aria-hidden="true">&rarr;</span></span>
+      </a>
+      <a href="{% url 'core:signup' %}" class="lp-card lp-door lp-door-navy" data-door="school">
+        <span class="lp-feature-icon" aria-hidden="true">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg>
+        </span>
+        <span class="lp-door-title">Run your school</span>
+        <span class="lp-door-copy">For school owners, bursars and staff who run the office every day.</span>
+        <span class="lp-door-go">Set up my school <span aria-hidden="true">&rarr;</span></span>
+      </a>
+    </div>
+    <p class="mt-4 text-sm text-ink-600">Already on {{ product_name }}? <a href="{% url 'login' %}" class="font-semibold text-ink-900 underline underline-offset-2">Log in</a></p>
   </section>
 
   {# ===== What your office gets ============================================ #}
@@ -323,111 +340,6 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
     </ol>
   </section>
 
-  {% comment %}
-  ===== The demo =============================================================
-  Illustrative only. Sample records in a JavaScript array; nothing here is a form,
-  nothing calls the server, and nothing is saved. The "Demo" labels are on the
-  section, both dialogs and the printable receipt, so no screenshot or printout of
-  it can pass for a real record.
-  {% endcomment %}
-  <section id="live-demo" class="lp-frame lp-section" data-demo="true">
-    <button type="button" class="lp-btn lp-btn-navy sc-demo-tour-start mb-4" data-demo-tour-start hidden>
-      Show me how it works, step by step
-    </button>
-    <div class="overflow-hidden rounded-[24px] bg-ink-50 ring-1 ring-ink-200">
-      <div class="bg-panel px-5 pb-16 pt-6 text-white sm:px-8">
-        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 class="text-2xl font-extrabold sm:text-3xl">Try CORD right now</h2>
-            <p class="mt-2 max-w-xl text-panel-copy">Filter by class, record a payment in Naira or issue a receipt, using sample students.</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <label for="demo-class-filter" class="text-sm font-semibold text-panel-copy">Class</label>
-            <select id="demo-class-filter" class="field-input w-auto min-w-44 bg-white text-ink-900">
-              <option value="ALL">All classes (5)</option>
-              <option value="JSS 1">JSS 1</option>
-              <option value="JSS 2">JSS 2</option>
-              <option value="SSS 1">SSS 1</option>
-              <option value="PRIMARY 4">Primary 4</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="-mt-10 space-y-4 px-4 pb-6 sm:px-8">
-        <p class="note-banner">
-          <span><strong>Demo only</strong> &mdash; sample students and figures. Nothing you do here is saved, sent or charged.</span>
-        </p>
-
-        <div class="lp-card grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center" data-tour="demo-totals">
-          <div>
-            <p class="text-lg font-extrabold text-ink-900">Record a payment in three steps</p>
-            <ol class="mt-3 grid gap-2 text-sm text-ink-700 sm:grid-cols-3">
-              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">1</span>Press <strong>Record</strong> by a student</li>
-              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">2</span>Enter what they paid</li>
-              <li class="flex items-center gap-2"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-panel text-xs font-bold text-white">3</span>The receipt is ready</li>
-            </ol>
-          </div>
-          <div class="flex gap-3">
-            <div class="tile tint-green min-w-36"><span>Recorded in this demo</span><b id="summary-recorded">0</b></div>
-            <div class="tile tint-blue min-w-36"><span>Collected</span><b id="summary-collected">&#8358;250,000</b></div>
-          </div>
-        </div>
-
-        <div class="chip-row" role="group" aria-label="Filter by payment status">
-          <button type="button" data-demo-status="ALL" id="tab-ALL" class="demo-tab filter-chip filter-chip-lime">All</button>
-          <button type="button" data-demo-status="PAID" id="tab-PAID" class="demo-tab filter-chip">Paid</button>
-          <button type="button" data-demo-status="PARTIAL" id="tab-PARTIAL" class="demo-tab filter-chip">Part paid</button>
-          <button type="button" data-demo-status="UNPAID" id="tab-UNPAID" class="demo-tab filter-chip">Unpaid</button>
-        </div>
-
-        <div class="overflow-x-auto rounded-[20px] bg-white shadow-card">
-          <table class="w-full text-left text-sm">
-            <thead class="table-head">
-              <tr>
-                <th scope="col" class="px-4 py-3">Student</th>
-                <th scope="col" class="px-4 py-3">Parent</th>
-                <th scope="col" class="px-4 py-3 text-right">Fee</th>
-                <th scope="col" class="px-4 py-3 text-right">Paid</th>
-                <th scope="col" class="px-4 py-3 text-right">Balance</th>
-                <th scope="col" class="px-4 py-3">Status</th>
-                <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody id="demo-table-body" class="divide-y divide-ink-100"> {# taste-skill-ignore: a real table, receipt or footer rule #}
-            </tbody>
-          </table>
-        </div>
-
-        <p class="text-sm text-ink-600">Showing 5 sample students. Press <strong>Record</strong> to see a balance update and a receipt.</p>
-      </div>
-    </div>
-  </section>
-
-
-  {# ===== Pricing: from apps/schools/plans.py, the list the checkout charges from #}
-  <section id="pricing" class="lp-frame lp-section">
-    <div class="max-w-3xl">
-      <p class="lp-eyebrow">Pricing</p>
-      <h2 class="lp-heading mt-3">Simple pricing, paid once a term.</h2>
-      <p class="lp-lede">Choose by the number of students. Pay by bank transfer from your school's settings; no card needed and no hidden charges.</p>
-    </div>
-
-    {% include "core/_pricing_cards.html" with show_signup=True %}
-
-    <div class="lp-card mt-4 p-6 sm:p-8">
-      <h3 class="text-lg font-extrabold text-ink-900">Every plan includes</h3>
-      <ul class="mt-4 grid gap-x-8 gap-y-3 text-ink-900 sm:grid-cols-2 lg:grid-cols-3">
-        <li class="lp-check">Student records, classes and term fees</li>
-        <li class="lp-check">Payments with receipts and an audit trail</li>
-        <li class="lp-check">Outstanding balances, oldest debt first</li>
-        <li class="lp-check">Each student's record and payment history</li>
-        <li class="lp-check">Owner, principal and bursar roles</li>
-        <li class="lp-check">Works on any phone; add it to your home screen</li>
-      </ul>
-    </div>
-  </section>
-
   {# ===== Why we built it, and the way in ================================== #}
   <section id="trust" class="lp-frame lp-section">
     <div class="lp-band grid gap-8 overflow-hidden rounded-[28px] p-8 sm:p-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
@@ -442,6 +354,9 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
       </div>
     </div>
   </section>
+
+  {# ===== Quick poll: a signal by audience, separate from the chat ========= #}
+  {% include "leads/_poll.html" %}
 
   {# ===== Questions ======================================================== #}
   <section id="faq" class="lp-frame lp-section">
@@ -475,7 +390,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <span>Is my payment safe?</span>
           <span class="lp-faq-mark" aria-hidden="true">+</span>
         </summary>
-        <p class="mt-2 max-w-2xl text-ink-600">Your payment goes straight to the school's account. {{ product_name }} never holds the money.</p>
+        <p class="mt-2 max-w-2xl text-ink-600">Your payment goes straight to the school's account. The cord never holds the money.</p>
       </details>
       <details class="lp-faq py-4">
         <summary class="flex cursor-pointer items-center justify-between gap-4 text-base font-bold text-ink-900">
@@ -484,127 +399,46 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         </summary>
         <p class="mt-2 max-w-2xl text-ink-600">Ask your child's school to contact us. We'll help them set up, and we'll reach out to them too. Your payment will be ready once they're live.</p>
       </details>
-      <details class="lp-faq py-4">
-        <summary class="flex cursor-pointer items-center justify-between gap-4 text-base font-bold text-ink-900">
-          <span>How does my school pay for a plan?</span>
-          <span class="lp-faq-mark" aria-hidden="true">+</span>
-        </summary>
-        <p class="mt-2 max-w-2xl text-ink-600">From your school's settings, choose a plan and you get our bank details and a reference. Pay by transfer with that reference, tell us you have paid, and your plan switches on when the money arrives.</p>
-      </details>
       </div>
+    </div>
+  </section>
+
+  {# ===== Contact us ======================================================== #}
+  <section id="contact" class="lp-frame lp-section" aria-labelledby="contact-heading">
+    <div class="lp-card grid gap-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center">
+      <div>
+        <p class="lp-eyebrow">Contact us</p>
+        <h2 id="contact-heading" class="lp-heading mt-3">We're reachable whenever you need us.</h2>
+        <p class="lp-lede">Chat with us on WhatsApp, call, or send an email, and tell us who you are and what you need. Or answer four quick questions in our chat, so we can follow up with you properly.</p>
+        <a href="#lp-chat" class="lp-btn lp-btn-navy lp-btn-lg mt-8" data-chat-open>Start a chat</a>
+      </div>
+      <ul class="grid gap-3" aria-label="Ways to reach us">
+        <li><a href="{{ support_whatsapp_url }}" target="_blank" rel="noopener" class="lp-reach">
+          <span class="lp-feature-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1L4 20z"/></svg></span>
+          <span><b>Chat with us on WhatsApp</b><span class="block text-sm text-ink-600 tabular-nums">{{ support_phone }}</span></span>
+        </a></li>
+        <li><a href="tel:{{ support_phone_tel }}" class="lp-reach">
+          <span class="lp-feature-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>
+          <span><b>Call</b><span class="block text-sm text-ink-600 tabular-nums">{{ support_phone }}</span></span>
+        </a></li>
+        <li><a href="mailto:{{ contact_email }}" class="lp-reach">
+          <span class="lp-feature-icon" aria-hidden="true"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg></span>
+          <span><b>Email</b><span class="block text-sm text-ink-600">{{ contact_email }}</span></span>
+        </a></li>
+      </ul>
     </div>
   </section>
 
   </main>
 
-
-  <!-- DEMO DIALOG: RECORD PAYMENT (sample data only) -->
-  <div id="payment-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/70 p-4"
-       role="dialog" aria-modal="true" aria-labelledby="modal-student-name">
-    <div class="relative w-full max-w-md space-y-5 rounded-[24px] bg-white p-6 text-ink-900 shadow-panel" data-tour="demo-payment">
-      <button type="button" data-demo-close class="absolute right-4 top-4 grid size-11 place-items-center rounded-xl text-xl font-bold text-ink-600 hover:bg-ink-100" aria-label="Close">&times;</button>
-
-      <div>
-        <span class="status-pill status-pending">Record a payment</span>
-        <span class="status-pill status-partial ml-1">Demo</span>
-        <h3 id="modal-student-name" class="mt-2 text-2xl font-extrabold">Emeka Adebayo</h3>
-        <p id="modal-student-info" class="text-sm text-ink-600">JSS 1 • Current Unpaid Debt: ₦40,000</p>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label for="modal-pay-amount" class="field-label">Amount (₦)</label>
-          <input type="number" id="modal-pay-amount" inputmode="numeric" class="field-input text-lg font-extrabold" placeholder="20000">
-        </div>
-
-        <div>
-          <label for="modal-pay-method" class="field-label">How was it paid</label>
-          <select id="modal-pay-method" class="field-input">
-            <option value="Bank Transfer">Bank transfer</option>
-            <option value="Cash">Cash</option>
-            <option value="POS Card">POS</option>
-          </select>
-        </div>
-
-        <p id="modal-pay-error" class="hidden text-sm font-semibold text-overdue-strong" role="alert">Please enter a valid payment amount.</p>
-
-        <button type="button" id="demo-submit-payment" class="lp-btn lp-btn-mint w-full">
-          Record and update the balance
-        </button>
-        <p class="text-center text-sm text-ink-600">Demo: updates the sample table on this page only.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- DEMO DIALOG: PRINTABLE RECEIPT (sample data only) -->
-  <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-900/70 p-4"
-       role="dialog" aria-modal="true" aria-labelledby="receipt-heading">
-    <div class="relative w-full max-w-lg space-y-6 rounded-[24px] bg-white p-6 text-ink-900 shadow-panel">
-      <button type="button" data-demo-close class="absolute right-4 top-4 grid size-11 place-items-center rounded-xl text-xl font-bold text-ink-600 hover:bg-ink-100" aria-label="Close">&times;</button>
-
-      <div id="printable-receipt" class="space-y-4 rounded-2xl border-2 border-dashed border-ink-300 bg-ink-50 p-6">
-        <p class="rounded-xl bg-partial-soft px-3 py-2 text-center text-sm font-bold text-partial-strong">
-          Demo receipt &mdash; sample data, not a real payment
-        </p>
-        <div class="flex items-center justify-between border-b border-ink-200 pb-4"> {# taste-skill-ignore: a real table, receipt or footer rule #}
-          <div class="flex items-center gap-2">
-            {% include "core/_lattice_mark.html" with svg_class="w-8 h-8 text-panel" %}
-            <span class="text-lg font-extrabold">CORD</span>
-          </div>
-          <div class="text-right">
-            <span id="receipt-heading" class="block text-xs text-ink-600">Receipt</span>
-            <span id="receipt-no" class="text-sm font-bold tabular-nums">#CD-2026-0891</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <span class="block text-xs text-ink-600">Student</span>
-            <span id="receipt-student" class="font-bold">Emeka Adebayo</span>
-          </div>
-          <div>
-            <span class="block text-xs text-ink-600">Class and term</span>
-            <span id="receipt-class" class="font-bold">JSS 1 • Term 1 2026</span>
-          </div>
-          <div>
-            <span class="block text-xs text-ink-600">Amount paid</span>
-            <span id="receipt-paid" class="text-base font-extrabold tabular-nums">₦45,000</span>
-          </div>
-          <div>
-            <span class="block text-xs text-ink-600">Still owed</span>
-            <span id="receipt-balance" class="font-bold tabular-nums">₦40,000</span>
-          </div>
-        </div>
-
-        <div class="space-y-1 border-t border-ink-200 pt-3 text-center"> {# taste-skill-ignore: a real table, receipt or footer rule #}
-          <span class="status-pill status-paid">Confirmed and logged</span>
-          <p class="text-xs text-ink-600">Issued by CORD</p>
-        </div>
-      </div>
-
-      <div class="flex gap-3">
-        <button type="button" id="demo-print" class="lp-btn lp-btn-navy flex-1">
-          Print or save as PDF
-        </button>
-        <button type="button" data-demo-close class="lp-btn lp-btn-line">
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
+  {% include "leads/_chat_widget.html" %}
 
 
   <script>
-    // The landing page's behaviour: the mobile menu and the client-side demo. Nothing below makes a request --
-    // no fetch, no XHR, no form -- and the demo's data lives in this array.
+    // The landing page's behaviour: the mobile menu, the chat's questions one at a
+    // time, and sending the chat and the poll without leaving the page. Both forms
+    // post normally when this script does not run.
     (function () {
-      var root = document.documentElement;
-      var page = document.querySelector('.lp-lattice');
-
-      function naira(n) { return '₦' + Math.round(n).toLocaleString(); }
-      function title(name) {
-        return name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-      }
       function byId(id) { return document.getElementById(id); }
 
       // --- Mobile menu -------------------------------------------------------
@@ -621,179 +455,178 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         }
       });
 
-      // --- Demo (sample data only) ---------------------------------------------
-      var studentData = [
-        { id: 1, name: "EMEKA ADEBAYO", class: "JSS 1", parent: "Chief Adebayo", phone: "08031234567", total: 85000, paid: 45000 },
-        { id: 2, name: "FATIMA ABUBAKAR", class: "JSS 2", parent: "Alhaji Abubakar", phone: "08029876543", total: 85000, paid: 85000 },
-        { id: 3, name: "CHIOMA OKONKWO", class: "SSS 1", parent: "Mrs. Okonkwo", phone: "08051112223", total: 95000, paid: 0 },
-        { id: 4, name: "TUNDE BAKARE", class: "PRIMARY 4", parent: "Mr. Bakare", phone: "08073334445", total: 65000, paid: 35000 },
-        { id: 5, name: "AMINA BELLO", class: "JSS 1", parent: "Dr. Bello", phone: "08095556667", total: 85000, paid: 85000 }
-      ];
-      var currentStatus = 'ALL';
-      var selectedId = null;
-      var lastFocus = null;
-
-      function statusOf(s) {
-        if (s.paid >= s.total) return 'PAID';
-        if (s.paid === 0) return 'UNPAID';
-        return 'PARTIAL';
+      // --- Sending a form and reading the JSON answer -----------------------
+      function send(form) {
+        return fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'Accept': 'application/json' },
+          credentials: 'same-origin'
+        }).then(function (r) {
+          return r.json().catch(function () { return { ok: false, errors: {} }; });
+        }).catch(function () {
+          return { ok: false, errors: { __all__: ['We could not send that. Check your connection, or reach us on WhatsApp.'] } };
+        });
+      }
+      function firstError(errors) {
+        for (var k in errors) { if (errors[k] && errors[k].length) return errors[k][0]; }
+        return 'Something was missing. Please check your answers.';
       }
 
-      var TAGS = {
-        PAID: '<span class="status-pill status-paid">Paid in full</span>',
-        UNPAID: '<span class="status-pill status-unpaid">Unpaid</span>',
-        PARTIAL: '<span class="status-pill status-partial">Part paid</span>'
-      };
+      // --- Chat widget -------------------------------------------------------
+      var chat = byId('lp-chat');
+      if (chat) {
+        var form = chat.querySelector('[data-chat-form]');
+        var steps = Array.prototype.slice.call(form.querySelectorAll('[data-chat-step]'));
+        var log = chat.querySelector('[data-chat-log]');
+        var error = chat.querySelector('[data-chat-error]');
+        var done = chat.querySelector('[data-chat-done]');
+        var current = 0;
 
-      // Column headings, copied onto each cell so a phone shows the rows as
-      // labelled cards. ui.js does this once at load; the demo redraws its rows
-      // on every filter and payment, so it labels them itself.
-      var LABELS = Array.prototype.map.call(
-        byId('demo-table-body').closest('table').tHead.rows[0].cells,
-        function (th) { return th.textContent.replace(/\s+/g, ' ').trim(); }
-      );
+        form.classList.add('is-stepped');
+        form.noValidate = true;
+        form.querySelectorAll('[data-js-only]').forEach(function (el) { el.hidden = false; });
 
-      function renderDemoTable() {
-        var filterClass = byId('demo-class-filter').value;
-        var tbody = byId('demo-table-body');
-        tbody.innerHTML = '';
-        studentData.filter(function (s) {
-          return (filterClass === 'ALL' || s.class === filterClass)
-            && (currentStatus === 'ALL' || statusOf(s) === currentStatus);
-        }).forEach(function (s) {
-          var balance = s.total - s.paid;
-          var tr = document.createElement('tr');
-          tr.className = 'hover:bg-ink-50';
-          tr.innerHTML =
-            '<td class="whitespace-nowrap px-4 py-3"><b class="block text-ink-900">' + title(s.name) + '</b><span class="text-xs text-ink-600">' + s.class + '</span></td>' +
-            '<td class="whitespace-nowrap px-4 py-3 text-ink-600">' + s.parent + '<span class="block text-xs tabular-nums">' + s.phone + '</span></td>' +
-            '<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-600">' + naira(s.total) + '</td>' +
-            '<td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink-600">' + naira(s.paid) + '</td>' +
-            '<td class="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-ink-900">' + naira(balance) + '</td>' +
-            '<td class="px-4 py-3">' + TAGS[statusOf(s)] + '</td>' +
-            '<td class="demo-actions px-4 py-3"><div class="flex items-center justify-end gap-2">' +
-              '<button type="button" data-demo-pay="' + s.id + '" class="lp-btn lp-btn-mint lp-btn-sm">Record</button>' +
-            '</div></td>';
-          for (var c = 0; c < tr.cells.length - 1; c++) {
-            if (LABELS[c]) tr.cells[c].setAttribute('data-label', LABELS[c]);
+        function stepWanted(step) {
+          if (step.getAttribute('data-chat-step') !== 'question') return true;
+          var need = form.querySelector('input[name="need"]:checked');
+          return need && need.value === 'question';
+        }
+        function show(index) {
+          current = index;
+          steps.forEach(function (step, i) { step.hidden = i !== index; });
+          error.hidden = true;
+          var field = steps[index].querySelector('input:not([type="hidden"]), textarea');
+          if (field && chat.open) field.focus({ preventScroll: true });
+          var body = chat.querySelector('.lp-chat-body');
+          body.scrollTop = body.scrollHeight;
+        }
+        function next() {
+          var i = current + 1;
+          while (i < steps.length && !stepWanted(steps[i])) i++;
+          show(i);
+        }
+        function answered(step) {
+          var question = step.querySelector('legend, label').textContent.trim();
+          var checked = step.querySelector('input:checked');
+          var text = step.querySelector('input[type="text"], textarea');
+          var answer = checked ? checked.closest('label').textContent.trim() : (text ? text.value.trim() : '');
+          if (!answer) answer = 'No question';
+          var q = document.createElement('p'); q.className = 'lp-chat-q'; q.textContent = question;
+          var a = document.createElement('p'); a.className = 'lp-chat-a'; a.textContent = answer;
+          log.appendChild(q); log.appendChild(a);
+        }
+        function complain(message) {
+          error.textContent = message;
+          error.hidden = false;
+        }
+
+        // A tap on a choice answers the question and moves on.
+        form.addEventListener('change', function (e) {
+          var step = e.target.closest('[data-chat-step]');
+          if (!step || e.target.type !== 'radio' || step.hasAttribute('data-chat-last')) return;
+          answered(step);
+          next();
+        });
+        // A typed answer moves on with Next, or Enter.
+        function advanceTyped(step) {
+          var field = step.querySelector('input[type="text"], textarea');
+          if (field && field.required && !field.value.trim()) { complain('Please answer before going on.'); return; }
+          answered(step);
+          next();
+        }
+        form.addEventListener('click', function (e) {
+          var button = e.target.closest('[data-chat-next]');
+          if (button) advanceTyped(button.closest('[data-chat-step]'));
+        });
+        form.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type !== 'text') return;
+          var step = e.target.closest('[data-chat-step]');
+          if (step && !step.hasAttribute('data-chat-last')) { e.preventDefault(); advanceTyped(step); }
+        });
+        // The last question: how to reach you, and where.
+        var contact = form.querySelector('#chat-contact');
+        var contactLabel = form.querySelector('label[for="chat-contact"]');
+        var LABELS = { whatsapp: 'Your WhatsApp number', phone: 'Your phone number', email: 'Your email address' };
+        form.querySelectorAll('input[name="reach_by"]').forEach(function (input) {
+          input.addEventListener('change', function () {
+            contactLabel.textContent = LABELS[input.value];
+            contact.type = input.value === 'email' ? 'email' : 'tel';
+            contact.inputMode = input.value === 'email' ? 'email' : 'tel';
+            contact.focus();
+          });
+        });
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (!form.querySelector('input[name="reach_by"]:checked')) { complain('Please pick the best way to reach you.'); return; }
+          if (!contact.value.trim()) { complain('Please tell us where to reach you.'); return; }
+          var button = form.querySelector('[type="submit"]');
+          button.disabled = true;
+          send(form).then(function (reply) {
+            button.disabled = false;
+            if (reply.ok) {
+              form.hidden = true;
+              done.hidden = false;
+              done.focus();
+            } else {
+              var errors = reply.errors || {};
+              for (var i = 0; i < steps.length; i++) {
+                var names = (steps[i].getAttribute('data-fields') || '').split(' ');
+                if (names.some(function (n) { return errors[n]; })) { show(i); break; }
+              }
+              complain(firstError(errors));
+            }
+          });
+        });
+        chat.querySelector('[data-chat-restart]').addEventListener('click', function () {
+          form.reset();
+          log.innerHTML = '';
+          form.hidden = false;
+          done.hidden = true;
+          contactLabel.textContent = LABELS.whatsapp;
+          show(0);
+        });
+
+        // "Start a chat" opens the widget rather than jumping to it.
+        document.querySelectorAll('[data-chat-open]').forEach(function (link) {
+          link.addEventListener('click', function (e) {
+            e.preventDefault();
+            chat.open = true;
+            show(current);
+          });
+        });
+        chat.addEventListener('toggle', function () { if (chat.open) show(current); });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && chat.open) { chat.open = false; chat.querySelector('summary').focus(); }
+        });
+        show(0);
+      }
+
+      // --- Quick poll --------------------------------------------------------
+      var poll = document.querySelector('[data-poll-form]');
+      if (poll) {
+        var pollError = poll.querySelector('[data-poll-error]');
+        var thanks = byId('poll-thanks');
+        poll.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (!poll.querySelector('input[name="who"]:checked') || !poll.querySelector('input[name="reason"]:checked')) {
+            pollError.textContent = 'Please tap one answer to each question.';
+            pollError.hidden = false;
+            return;
           }
-          tbody.appendChild(tr);
+          send(poll).then(function (reply) {
+            if (reply.ok) {
+              poll.hidden = true;
+              thanks.hidden = false;
+              thanks.focus();
+            } else {
+              pollError.textContent = firstError(reply.errors || {});
+              pollError.hidden = false;
+            }
+          });
         });
-        calculateTotals();
       }
-
-      // For the guided tour (static/js/demo-tour.js): which status chip still
-      // shows a student with a balance, so the tour never sends a visitor to an
-      // empty list. Read-only; the tour changes the demo by clicking it.
-      window.scDemo = {
-        owingStatus: function () {
-          if (studentData.some(function (s) { return statusOf(s) === 'PARTIAL'; })) return 'PARTIAL';
-          if (studentData.some(function (s) { return statusOf(s) === 'UNPAID'; })) return 'UNPAID';
-          return null;
-        }
-      };
-
-      var recorded = 0;
-      function calculateTotals() {
-        var collected = 0;
-        studentData.forEach(function (s) { collected += s.paid; });
-        byId('summary-collected').textContent = naira(collected);
-        byId('summary-recorded').textContent = recorded;
-      }
-
-      function openModal(id) {
-        lastFocus = document.activeElement;
-        var modal = byId(id);
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        var focusable = modal.querySelector('input, select, button');
-        if (focusable) focusable.focus();
-      }
-      var MODALS = ['payment-modal', 'receipt-modal'];
-      function anyModalOpen() {
-        return MODALS.some(function (id) { return !byId(id).classList.contains('hidden'); });
-      }
-      function closeModals() {
-        MODALS.forEach(function (id) {
-          var modal = byId(id);
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-        });
-        if (lastFocus) lastFocus.focus();
-      }
-
-      function findStudent(id) {
-        return studentData.find(function (s) { return s.id === id; });
-      }
-
-      function openPaymentModal(id) {
-        selectedId = id;
-        var s = findStudent(id);
-        var balance = s.total - s.paid;
-        byId('modal-student-name').textContent = title(s.name);
-        byId('modal-student-info').textContent = s.class + ' • Current Unpaid Debt: ' + naira(balance);
-        byId('modal-pay-amount').value = balance > 0 ? balance : '';
-        byId('modal-pay-error').classList.add('hidden');
-        openModal('payment-modal');
-      }
-
-      function submitPayment() {
-        var amount = parseInt(byId('modal-pay-amount').value, 10);
-        if (!amount || amount <= 0) {
-          byId('modal-pay-error').classList.remove('hidden');
-          return;
-        }
-        var s = findStudent(selectedId);
-        s.paid = Math.min(s.total, s.paid + amount);
-        recorded += 1;
-        closeModals();
-        renderDemoTable();
-        openReceiptModal(s, amount);
-      }
-
-      function openReceiptModal(s, amountPaid) {
-        byId('receipt-student').textContent = title(s.name);
-        byId('receipt-class').textContent = s.class + ' • Term 1 2026';
-        byId('receipt-paid').textContent = naira(amountPaid);
-        byId('receipt-balance').textContent = naira(s.total - s.paid);
-        byId('receipt-no').textContent = '#CD-2026-0' + Math.floor(1000 + Math.random() * 9000);
-        openModal('receipt-modal');
-      }
-
-      function filterStatus(status) {
-        currentStatus = status;
-        document.querySelectorAll('.demo-tab').forEach(function (btn) {
-          btn.className = 'demo-tab filter-chip';
-          btn.setAttribute('aria-pressed', 'false');
-        });
-        var active = byId('tab-' + status);
-        active.className = 'demo-tab filter-chip filter-chip-lime';
-        active.setAttribute('aria-pressed', 'true');
-        renderDemoTable();
-      }
-
-      byId('demo-class-filter').addEventListener('change', renderDemoTable);
-      document.querySelectorAll('[data-demo-status]').forEach(function (btn) {
-        btn.addEventListener('click', function () { filterStatus(btn.getAttribute('data-demo-status')); });
-      });
-      byId('demo-table-body').addEventListener('click', function (e) {
-        var pay = e.target.closest('[data-demo-pay]');
-        if (pay) openPaymentModal(parseInt(pay.getAttribute('data-demo-pay'), 10));
-      });
-      byId('demo-submit-payment').addEventListener('click', submitPayment);
-      byId('demo-print').addEventListener('click', function () {
-        page.classList.add('lp-printing');
-        window.print();
-        page.classList.remove('lp-printing');
-      });
-      document.querySelectorAll('[data-demo-close]').forEach(function (btn) {
-        btn.addEventListener('click', closeModals);
-      });
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && anyModalOpen()) closeModals();
-      });
-
-      filterStatus('ALL');
     })();
   </script>
 
@@ -807,7 +640,7 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
           <span class="text-xl font-extrabold">{{ product_name }}</span>
         </a>
         <p class="max-w-sm text-panel-copy">{{ product_promise }}</p>
-        <p class="text-sm text-panel-copy">School fee management software, built in Nigeria. Operational in all 36 states.</p>
+        <p class="text-sm text-panel-copy">School fee management software. Built for Nigerian schools, from Warri.</p>
       </div>
 
       <div>
@@ -815,8 +648,8 @@ Title, meta description and JSON-LD come from apps/core/seo.py.
         <ul class="mt-3 space-y-2 text-panel-copy">
           <li><a href="#features" class="hover:text-white hover:underline">What you get</a></li>
           <li><a href="#term" class="hover:text-white hover:underline">How a term runs</a></li>
-          <li><a href="#live-demo" class="hover:text-white hover:underline">Interactive demo</a></li>
-          <li><a href="#pricing" class="hover:text-white hover:underline">Pricing</a></li>
+          <li><a href="#faq" class="hover:text-white hover:underline">Questions</a></li>
+          <li><a href="#contact" class="hover:text-white hover:underline">Contact us</a></li>
           <li><a href="{% url 'parents:start' %}" class="hover:text-white hover:underline">Pay school fees</a></li>
         </ul>
       </div>

@@ -1,0 +1,17 @@
+<li class="flex flex-wrap items-start justify-between gap-3 py-3">
+  <span class="min-w-0">
+    <span class="block font-bold text-ink-900">{{ enquiry.school }}</span>
+    <span class="sub-line">
+      {{ enquiry.get_who_display }} &middot; {{ enquiry.get_need_display }} &middot;
+      {{ enquiry.get_reach_by_display }}: <span class="tabular-nums">{{ enquiry.contact }}</span> &middot;
+      {{ enquiry.created_at|date:"j M Y, H:i" }}
+    </span>
+    {% if enquiry.question %}<span class="mt-1 block text-sm text-ink-900">{{ enquiry.question }}</span>{% endif %}
+  </span>
+  <form method="post" action="{% url 'leads:handle' enquiry.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn {% if enquiry.handled_at %}btn-ghost{% else %}btn-secondary{% endif %} text-sm">
+      {% if enquiry.handled_at %}Open again{% else %}Mark followed up{% endif %}
+    </button>
+  </form>
+</li>

@@ -97,6 +97,8 @@ INSTALLED_APPS = [
     "apps.payments",
     # Parents paying from their phones. Reads students, fees and payments.
     "apps.parents",
+    # The landing page's chat widget and quick poll.
+    "apps.leads",
     # The append-only record of changes to money and access. See apps/audit/models.py.
     "apps.audit",
     # In-app notifications and reminders, read off the audit log. Never emailed or texted.

@@ -1,0 +1,96 @@
+{% comment %}
+The landing page's chat widget (the owner's copy): it asks who the visitor is, their
+school, what they need and the best way to reach them, in that order, and
+apps/leads keeps the answers for the platform owner's Enquiries page.
+
+A <details>, so it opens and closes with no script. Without script every question
+shows at once with a Send button; the landing page's script turns it into one
+question at a time, a chat log of the answers, and a send that stays on the page.
+Each fieldset's `data-fields` names the form fields it holds, so a server error can
+reopen the question it belongs to.
+{% endcomment %}
+<details id="lp-chat" class="lp-chat">
+  <summary class="lp-chat-toggle">
+    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1L4 20z"/></svg>
+    <span class="lp-chat-toggle-label">Chat with us</span>
+    <span class="lp-chat-close-label">Close</span>
+  </summary>
+
+  <div class="lp-chat-panel" role="region" aria-label="Chat with {{ product_name }}">
+    <div class="lp-chat-head">
+      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-white p-1.5">
+        {% include "core/_lattice_mark.html" with svg_class="w-full h-full text-panel" %}
+      </span>
+      <span class="min-w-0">
+        <b class="block">{{ product_name }}</b>
+        <span class="block text-xs text-panel-copy">Tell us who you are and what you need. We'll follow up.</span>
+      </span>
+    </div>
+
+    <div class="lp-chat-body">
+      <div class="lp-chat-log" data-chat-log aria-live="polite"></div>
+
+      <form method="post" action="{% url 'leads:chat' %}" class="lp-chat-form" data-chat-form>
+        {% csrf_token %}
+        <p class="lp-trap" aria-hidden="true">
+          <label for="chat-website">Leave this empty</label>
+          <input id="chat-website" type="text" name="website" tabindex="-1" autocomplete="off">
+        </p>
+
+        <fieldset data-chat-step="who" data-fields="who">
+          <legend class="lp-chat-q">Who are you?</legend>
+          <div class="lp-choices">
+            <label class="lp-choice"><input type="radio" name="who" value="parent" required> Parent</label>
+            <label class="lp-choice"><input type="radio" name="who" value="bursar"> Bursar</label>
+            <label class="lp-choice"><input type="radio" name="who" value="owner"> School owner</label>
+            <label class="lp-choice"><input type="radio" name="who" value="staff"> Staff</label>
+          </div>
+        </fieldset>
+
+        <fieldset data-chat-step="school" data-fields="school">
+          <label for="chat-school" class="lp-chat-q">What is your school's name and location?</label>
+          <div class="lp-chat-row">
+            <input id="chat-school" type="text" name="school" maxlength="200" required
+                   class="field-input" placeholder="e.g. Fulfilled Academy, Udu" autocomplete="organization">
+            <button type="button" class="lp-btn lp-btn-navy" data-chat-next data-js-only hidden>Next</button>
+          </div>
+        </fieldset>
+
+        <fieldset data-chat-step="need" data-fields="need">
+          <legend class="lp-chat-q">What do you need?</legend>
+          <div class="lp-choices">
+            <label class="lp-choice"><input type="radio" name="need" value="pay_fees" required> Pay fees</label>
+            <label class="lp-choice"><input type="radio" name="need" value="set_up"> Set up my school</label>
+            <label class="lp-choice"><input type="radio" name="need" value="question"> Ask a question</label>
+          </div>
+        </fieldset>
+
+        <fieldset data-chat-step="question" data-fields="question">
+          <label for="chat-question" class="lp-chat-q">What would you like to ask? <span class="font-medium text-ink-600">(optional)</span></label>
+          <textarea id="chat-question" name="question" rows="3" maxlength="1000" class="field-input"></textarea>
+          <button type="button" class="lp-btn lp-btn-navy mt-2" data-chat-next data-js-only hidden>Next</button>
+        </fieldset>
+
+        <fieldset data-chat-step="reach" data-fields="reach_by contact" data-chat-last>
+          <legend class="lp-chat-q">Best way to reach you?</legend>
+          <div class="lp-choices">
+            <label class="lp-choice"><input type="radio" name="reach_by" value="whatsapp" required> WhatsApp</label>
+            <label class="lp-choice"><input type="radio" name="reach_by" value="phone"> Phone</label>
+            <label class="lp-choice"><input type="radio" name="reach_by" value="email"> Email</label>
+          </div>
+          <label for="chat-contact" class="field-label mt-4">Your WhatsApp number</label>
+          <input id="chat-contact" type="tel" name="contact" maxlength="200" required
+                 class="field-input" inputmode="tel" autocomplete="on">
+          <button type="submit" class="lp-btn lp-btn-mint mt-3 w-full">Send</button>
+        </fieldset>
+
+        <p class="lp-chat-error" data-chat-error role="alert" hidden></p>
+      </form>
+
+      <div class="lp-chat-done" data-chat-done tabindex="-1" hidden>
+        <p class="lp-chat-a lp-chat-a-us">Thank you. We have your answers and will reach out soon.</p>
+        <button type="button" class="lp-btn lp-btn-line mt-3" data-chat-restart>Start again</button>
+      </div>
+    </div>
+  </div>
+</details>
