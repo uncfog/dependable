@@ -42,6 +42,11 @@ class SchoolAdmin(TenantScopedAdminMixin):
         (None, {"fields": ("name", "slug")}),
         ("Subscription", {"fields": ("plan", "status")}),
         ("Contact", {"fields": ("contact_email", "contact_phone")}),
+        ("Where parents pay", {
+            "fields": ("bank_name", "bank_account_number", "bank_account_name", "bank_verified_at"),
+            "description": "Set the verified time only once you have checked the account "
+            "is the school's. Until then the school is not listed in the parent app.",
+        }),
         ("Audit", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
 

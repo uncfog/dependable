@@ -8,7 +8,7 @@ retired quick poll's answers, counted by audience.
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ open|length }} to follow up &middot; {{ heard_total }} heard-about answer{{ heard_total|pluralize }} &middot; {{ poll_total }} poll answer{{ poll_total|pluralize }}
+    {{ open|length }} to follow up &middot; {{ heard_total }} heard-about answer{{ heard_total|pluralize }} &middot; {{ join_total }} request{{ join_total|pluralize }} to join &middot; {{ poll_total }} poll answer{{ poll_total|pluralize }}
   </p>
 {% endblock %}
 
@@ -55,6 +55,38 @@ retired quick poll's answers, counted by audience.
       </div>
     {% else %}
       <p class="text-sm text-ink-600">No answers yet. The landing page asks visitors where they heard about {{ product_name }}.</p>
+    {% endif %}
+  </section>
+
+  <section class="card card-pad" aria-labelledby="join-heading">
+    <h2 id="join-heading" class="card-heading">Schools parents asked to join</h2>
+    {% if join_total %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="px-3 py-2">School</th>
+              <th scope="col" class="px-3 py-2">Where</th>
+              <th scope="col" class="px-3 py-2 text-right">Asks</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for row in join_rows %}
+              <tr>
+                <th scope="row" class="px-3 py-2 font-semibold text-ink-900">{{ row.name }}{% if row.school %} <span class="text-xs font-medium text-ink-600">(joined)</span>{% endif %}</th>
+                <td class="px-3 py-2 text-ink-600">{{ row.place }}</td>
+                <td class="px-3 py-2 text-right tabular-nums">{{ row.asks }}</td>
+              </tr>
+            {% endfor %}
+            <tr>
+              <th scope="row" class="px-3 py-2 font-bold text-ink-900" colspan="2">All</th>
+              <td class="px-3 py-2 text-right font-bold tabular-nums">{{ join_total }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-sm text-ink-600">No requests yet. Parents can ask a school that is not on {{ product_name }} to join from Find your school.</p>
     {% endif %}
   </section>
 

@@ -11,6 +11,7 @@ urlpatterns = [
     path("sign-in/", views.SignInView.as_view(), name="signin"),
     path("sign-out/", views.SignOutView.as_view(), name="signout"),
     path("schools/", views.FindSchoolView.as_view(), name="find_school"),
+    path("directory/<slug:slug>/ask/", views.AskToJoinView.as_view(), name="ask_to_join"),
     path("schools/<slug:slug>/", views.FindChildView.as_view(), name="find_child"),
     path("schools/<slug:slug>/confirm/", views.ConfirmChildView.as_view(), name="confirm"),
     path("home/", views.HomeView.as_view(), name="home"),

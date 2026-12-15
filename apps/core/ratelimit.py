@@ -106,6 +106,10 @@ SIGNUP_CLIENT = Limit("signup-client", 20, HOUR)
 ENQUIRY_CLIENT = Limit("enquiry-client", 20, HOUR)
 # The landing page's chat widget and quick poll.
 LEAD_CLIENT = Limit("lead-client", 20, HOUR)
+# The parent app's "Ask this school to join". By address, and once a day for each
+# parent and directory school, so one parent cannot inflate a school's count.
+DIRECTORY_ASK_CLIENT = Limit("directory-ask-client", 30, HOUR)
+DIRECTORY_ASK_PARENT = Limit("directory-ask-parent", 1, 24 * HOUR)
 MFA_VERIFY = Limit("mfa-verify", 10, 15 * MINUTE)
 
 
