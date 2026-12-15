@@ -57,6 +57,7 @@ class ParentAppTestCase(TestCase):
             name="Grace Heritage Academy", town="Effurun, Delta State",
             bank_name="Zenith Bank", bank_account_number="1234567890",
             bank_account_name="Grace Heritage Academy",
+            bank_verified_at=timezone.now(),
         )
         SchoolModule.all_objects.create(school=cls.school, key="parents", enabled=True)
         cls.closed = School.all_objects.create(name="Grace Closed School")
@@ -111,6 +112,39 @@ class ParentAppTestCase(TestCase):
             # Tests signed in on another number want Ejiro on her own.
             ParentLink.objects.filter(parent=parent, student=self.chioma).delete()
         return parent
+
+
+class BankVerificationTests(ParentAppTestCase):
+    """A school is listed and payable only once its bank account is verified."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.unverified = School.all_objects.create(
+            name="Grace Unverified College", town="Warri, Delta State",
+            bank_name="Zenith Bank", bank_account_number="0987654321",
+            bank_account_name="Grace Unverified College",
+        )
+        SchoolModule.all_objects.create(school=cls.unverified, key="parents", enabled=True)
+
+    def test_an_unverified_school_is_not_listed(self):
+        self.sign_in()
+        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
+        self.assertContains(response, "Grace Heritage Academy")
+        self.assertNotContains(response, "Grace Unverified College")
+        self.assertNotIn(self.unverified, services.schools_for_parents("grace"))
+
+    def test_an_unverified_school_cannot_be_paid(self):
+        self.assertFalse(services.school_takes_parents(self.unverified))
+        self.assertIsNone(services.school_by_slug(self.unverified.slug))
+        self.sign_in()
+        response = self.client.get(reverse("parents:find_child", args=[self.unverified.slug]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_verifying_lists_it(self):
+        self.unverified.bank_verified_at = timezone.now()
+        self.unverified.save(update_fields=["bank_verified_at"])
+        self.assertIn(self.unverified, services.schools_for_parents("unverified"))
 
 
 class SignInTests(ParentAppTestCase):

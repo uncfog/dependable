@@ -118,6 +118,10 @@ class School(TimeStampedModel):
         validators=[RegexValidator(r"^\d{10}$", "An account number is 10 digits.")],
     )
     bank_account_name = models.CharField("account name", max_length=120, blank=True)
+    #: When the platform owner checked that the account above is really the
+    #: school's. Set by hand (admin), never by code: until it is set the school is
+    #: not listed in the parent app and parents cannot pay it there.
+    bank_verified_at = models.DateTimeField("bank account verified at", null=True, blank=True)
     logo = models.FileField(
         upload_to=logo_upload_to,
         validators=[validate_logo],

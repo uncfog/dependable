@@ -58,9 +58,11 @@ MODULE = "parents"
 
 
 def school_takes_parents(school: School) -> bool:
-    """Listed and payable: the module is on, the school is open and has an account."""
+    """Listed and payable: the module is on, the school is open, and the platform
+    owner has verified its bank account (``bank_verified_at``)."""
     return (
         school.status in {SchoolStatus.ACTIVE, SchoolStatus.TRIALING}
+        and school.bank_verified_at is not None
         and MODULE in modules.enabled_for_school(school.pk)
     )
 
@@ -70,7 +72,8 @@ def schools_for_parents(query: str = "", limit: int = 20) -> list[School]:
     from apps.schools.models import SchoolModule
 
     schools = School.all_objects.filter(
-        status__in=[SchoolStatus.ACTIVE, SchoolStatus.TRIALING]
+        status__in=[SchoolStatus.ACTIVE, SchoolStatus.TRIALING],
+        bank_verified_at__isnull=False,
     )
     decided_on = SchoolModule.all_objects.filter(key=MODULE, enabled=True).values("school_id")
     decided_off = SchoolModule.all_objects.filter(key=MODULE, enabled=False).values("school_id")
