@@ -4,6 +4,7 @@ retired quick poll, and the platform owner's list."""
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -220,3 +221,42 @@ class PlatformEnquiriesTests(TestCase):
 
         self.assertIn(reverse("leads:platform"), hrefs(Role.PLATFORM_OWNER))
         self.assertNotIn(reverse("leads:platform"), hrefs(Role.SCHOOL_OWNER))
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    LEAD_ALERT_EMAILS=["hello@theschoolcord.com"],
+    PUBLIC_BASE_URL="https://theschoolcord.com",
+)
+class ChatAlertTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_a_finished_chat_emails_hello_for_follow_up(self):
+        self.client.post(reverse("leads:chat"), dict(CHAT, question="How do I start?"), **JSON)
+        self.assertEqual(len(mail.outbox), 1)
+        alert = mail.outbox[0]
+        self.assertEqual(alert.to, ["hello@theschoolcord.com"])
+        self.assertIn("0813 551 3401", alert.subject)
+        self.assertIn("Fulfilled Academy, Udu", alert.body)
+        self.assertIn("How do I start?", alert.body)
+        self.assertIn("WhatsApp", alert.body)
+        self.assertIn("https://theschoolcord.com" + reverse("leads:platform"), alert.body)
+        self.assertEqual(alert.reply_to, [])
+
+    def test_an_email_contact_can_be_replied_to_directly(self):
+        self.client.post(reverse("leads:chat"), dict(CHAT, reach_by="email", contact="bursar@example.com"), **JSON)
+        self.assertEqual(mail.outbox[0].reply_to, ["bursar@example.com"])
+
+    def test_no_alert_for_an_unfinished_chat_or_a_bot(self):
+        self.client.post(reverse("leads:chat"), dict(CHAT, contact=""), **JSON)
+        self.client.post(reverse("leads:chat"), dict(CHAT, website="spam.example"), **JSON)
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_mail_failure_does_not_lose_the_enquiry(self):
+        from unittest import mock
+
+        with mock.patch("apps.leads.alerts.EmailMessage.send", side_effect=RuntimeError("down")):
+            response = self.client.post(reverse("leads:chat"), CHAT, **JSON)
+        self.assertTrue(response.json()["ok"])
+        self.assertTrue(ChatEnquiry.objects.exists())

@@ -23,6 +23,7 @@ from django.views.generic import TemplateView
 from apps.core.ratelimit import LEAD_CLIENT, client_ip
 from apps.core.views import RoleDashboardMixin
 
+from .alerts import send_chat_alert
 from .forms import ChatForm, HeardForm, PollForm
 from .models import ChatEnquiry, HeardAbout, HeardFrom, PollResponse, Reason, Who
 
@@ -47,8 +48,12 @@ class _PublicPost(View):
         if not form.is_valid():
             errors = {field: [str(e) for e in errs] for field, errs in form.errors.items()}
             return self._reply(request, ok=False, status=400, errors=errors)
-        form.save()
+        saved = form.save()
+        self.after_save(saved)
         return self._reply(request, ok=True)
+
+    def after_save(self, saved):
+        pass
 
     def _reply(self, request, ok, status=200, errors=None):
         if _wants_json(request):
@@ -64,6 +69,11 @@ class ChatView(_PublicPost):
     form_class = ChatForm
     anchor = "contact"
     thanks = "Thank you. We have your answers and will reach out soon."
+
+    def after_save(self, enquiry):
+        # The visitor answered every question and left a number or address:
+        # tell the team so someone follows up.
+        send_chat_alert(enquiry)
 
 
 class HeardView(_PublicPost):
