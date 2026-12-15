@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchoolCord app prototype</title>
+<meta name="claude:search" content="Clickable mobile app prototype for SchoolCord, school fee management software for Nigerian schools. A navy splash screen over a classroom photo with mint pill buttons for Pay school fees, Log in and Add your school, then demo flows: a parent finds a school and child and pays by bank transfer with a pay code, a school owner registers, and a school office sees the term's fees and records payments. Uses sample data only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#142444;--navy2:#0e1a33;--mint:#82ddb1;--mint2:#75d0a3;--page:#f3f6fb;--line:#ced5e1;--soft:#e6ebf3;--grey:#58647b;--ok:#2fa56f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1224;color:var(--navy);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit}
+.phone{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;overflow:hidden;background:var(--page);container-type:inline-size}
+@media (min-width:700px){.phone{height:860px;max-height:94vh;border-radius:44px;border:10px solid #050b18;box-shadow:0 30px 80px rgba(0,0,0,.6)}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:0 22px;overflow-y:auto}
+.screen.on{display:flex}
+.screen>*,.screen form>*,.splash .in>*{flex-shrink:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="phone">
+
+<!-- shared pieces -->
+<style>
+.pill{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:58px;border-radius:999px;border:0;font-weight:700;font-size:17px;cursor:pointer;transition:transform .08s,opacity .2s;text-decoration:none}
+.pill:active{transform:scale(.98)}
+.pill:disabled{opacity:.45;cursor:default}
+.mint{background:var(--mint);color:var(--navy)}
+.navyb{background:var(--navy);color:#fff}
+.outline{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.glass{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.75)}
+.logo{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:0 0 auto}
+.brandrow{display:flex;align-items:center;gap:12px}
+.wm{font-weight:800;font-size:24px;letter-spacing:-.4px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:42px 0 10px;flex:0 0 auto}
+.back{width:46px;height:46px;border-radius:50%;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.chatchip{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;background:var(--mint2);color:var(--navy);font-weight:700;font-size:14px;text-decoration:none;flex:0 0 auto}
+h2{font-weight:800;font-size:30px;line-height:1.12;letter-spacing:-.8px;margin:8px 0 8px}
+.lede{color:var(--grey);font-size:16px;line-height:1.55}
+.card{background:#fff;border:1px solid var(--soft);border-radius:28px;padding:20px;margin-top:14px}
+.field{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.field label{font-size:14px;font-weight:700}
+input,select{width:100%;height:56px;border-radius:18px;background:#fff;border:1.5px solid var(--line);color:var(--navy);font-size:16px;font-weight:500;padding:0 18px;outline:none;appearance:none}
+input::placeholder{color:#8a95aa}
+input:focus,select:focus{border-color:var(--navy)}
+.err{color:#c4452f;font-size:14px;min-height:20px;margin-top:10px}
+.note{color:var(--grey);font-size:13.5px;line-height:1.5;margin-top:10px}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#8a5a00;background:#fff3d6;border:1px solid #f1d58f;border-radius:999px;padding:5px 10px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--soft);font-size:15px}
+.kv:first-child{border-top:0;padding-top:0}
+.kv>span{color:var(--grey)}
+.kv>b{font-weight:700;text-align:right}
+.copy{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.mini{height:34px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:14px 0;border:0;border-top:1px solid var(--soft);background:none;color:var(--navy);text-align:left;cursor:pointer}
+.row:first-child{border-top:0;padding-top:4px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;flex:0 0 auto}
+.row .nm{flex:1;min-width:0}
+.row .nm b{display:block;font-size:16px}
+.row .nm small{color:var(--grey);font-size:13.5px}
+.row .end{font-weight:800;font-size:15px}
+.row .end.paid{color:var(--ok)}
+.chev{color:#9aa4b8;font-size:20px}
+.foot{flex:0 0 auto;height:24px}
+.okring{width:84px;height:84px;border-radius:50%;background:#e3f7ed;display:grid;place-items:center;margin:44px auto 0;flex:0 0 auto}
+.center{text-align:center}
+</style>
+
+<!-- 1. Splash -->
+<style>
+.splash{padding:0;color:#fff;background:linear-gradient(180deg,rgba(20,36,68,.35) 0%,rgba(20,36,68,.05) 28%,rgba(20,36,68,.7) 55%,var(--navy) 74%),url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAH0AnsDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyDFJilpcV3nKJiijFLQAlFLRigBKKXFGKBgKcKQUtAC0lFLQA2gUUUAKKWkpaACkIpRS0AMxRTsUmKAEzRRRQAUYopRQAmKMU7FGKAGUYpxFNoAMUUUUAFFFFAC4opRSGgAoIpRS0AMxRin4pQKBEe2k21Nik20ARYpcVJtppFADaKUikpgFGKUCnAUAM20bakxRikMj20mKlIppFADMUbadSZpiExRilopAJijFLRigBMUYpacBQAzbSbalxRtFO4EOKNtTbaTaKLgRhacFp+KXFK4DQlLtp1FAyMrTcVKRTSKBDMUuKXFFADaKWjFACYoxS0UAJijFLijFACYoxS4oxQAmKMUuKMUAFFJmlzQMKKKKAFoxSUooAMUYoooAWjNJRSAUUtNpRQAGiijFAC0UUUAFLSUUAGaKKKAEopaQ0AJSikpQKAFpe1FFACUhFOopgR4NKBTjSUAGKNtLS5oAAKMUZpM0AGKKM0lAC5pRSUooAWjNFFIAoopKYCEUYpaKVwExTqSigBaKSigBaSiigBpFGKWimAmKXFLRQA3bRtp1FIBMUUtFAAKWkooAWkzRRQAZozRRQAZooooAKKKKAG0UtFMBKMUtFADcUYp1FADaKdSUAJRS0UAJRS4oxQBFRmlxRigAzS5pMUYoAXNLmm0UAPzRmmZpc0AOopM0ZpALS0maXNAC0UlLQAUYoFLQAmKMUtFIBMUYpaKAExRilpaYDelGaGHFR4NAEmaM00A07BoAM0Uu2jbQA2in7aMUAMxRg0/FFADcUbadRQAm2jFLRQAmBS0UUXASjNLRQAlFLRigBMUYpcUYoATFGKXFLigBuKMU7FGKAG4oxTsUmKAExRilxRigBKMUuKMUAJijFLijFACYopcUYoASilxRigBKKXFFACUUtFACUYpaKADFJilooASkxS0UAJijFGaM0AGKMUm6jdQAtFN3Um6gB9JTd1JuoAfRmmbqTdTAWilxRSASilooASilooAMUmKdRimA3FFOxRigBtFOxRigBM0ZoxRikAoNLmm4ooAfmjNMpc0APopmaXNIBwpabmlzQAtGBSZpaADilzSUUDDNLSCloEFFFFABRRRQMKKKKBBRRRQAUUUUDCiiigQYpcUUUwDFGKKKQBiiiloATFFLRTASilooATFGKXNJmkAYoxRmk3UALijFN3Ub6AHYopm+k30APopm+k30ASUmaj3UbqAH5oyKjzRk0ASbqTdUdFAD91JuptFMB26k3UlFABuoyaKMUAJmilxSUAFJS0UAJiilooATFFLRQA/FGKXFGKAExRS0tADcUUtFACUU6jFADaWlxRigBMUYpcUuKQDcUYpcUYpgJijFLijFACUlOxRikA2jFLijFMBMUUuKMUgCjNGKKAFzS5pMUtAxaKKBQAtFFFABRRxRmkAUUZozTAXFGKTdRmkAUUuaM0wDFGKKKQBRRRQAUUUUwCiiigAzSZoooAUGkNFITQAhNN3GlNJikAEmkyaKMUAJRS4oxTASilxRigBKKXFGKAEopcUYoASilxRigBKMUuKMUANopTSUAFFGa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") center top/auto 70% no-repeat,var(--navy)}
+.splash .in{display:flex;flex-direction:column;justify-content:space-between;min-height:100%;padding:0 22px 22px}
+.hero{font-weight:800;font-size:min(13cqi,54px);line-height:1;letter-spacing:-1.6px;margin-top:14px}
+.tagl{font-weight:700;font-size:18px;margin-top:14px}
+.subl{color:rgba(255,255,255,.82);font-size:16px;line-height:1.55;margin-top:12px}
+.stack{display:flex;flex-direction:column;gap:12px;margin-top:26px}
+.loginline{color:rgba(255,255,255,.8);font-size:15px;text-align:center}
+.loginline button{background:none;border:0;color:var(--mint);font-weight:800;font-size:15px;cursor:pointer}
+.legal{color:rgba(255,255,255,.6);font-size:12.5px;line-height:1.5;text-align:center}
+.legal u{color:rgba(255,255,255,.85)}
+</style>
+<section class="screen splash on" id="s-splash">
+  <div class="in">
+    <div class="top">
+      <div class="brandrow"><div class="logo"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19c2 9 9 11 12 5c2-4 6-4 8 0c3 6 10 4 12-5" fill="none" stroke="#142444" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="wm">SchoolCord</div></div>
+      <a class="chatchip" aria-label="Chat with us on WhatsApp" href="https://wa.me/2348135513401" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142444" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/></svg></a>
+    </div>
+    <div>
+      <h1 class="hero">The School Office Made Easy</h1>
+      <p class="tagl">Built for the people who run it every day.</p>
+      <p class="subl">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
+      <div class="stack">
+        <button class="pill mint" onclick="go('s-school')">Pay school fees</button>
+        <p class="loginline">Run a school on SchoolCord? <button onclick="go('s-login')">Log in</button></p>
+        <button class="pill glass" onclick="go('s-add')">Add your school</button>
+        <p class="legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+        <p class="legal">© 2026 SchoolCord · <u>Privacy policy</u></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Parent: pick school -->
+<section class="screen" id="s-school">
+  <div class="top"><button class="back" onclick="go('s-splash')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><a class="chatchip" aria-label="Chat with us on WhatsApp" href="https://wa.me/2348135513401" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142444" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/></svg></a></div>
+  <h2>Pick your child's school</h2>
+  <p class="lede">For parents. Pick your child's school and pay from home.</p>
+  <div class="field"><label for="q">School name</label><input id="q" placeholder="Search schools" oninput="searchSchools()" autocomplete="off"></div>
+  <div class="card" style="padding:8px 20px" id="schoolList"></div>
+  <div class="card" id="notFound" style="display:none">
+    <b style="font-size:17px">Not on SchoolCord yet?</b>
+    <p class="note" style="font-size:15px">Ask your child's school to contact us. We'll help them set up, and we'll reach out to them too. Your payment will be ready once they're live.</p>
+    <a class="pill navyb" style="margin-top:14px" href="https://wa.me/2348135513401" target="_blank" rel="noopener">Chat on WhatsApp</a>
+  </div>
+  <div class="foot"></div>
+</section>
+
+<!-- 3. Parent: pick child -->
+<section class="screen" id="s-child">
+  <div class="top"><button class="back" onclick="go('s-school')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="tag">Demo data</span></div>
+  <p class="note" style="margin-top:4px">Fulfilled Academy, Ekete Inland, Udu</p>
+  <h2>Which child are you paying for?</h2>
+  <div class="card" style="padding:8px 20px" id="childList"></div>
+  <p class="note">Can't find your child? The school office can add them to the record.</p>
+  <div class="foot"></div>
+</section>
+
+<!-- 4. Parent: pay -->
+<style>
+.due{font-weight:800;font-size:38px;letter-spacing:-1px;margin-top:4px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--mint2);transition:width .4s}
+.split{display:flex;justify-content:space-between;color:var(--grey);font-size:13.5px;margin-top:10px}
+</style>
+<section class="screen" id="s-pay">
+  <div class="top"><button class="back" onclick="go('s-child')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="tag">Demo data</span></div>
+  <div class="card" style="margin-top:6px">
+    <div class="brandrow"><div class="av" id="p-av"></div><div><b style="font-size:17px" id="p-name"></b><div class="note" style="margin:0" id="p-class"></div></div></div>
+    <div class="note" style="margin-top:16px">First term · 2026/2027 session</div>
+    <div class="due">₦<span id="p-due"></span> <span style="font-size:16px;font-weight:600;color:var(--grey);letter-spacing:0">due</span></div>
+    <div class="bar"><i id="p-bar"></i></div>
+    <div class="split"><span id="p-paid"></span><span id="p-total"></span></div>
+  </div>
+  <div class="field"><label for="p-amt">Amount to pay (₦)</label><input id="p-amt" inputmode="numeric"></div>
+  <p class="note">Part payments are allowed. The school decides which fees are paid first.</p>
+  <div class="card">
+    <div class="kv"><span>Account name</span><b>Fulfilled Academy</b></div>
+    <div class="kv"><span>Bank</span><b>Sample Bank</b></div>
+    <div class="kv"><span>Account no.</span><b class="copy">0123456789 <button class="mini" onclick="copy('0123456789',this)">Copy</button></b></div>
+    <div class="kv"><span>Pay code</span><b class="copy"><span id="p-code"></span> <button class="mini" onclick="copy(document.getElementById('p-code').textContent,this)">Copy</button></b></div>
+  </div>
+  <p class="note">Transfer from any bank and put the pay code in the narration, so the payment lands on your child's record. Account details here are samples.</p>
+  <p class="err" id="e-pay"></p>
+  <button class="pill mint" onclick="parentPay()">I've made the transfer</button>
+  <div class="foot"></div>
+</section>
+
+<!-- 5. Parent: receipt -->
+<section class="screen" id="s-preceipt">
+  <div class="okring"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2fa56f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2 class="center" id="pr-title">Payment received</h2>
+  <p class="lede center" id="pr-sub"></p>
+  <div class="card">
+    <div class="kv"><span>Child</span><b id="pr-name"></b></div>
+    <div class="kv"><span>School</span><b>Fulfilled Academy</b></div>
+    <div class="kv"><span>Amount</span><b id="pr-amt"></b></div>
+    <div class="kv"><span>Still owed</span><b id="pr-left"></b></div>
+    <div class="kv"><span>Date</span><b>15 Dec 2026</b></div>
+  </div>
+  <p class="note center">Demo: the bank confirmation is simulated. The school's bursar gets an alert naming who paid.</p>
+  <button class="pill navyb" style="margin-top:auto" onclick="go('s-splash')">Done</button>
+  <div class="foot"></div>
+</section>
+
+<!-- 6. Add your school -->
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chip{height:46px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:15px;cursor:pointer}
+.chip.sel{background:var(--navy);border-color:var(--navy);color:#fff}
+</style>
+<section class="screen" id="s-add">
+  <div class="top"><button class="back" onclick="go('s-splash')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><a class="chatchip" aria-label="Chat with us on WhatsApp" href="https://wa.me/2348135513401" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142444" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/></svg></a></div>
+  <h2>Add your school</h2>
+  <p class="lede">For school owners: register your school and start collecting fees.</p>
+  <form id="f-add" onsubmit="event.preventDefault();addSchool()">
+    <div class="field"><label for="a1">School name</label><input id="a1" placeholder="e.g. Fulfilled Academy"></div>
+    <div class="field"><label for="a2">Your name</label><input id="a2" autocomplete="name" placeholder="Proprietor, principal or bursar"></div>
+    <div class="field"><label for="a3">Phone number</label><input id="a3" type="tel" autocomplete="tel" placeholder="080 0000 0000"></div>
+    <div class="card">
+      <b style="font-size:19px;letter-spacing:-.3px">Where did you hear about SchoolCord?</b>
+      <div class="chips" id="chips"></div>
+    </div>
+    <p class="err" id="e-add"></p>
+    <button class="pill mint" type="submit">Add your school</button>
+  </form>
+  <div class="foot"></div>
+</section>
+
+<!-- 7. School added -->
+<section class="screen" id="s-added">
+  <div class="okring"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2fa56f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2 class="center">Your school is on the list</h2>
+  <p class="lede center">We'll reach out within a day to set up your classes and fees. Want to see what your office will get?</p>
+  <div class="stack" style="margin-top:auto">
+    <button class="pill mint" onclick="go('s-dash')">See the school demo</button>
+    <a class="pill outline" href="https://wa.me/2348135513401" target="_blank" rel="noopener">Chat on WhatsApp</a>
+  </div>
+  <p class="note center">Or call +234 813 551 3401 · hello@theschoolcord.com</p>
+  <div class="foot"></div>
+</section>
+
+<!-- 8. Log in -->
+<section class="screen" id="s-login">
+  <div class="top"><button class="back" onclick="go('s-splash')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+  <h2>Welcome back</h2>
+  <p class="lede">Log in to see your school's term at a glance.</p>
+  <form id="f-login" onsubmit="event.preventDefault();login()" style="display:flex;flex-direction:column;flex:1">
+    <div class="field"><label for="l1">Email or phone</label><input id="l1" autocomplete="username" placeholder="you@school.com"></div>
+    <div class="field"><label for="l2">Password</label><input id="l2" type="password" autocomplete="current-password" placeholder="Your password"></div>
+    <p class="err" id="e-login"></p>
+    <button class="pill mint" type="submit" style="margin-top:auto">Log in</button>
+    <p class="note center" style="font-size:15px">New here? <button type="button" onclick="go('s-add')" style="background:none;border:0;font-weight:800;color:var(--navy);font-size:15px;cursor:pointer;text-decoration:underline">Add your school</button></p>
+  </form>
+  <div class="foot"></div>
+</section>
+
+<!-- 9. School dashboard -->
+<style>
+.dhead{background:var(--navy);color:#fff;margin:0 -22px;padding:0 22px 26px;border-radius:0 0 32px 32px;flex:0 0 auto}
+.dhead .top .back{background:transparent;border-color:rgba(255,255,255,.6)}
+.big{font-weight:800;font-size:36px;letter-spacing:-1px;margin-top:4px}
+.dhead .bar{background:rgba(255,255,255,.15)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.duo div{background:rgba(255,255,255,.08);border-radius:18px;padding:12px 14px}
+.duo small{display:block;color:rgba(255,255,255,.7);font-size:12.5px}
+.duo b{font-size:18px;font-weight:800}
+</style>
+<section class="screen" id="s-dash">
+  <div class="dhead">
+    <div class="top">
+      <div class="brandrow"><div class="logo" style="width:40px;height:40px"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19c2 9 9 11 12 5c2-4 6-4 8 0c3 6 10 4 12-5" fill="none" stroke="#142444" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div style="font-size:12.5px;opacity:.75">Fulfilled Academy</div><b style="font-size:18px">First term</b></div></div>
+      <button class="back" onclick="go('s-splash')" aria-label="Exit demo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div style="opacity:.75;font-size:14px;margin-top:6px">You see the whole term</div>
+    <div class="big">₦<span id="d-coll"></span></div>
+    <div style="opacity:.75;font-size:14px">collected of ₦<span id="d-exp"></span></div>
+    <div class="bar"><i id="d-bar"></i></div>
+    <div class="duo"><div><small>Still owed</small><b>₦<span id="d-owed"></span></b></div><div><small>Fee reconciled</small><b id="d-pct"></b></div></div>
+  </div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:20px"><b style="font-size:18px">See exactly what is still owed</b></div>
+  <span class="tag" style="align-self:flex-start;margin-top:8px">Demo data</span>
+  <div class="card" style="padding:8px 20px" id="dashList"></div>
+  <button class="pill mint" style="margin-top:16px" onclick="openRecord()">Record a payment</button>
+  <div class="foot"></div>
+</section>
+
+<!-- 10. Record payment -->
+<section class="screen" id="s-record">
+  <div class="top"><button class="back" onclick="go('s-dash')" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+  <h2>Record a payment</h2>
+  <p class="lede">Transfers start arriving. Check each one, then record it and the balance updates.</p>
+  <div class="field"><label for="r-st">Student</label><select id="r-st" onchange="syncOwed()"></select></div>
+  <div class="field"><label for="r-amt">Amount received (₦)</label><input id="r-amt" inputmode="numeric"></div>
+  <p class="note" id="r-owed"></p>
+  <p class="err" id="e-rec"></p>
+  <button class="pill mint" style="margin-top:auto" onclick="record()">Record and update the balance</button>
+  <div class="foot"></div>
+</section>
+
+<!-- 11. School receipt -->
+<section class="screen" id="s-sreceipt">
+  <div class="okring"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2fa56f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2 class="center">Checked, then receipted</h2>
+  <p class="lede center" id="sr-sub"></p>
+  <div class="card">
+    <div class="kv"><span>Student</span><b id="sr-st"></b></div>
+    <div class="kv"><span>Class</span><b id="sr-cl"></b></div>
+    <div class="kv"><span>Amount</span><b id="sr-amt"></b></div>
+    <div class="kv"><span>Balance now</span><b id="sr-bal"></b></div>
+  </div>
+  <p class="note center">On the live app this receipt can be printed or saved as PDF.</p>
+  <button class="pill navyb" style="margin-top:auto" onclick="go('s-dash')">Close</button>
+  <div class="foot"></div>
+</section>
+
+</main>
+
+<script>
+const students = [
+  {n:'Ada Eze', c:'JSS 2', fee:185000, paid:0, code:'SC-ADA-2627'},
+  {n:'Tobi Okoro', c:'Primary 4', fee:150000, paid:0, code:'SC-TOB-2627'},
+  {n:'Efe Ighalo', c:'SS 1', fee:210000, paid:160000, code:'SC-EFE-2627'},
+  {n:'Chidi Nwosu', c:'Primary 6', fee:150000, paid:150000, code:'SC-CHI-2627'},
+  {n:'Blessing Udoh', c:'JSS 1', fee:185000, paid:90000, code:'SC-BLE-2627'}
+];
+const schools = [{n:'Fulfilled Academy', a:'Ekete Inland, Udu', live:true}];
+const sources = ['WhatsApp','Facebook','Instagram','A friend or parent','Another school','Google search','Other'];
+let cur = 0, heard = null;
+const fmt = n => n.toLocaleString('en-US');
+const $ = id => document.getElementById(id);
+
+function go(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $(id).scrollTop = 0;
+  if (id === 's-school') searchSchools();
+  if (id === 's-child') renderChildren();
+  if (id === 's-pay') renderPay();
+  if (id === 's-dash') renderDash();
+}
+
+function rowBtn(av, title, sub, end, endCls, onclick){
+  const b = document.createElement('button');
+  b.className = 'row';
+  b.innerHTML = '<div class="av"></div><div class="nm"><b></b><small></small></div><div class="end"></div>';
+  b.querySelector('.av').textContent = av;
+  b.querySelector('b').textContent = title;
+  b.querySelector('small').textContent = sub;
+  const e = b.querySelector('.end'); e.textContent = end; if (endCls) e.classList.add(endCls);
+  b.onclick = onclick;
+  return b;
+}
+
+function searchSchools(){
+  const q = $('q').value.trim().toLowerCase();
+  const hits = schools.filter(s => s.n.toLowerCase().includes(q));
+  const list = $('schoolList'); list.innerHTML = '';
+  hits.forEach(s => list.appendChild(rowBtn(s.n[0], s.n, s.a, '›', 'chev', () => go('s-child'))));
+  list.style.display = hits.length ? '' : 'none';
+  $('notFound').style.display = (q && !hits.length) ? '' : 'none';
+}
+
+function renderChildren(){
+  const list = $('childList'); list.innerHTML = '';
+  students.forEach((s,i) => {
+    const bal = s.fee - s.paid;
+    list.appendChild(rowBtn(s.n[0], s.n, s.c, bal ? '₦' + fmt(bal) : 'Paid', bal ? '' : 'paid', () => { cur = i; go('s-pay'); }));
+  });
+}
+
+function renderPay(){
+  const s = students[cur], bal = s.fee - s.paid;
+  $('p-av').textContent = s.n[0]; $('p-name').textContent = s.n; $('p-class').textContent = s.c + ' · Fulfilled Academy';
+  $('p-due').textContent = fmt(bal); $('p-bar').style.width = (s.paid / s.fee * 100) + '%';
+  $('p-paid').textContent = 'Paid ₦' + fmt(s.paid); $('p-total').textContent = 'Total ₦' + fmt(s.fee);
+  $('p-amt').value = bal || ''; $('p-code').textContent = s.code; $('e-pay').textContent = '';
+}
+
+function parentPay(){
+  const s = students[cur], bal = s.fee - s.paid;
+  const amt = parseInt($('p-amt').value.replace(/[^0-9]/g,''),10) || 0;
+  if (!bal){ $('e-pay').textContent = 'These fees are already fully paid.'; return; }
+  if (amt < 1 || amt > bal){ $('e-pay').textContent = 'Enter an amount between ₦1 and ₦' + fmt(bal) + '.'; return; }
+  s.paid += amt;
+  const left = s.fee - s.paid;
+  $('pr-title').textContent = left ? 'Part payment received' : 'Payment received';
+  $('pr-sub').textContent = left ? '₦' + fmt(amt) + ' is recorded against ' + s.n + "'s name." : s.n + "'s first term fees for the 2026/2027 session are paid.";
+  $('pr-name').textContent = s.n; $('pr-amt').textContent = '₦' + fmt(amt); $('pr-left').textContent = left ? '₦' + fmt(left) : 'Nothing';
+  go('s-preceipt');
+}
+
+function renderChips(){
+  const box = $('chips'); box.innerHTML = '';
+  sources.forEach(t => {
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'chip' + (heard === t ? ' sel' : ''); c.textContent = t;
+    c.onclick = () => { heard = t; renderChips(); };
+    box.appendChild(c);
+  });
+}
+
+function addSchool(){
+  const f = $('f-add');
+  if ([...f.querySelectorAll('input')].some(x => !x.value.trim())){ $('e-add').textContent = 'Please fill in every field.'; return; }
+  $('e-add').textContent = ''; f.reset(); heard = null; renderChips();
+  go('s-added');
+}
+
+function login(){
+  const f = $('f-login');
+  if ([...f.querySelectorAll('input')].some(x => !x.value.trim())){ $('e-login').textContent = 'Please fill in both fields.'; return; }
+  $('e-login').textContent = ''; f.reset(); go('s-dash');
+}
+
+function renderDash(){
+  const exp = students.reduce((a,s)=>a+s.fee,0), col = students.reduce((a,s)=>a+s.paid,0);
+  $('d-exp').textContent = fmt(exp); $('d-coll').textContent = fmt(col); $('d-owed').textContent = fmt(exp-col);
+  $('d-pct').textContent = (col/exp*100).toFixed(1) + '%'; $('d-bar').style.width = (col/exp*100) + '%';
+  const list = $('dashList'); list.innerHTML = '';
+  students.forEach((s,i) => {
+    const bal = s.fee - s.paid;
+    list.appendChild(rowBtn(s.n[0], s.n, s.c, bal ? '₦' + fmt(bal) : 'Paid', bal ? '' : 'paid', () => openRecord(i)));
+  });
+}
+
+function openRecord(i){
+  const sel = $('r-st'); sel.innerHTML = '';
+  students.forEach((s,k) => { const o = document.createElement('option'); o.value = k; o.textContent = s.n + ' · ' + s.c; sel.appendChild(o); });
+  if (i === undefined) i = Math.max(students.findIndex(s => s.fee > s.paid), 0);
+  sel.value = i; $('e-rec').textContent = ''; syncOwed(); go('s-record');
+}
+
+function syncOwed(){
+  const s = students[+$('r-st').value], bal = s.fee - s.paid;
+  $('r-amt').value = bal || '';
+  $('r-owed').textContent = bal ? 'Still owed: ₦' + fmt(bal) + ' of ₦' + fmt(s.fee) + '. Part payments are fine.' : 'This student has paid in full this term.';
+}
+
+function record(){
+  const s = students[+$('r-st').value], bal = s.fee - s.paid;
+  const amt = parseInt($('r-amt').value.replace(/[^0-9]/g,''),10) || 0;
+  if (!bal){ $('e-rec').textContent = 'Nothing is owed for this student.'; return; }
+  if (amt < 1 || amt > bal){ $('e-rec').textContent = 'Enter an amount between ₦1 and ₦' + fmt(bal) + '.'; return; }
+  s.paid += amt;
+  const left = s.fee - s.paid;
+  $('sr-st').textContent = s.n; $('sr-cl').textContent = s.c; $('sr-amt').textContent = '₦' + fmt(amt);
+  $('sr-bal').textContent = left ? '₦' + fmt(left) : 'Fully paid';
+  $('sr-sub').textContent = left ? 'Recorded against ' + s.n + "'s name. ₦" + fmt(left) + ' still owed.' : s.n + "'s first term fees are paid.";
+  go('s-sreceipt');
+}
+
+function copy(text, btn){
+  const label = btn.textContent;
+  const flash = m => { btn.textContent = m; setTimeout(() => btn.textContent = label, 1400); };
+  try { navigator.clipboard.writeText(text).then(() => flash('Copied'), () => flash('Not available')); }
+  catch(e){ flash('Not available'); }
+}
+
+renderChips();
+</script>
+</body>
+</html>

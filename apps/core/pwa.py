@@ -18,7 +18,7 @@ from django.http import HttpResponse, JsonResponse
 from django.templatetags.static import static
 from django.views import View
 
-THEME = "#0f2547"
+THEME = "#142444"
 
 _WORKER = """'use strict';
 // Static files and the offline page only. Pages are never stored.
@@ -162,11 +162,12 @@ class ManifestView(View):
         response = JsonResponse({
             "name": "SchoolCord",
             "short_name": "SchoolCord",
-            "description": "School management: students, fees and payments.",
-            "start_url": "/dashboard/",
+            "description": "The school office made easy: fees, records and parent payments.",
+            # "/" is the splash for parents, and sends signed-in staff to their dashboard.
+            "start_url": "/",
             "scope": "/",
             "display": "standalone",
-            "background_color": "#ffffff",
+            "background_color": THEME,
             "theme_color": THEME,
             "icons": icons,
         }, content_type="application/manifest+json")

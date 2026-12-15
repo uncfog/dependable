@@ -26,7 +26,9 @@ class ManifestTests(TestCase):
     def test_it_opens_like_an_app_at_the_dashboard(self):
         data = json.loads(self.manifest().content)
         self.assertEqual(data["display"], "standalone")
-        self.assertEqual(data["start_url"], "/dashboard/")
+        self.assertEqual(data["start_url"], "/")
+        self.assertEqual(data["theme_color"], "#142444")
+        self.assertEqual(data["background_color"], "#142444")
 
     def test_its_icons_exist(self):
         data = json.loads(self.manifest().content)
