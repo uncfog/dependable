@@ -1,8 +1,8 @@
 {% extends "parents/base.html" %}
 {% comment %}
 2 Find your child's school. Two lists, kept apart on purpose:
-  schools            on CORD, the parent app on, the bank account verified: each opens Find your child.
-  directory_schools  not on CORD (apps/directory), shown with or without a search: no link, no pay route,
+  schools            on SchoolCord, the parent app on, the bank account verified: each opens Find your child.
+  directory_schools  not on SchoolCord (apps/directory), shown with or without a search: no link, no pay route,
                      only "Ask this school to join".
 {% endcomment %}
 {% block parent_title %}Find your child's school{% endblock %}
@@ -11,7 +11,7 @@
 
 {% block parent_body %}
 <h1 class="auth-title mt-2">Find your child's school</h1>
-<p class="parent-lead">Schools on CORD take payments here.</p>
+<p class="parent-lead">Schools on SchoolCord take payments here.</p>
 {% if new_device %}
   <p class="note-banner mt-4">Your children are already on this number. To see them on this phone, find one of them and confirm it's you. You only do this once on each phone.</p>
 {% endif %}
@@ -56,7 +56,7 @@
         <span class="min-w-0 flex-1">
           <span class="row-title">{{ entry.name }}</span>
           {% if entry.place %}<span class="row-meta">{{ entry.place }}</span>{% endif %}
-          <span class="row-meta">Not on CORD yet</span>
+          <span class="row-meta">Not on SchoolCord yet</span>
           <form method="post" action="{% url 'parents:ask_to_join' entry.slug %}" class="mt-2">
             {% csrf_token %}
             <input type="hidden" name="q" value="{{ query }}">

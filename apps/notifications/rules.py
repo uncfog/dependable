@@ -45,7 +45,7 @@ def naira(amount) -> str:
 def _who(event) -> str:
     if event.actor is not None:
         return event.actor.get_full_name() or event.actor.get_username()
-    return event.actor_name or "CORD"
+    return event.actor_name or "SchoolCord"
 
 
 def _payment(event):

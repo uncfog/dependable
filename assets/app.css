@@ -76,7 +76,7 @@
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
 /* ==========================================================================
-   CORD design tokens
+   SchoolCord design tokens
    Declared in @theme so every token is available both as a Tailwind utility
    (bg-brand-700, text-paid, rounded-md, min-h-touch) and as a raw CSS custom
    property (var(--color-brand-700)) for anything hand-written.
@@ -244,7 +244,7 @@
   --hero-photo-dim: 0.38;
 
   /* The app's navy: the sidebar, the hero balance card and the primary action.
-     The CORD app style is navy and mint (the OPay-style redesign canvas);
+     The SchoolCord app style is navy and mint (the OPay-style redesign canvas);
      the brand ramp above still drives the landing page. */
   --color-panel: #0f2547;
   --color-panel-fg: #ffffff;
@@ -4013,6 +4013,26 @@ a.list-row:hover .row-title { text-decoration: underline; }
 @media (min-width: 640px) { .lp-frame { padding-inline: 2rem; } }
 
 .lp-band { background-color: #0f2547; color: #ffffff; }
+/* The hero's photo, under a navy shade. The shade is solid navy at the top, so
+   the photo meets the header band without a seam, and never lighter than 80%
+   navy behind the text, so white copy keeps its contrast on any part of the
+   photo. The photo is texture, not content: no alt text, hidden from readers. */
+.lp-hero { position: relative; isolation: isolate; overflow: hidden; }
+.lp-hero-photo {
+  position: absolute; inset: 0; z-index: -2;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center 40%;
+}
+.lp-hero-shade {
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(
+    180deg,
+    #0f2547 0%,
+    rgb(15 37 71 / 0.8) 22%,
+    rgb(15 37 71 / 0.82) 70%,
+    rgb(15 37 71 / 0.94) 100%
+  );
+}
 /* The app shell's phone rule pads #main below its header; here the band must
    run straight on from the landing header. */
 .lp-drawn #main { padding-top: 0; }
@@ -4021,7 +4041,7 @@ a.list-row:hover .row-title { text-decoration: underline; }
 .lp-drawn main > .lp-section:last-child { padding-bottom: 6rem; }
 
 .lp-display {
-  font-size: clamp(2.375rem, 4.4vw, 3.875rem);
+  font-size: clamp(2.75rem, 6.4vw, 5.25rem);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -5256,7 +5276,7 @@ h2.auth-title {
   border-radius: 14px;
   background-color: rgb(255 255 255 / 0.08);
 }
-/* The sign-in code CORD shows on screen (nothing is texted). */
+/* The sign-in code SchoolCord shows on screen (nothing is texted). */
 .shown-code {
   display: flex;
   flex-direction: column;

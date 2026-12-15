@@ -3,7 +3,7 @@
 Parents are not staff. They have no ``accounts.User``, no role and no tenant: a
 parent can have children at two schools, and nothing they do may widen what any
 member of staff sees. So they get their own small identity here, signed in with
-their phone number and a code CORD shows on the screen (nothing is texted),
+their phone number and a code SchoolCord shows on the screen (nothing is texted),
 and their own session key (see :mod:`.signin`).
 
 Because the code proves presence, not that the person holds the phone, a phone
@@ -36,7 +36,7 @@ from apps.core.models import TimeStampedModel
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 
-#: What a pay code starts with: "CD" for CORD. Read off a fee slip and typed into
+#: What a pay code starts with: "CD" for SchoolCord. Read off a fee slip and typed into
 #: a bank narration, so short.
 CODE_PREFIX = "CD-"
 PAY_CODE_LENGTH = 5
@@ -72,7 +72,7 @@ class ParentAccount(TimeStampedModel):
 
 
 class SignInCode(models.Model):
-    """A six-digit code CORD shows on the sign-in screen. Stored hashed, short-lived."""
+    """A six-digit code SchoolCord shows on the sign-in screen. Stored hashed, short-lived."""
 
     phone = models.CharField(max_length=20, db_index=True)
     code_hash = models.CharField(max_length=128)

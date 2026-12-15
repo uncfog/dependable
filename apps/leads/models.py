@@ -2,10 +2,10 @@
 
 Kept apart on purpose (the owner's copy): the chat widget is a conversation we
 follow up, so it keeps a way to reach the person; the "Where did you hear about
-CORD?" question is a one-tap signal, so it keeps nothing that names anyone. The
+SchoolCord?" question is a one-tap signal, so it keeps nothing that names anyone. The
 quick poll left the landing page; its answers are kept and still counted.
 
-Neither belongs to a school. A visitor is not signed in and may not be on CORD
+Neither belongs to a school. A visitor is not signed in and may not be on SchoolCord
 at all, so these are plain models, read only by the platform owner.
 """
 
@@ -74,7 +74,7 @@ class PollResponse(models.Model):
     """One answer to the quick poll. Anonymous: no name, number or address."""
 
     who = models.CharField(max_length=12, choices=Who.choices)
-    reason = models.CharField("what would make them try CORD", max_length=12, choices=Reason.choices)
+    reason = models.CharField("what would make them try SchoolCord", max_length=12, choices=Reason.choices)
     comment = models.TextField(blank=True, max_length=500)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -86,15 +86,15 @@ class PollResponse(models.Model):
 
 
 class HeardAbout(models.Model):
-    """One answer to "Where did you hear about CORD?". Anonymous, one tap."""
+    """One answer to "Where did you hear about SchoolCord?". Anonymous, one tap."""
 
-    source = models.CharField("where they heard about CORD", max_length=12, choices=HeardFrom.choices)
+    source = models.CharField("where they heard about SchoolCord", max_length=12, choices=HeardFrom.choices)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
-        verbose_name = "where they heard about CORD"
-        verbose_name_plural = "where they heard about CORD"
+        verbose_name = "where they heard about SchoolCord"
+        verbose_name_plural = "where they heard about SchoolCord"
 
     def __str__(self) -> str:
         return self.get_source_display()

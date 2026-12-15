@@ -1,7 +1,7 @@
 """The product's own name and mark, in one place.
 
 The platform has been called three things during development -- an internal
-codename, a working title, and now CORD -- and the last rename left the
+codename, a working title, CORD, and now SchoolCord -- and each rename left the
 old names scattered across page titles, the sidebar, password-reset email and
 the admin header. One constant, read by settings, the admin and every template
 through a context processor, is what stops that happening a fourth time.
@@ -15,16 +15,17 @@ signing in wants to know whose software they are signing in to.
 from __future__ import annotations
 
 #: What every user-facing surface calls this software.
-PRODUCT_NAME = "CORD"
+PRODUCT_NAME = "SchoolCord"
 
 #: The tagline's two sentences. The landing page sets them apart: the first is
 #: its headline, the second the bold line under it.
-PRODUCT_HEADLINE = "The school office, made easy."
+PRODUCT_HEADLINE = "The School Office Made Easy"
 PRODUCT_STRAPLINE = "Built for the people who run it every day."
 
 #: One line: the sign-in panel, the footer and the email sign-off. It carries
 #: its own full stops, so templates print it as-is and never add one after it.
-PRODUCT_TAGLINE = f"{PRODUCT_HEADLINE} {PRODUCT_STRAPLINE}"
+#: The headline is a title with no full stop of its own, so one is added here.
+PRODUCT_TAGLINE = f"{PRODUCT_HEADLINE}. {PRODUCT_STRAPLINE}"
 
 #: The sentence that sits under the tagline wherever the tagline is a headline.
 PRODUCT_SUBHEAD = (
@@ -49,7 +50,7 @@ PRODUCT_DESCRIPTION = (
 )
 
 #: The letter in the brand mark when the full logo will not fit.
-PRODUCT_INITIAL = "C"
+PRODUCT_INITIAL = "S"
 
 #: The general way in: the footer, the About page, and anywhere a school is
 #: invited to get in touch. A real mailbox a person reads, unlike the no-reply

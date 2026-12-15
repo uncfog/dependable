@@ -1,13 +1,13 @@
 {% extends "admin/base_site.html" %}
 {% comment %}
-A light CORD skin over Django's admin.
+A light SchoolCord skin over Django's admin.
 
 Deliberately not a rebuild: the admin is an internal tool for support work, and
 every hour spent restyling it is an hour not spent on the screens a school
 actually uses. This stops it looking like a stock Django install -- brand blue
 in the header and breadcrumbs, and the same 8px corner the design system uses
 everywhere else. Nothing structural, and no override of the branding block:
-`admin.site.site_header` in config/urls.py already reads CORD from
+`admin.site.site_header` in config/urls.py already reads SchoolCord from
 apps/core/branding.py, so the name arrives on its own.
 
 Extending a template of the same name is the documented way to override an

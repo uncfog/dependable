@@ -134,7 +134,7 @@ class Command(BaseCommand):
 
     def send_plain(self, recipient: str):
         message = EmailMultiAlternatives(
-            subject="CORD mail check",
+            subject="SchoolCord mail check",
             body=(
                 "If you are reading this, mail from this deployment reaches "
                 "you.\n\nSent by `manage.py mailcheck`."

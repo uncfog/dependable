@@ -1,6 +1,6 @@
-"""Signing a parent in with a code CORD shows on the screen, and keeping them in.
+"""Signing a parent in with a code SchoolCord shows on the screen, and keeping them in.
 
-No SMS or WhatsApp is sent: CORD itself makes the six-digit code and shows it
+No SMS or WhatsApp is sent: SchoolCord itself makes the six-digit code and shows it
 on the sign-in screen, and the parent types it back. That confirms a person is
 there, but not that they hold the phone, so the number is never proof on its own.
 What an account's children are shown to is decided by the device check below: a

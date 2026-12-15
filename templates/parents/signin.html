@@ -1,7 +1,7 @@
 {% extends "parents/base.html" %}
-{% comment %} 1 Sign in: a phone number, then the 6-digit code CORD shows here. Nothing is texted. {% endcomment %}
+{% comment %} 1 Sign in: a phone number, then the 6-digit code SchoolCord shows here. Nothing is texted. {% endcomment %}
 {% block parent_title %}Sign in{% endblock %}
-{% block parent_back_link %}<span></span>{% endblock %}
+{% block parent_back %}{% url 'core:landing' %}{% endblock %}
 
 {% block parent_body %}
 <div class="pt-2">
@@ -17,7 +17,7 @@
       <input type="hidden" name="next" value="{{ next }}">
       {% if shown_code %}
         <div class="shown-code" role="status">
-          <span class="text-sm font-semibold text-ink-600">Your CORD code</span>
+          <span class="text-sm font-semibold text-ink-600">Your SchoolCord code</span>
           <span class="numeric text-3xl font-extrabold tracking-[0.3em] text-ink-900" data-shown-code>{{ shown_code }}</span>
           <span class="text-xs text-ink-600">For <span class="numeric">{{ phone_display }}</span> · expires in 10 minutes</span>
         </div>

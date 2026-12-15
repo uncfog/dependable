@@ -535,7 +535,7 @@ class PlanBeforeOnboardingTests(TestCase):
         response = self.client.post(self.url, signup_post(plan="growth"))
         self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1&plan=growth"))
         page = self.client.get(reverse("billing:checkout") + "?welcome=1&plan=growth")
-        self.assertContains(page, "Welcome to CORD.")
+        self.assertContains(page, "Welcome to SchoolCord.")
         self.assertContains(page, "Your pick")
         self.assertContains(page, f'href="{reverse("core:onboarding")}"')
         self.assertContains(page, "Continue to set up your school")

@@ -1,4 +1,4 @@
-"""Schools that are not on CORD yet, so a parent searching for one finds it.
+"""Schools that are not on SchoolCord yet, so a parent searching for one finds it.
 
 Kept apart from :class:`apps.schools.models.School` on purpose: a directory row is
 a name and a place copied from a public list, not a tenant. It has no bank
@@ -26,7 +26,7 @@ class DirectorySchool(models.Model):
     #: list was published or read.
     source = models.CharField(max_length=200, blank=True)
     source_date = models.DateField(null=True, blank=True)
-    #: Set by hand when the school joins CORD. A linked row is no longer shown.
+    #: Set by hand when the school joins SchoolCord. A linked row is no longer shown.
     school = models.ForeignKey(
         "schools.School", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="directory_entries",

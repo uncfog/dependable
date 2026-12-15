@@ -164,7 +164,7 @@ class BankVerificationTests(ParentAppTestCase):
 
 
 class DirectoryTests(ParentAppTestCase):
-    """Schools not on CORD show under Other schools, and can never be paid."""
+    """Schools not on SchoolCord show under Other schools, and can never be paid."""
 
     @classmethod
     def setUpTestData(cls):
@@ -193,12 +193,12 @@ class DirectoryTests(ParentAppTestCase):
         self.assertEqual(response.context["directory_schools"], [self.entry])
         self.assertNotIn(self.entry, response.context["schools"])
         html = response.content.decode()
-        self.assertIn("Schools on CORD take payments here.", html)
+        self.assertIn("Schools on SchoolCord take payments here.", html)
         self.assertNotIn("Only schools verified by", html)
         self.assertIn("Other schools", html)
         # The Other schools list, up to the "Can't find your school?" card.
         section = html.split("data-directory-list", 1)[1].split("Can't find your school?", 1)[0]
-        self.assertIn("Not on CORD yet", section)
+        self.assertIn("Not on SchoolCord yet", section)
         self.assertIn("Ask this school to join", section)
         self.assertIn(reverse("parents:ask_to_join", args=[self.entry.slug]), section)
         self.assertNotIn(reverse("parents:find_child", args=[self.entry.slug]), html)
@@ -343,7 +343,7 @@ class ShownCodeTests(ParentAppTestCase):
                     reverse("parents:signin"), {"phone": "08031112345"}, follow=True
                 )
         provider.assert_not_called()
-        self.assertContains(response, "Your CORD code")
+        self.assertContains(response, "Your SchoolCord code")
         self.assertContains(response, str(CODE))
         self.assertNotContains(response, "SMS")
 
@@ -389,7 +389,7 @@ class ShownCodeTests(ParentAppTestCase):
         self.client.post(reverse("parents:fees", args=[self.school.slug]), {"mode": "full"})
         response = self.client.post(reverse("parents:transfer"), {}, follow=True)
         self.assertContains(response, "Share on WhatsApp")
-        self.assertContains(response, "https://wa.me/?text=CORD%20receipt%20PP-")
+        self.assertContains(response, "https://wa.me/?text=SchoolCord%20receipt%20PP-")
         self.assertContains(response, "Ejiro")
 
 

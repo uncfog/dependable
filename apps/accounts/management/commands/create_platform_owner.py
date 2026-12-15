@@ -1,4 +1,4 @@
-"""Create a CORD platform-owner account: staff of the platform, not of a school.
+"""Create a SchoolCord platform-owner account: staff of the platform, not of a school.
 
     python manage.py create_platform_owner --email you@theschoolcord.com --name "Your Name"
     python manage.py create_platform_owner --email them@example.com --name "Their Name" --email-link

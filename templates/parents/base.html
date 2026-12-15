@@ -8,6 +8,7 @@ base.html on its signed-out branch even where staff are signed in on the device.
 
 Pages fill:
   parent_back    the back arrow's href; leave empty for none
+The house button beside the theme switch always goes to the public home page.
   parent_step    "Step 1 of 3", or nothing
   parent_body    the page
 {% endcomment %}
@@ -29,6 +30,10 @@ Pages fill:
       {% endblock %}
       <p class="auth-step">{% block parent_step %}{% endblock %}</p>
       <span class="auth-top-end">
+        {# Back to the public home page, from every parent screen. #}
+        <a href="{% url 'core:landing' %}" class="header-icon-btn" aria-label="{{ product_name }} home" data-parent-home>
+          <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
+        </a>
         {% include "partials/_theme_toggle.html" %}
         {% if parent %}
           <form method="post" action="{% url 'parents:signout' %}">

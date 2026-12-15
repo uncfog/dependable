@@ -247,7 +247,7 @@ class PublicPageHeadTests(TestCase):
         self.assertIn(PRODUCT_NAME, head.title)
         self.assertIn("nigerian schools", head.title.lower())
         self.assertTrue(
-            head.meta["description"].startswith("The school office, made easy.")
+            head.meta["description"].startswith("The School Office Made Easy.")
         )
         for phrase in ["school’s fees", "records", "school fee management software",
                        "built in Nigeria"]:
@@ -284,9 +284,9 @@ class PublicPageHeadTests(TestCase):
             # The hero headline. The snippet is here to prove the copy is in
             # the HTML a crawler receives, so it has to be the copy that is
             # actually on the page.
-            "/": ["The school office, made easy.",
+            "/": ["The School Office Made Easy.",
                   "Built for the people who run it every day.",
-                  "We built CORD so schools can collect fees and keep records without "
+                  "We built SchoolCord so schools can collect fees and keep records without "
                   "the daily strain."],
             "/signup/": ["Create your school account", 'name="school_name"'],
             "/accounts/login/": ["Sign in", "Email or username"],

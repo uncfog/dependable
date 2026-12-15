@@ -1,4 +1,4 @@
-"""Installing CORD to a phone's home screen, without keeping anything private on it.
+"""Installing SchoolCord to a phone's home screen, without keeping anything private on it.
 
 The service worker keeps static files and a plain offline page, and nothing else. Pages
 are never stored, whoever is signed in, because staff share office computers and these
@@ -65,18 +65,18 @@ self.addEventListener('fetch', (event) => {
 });
 
 // A notification pushed by the server (apps/notifications/push.py), shown by the
-// phone or computer even when CORD is closed. Nothing is stored: the text
+// phone or computer even when SchoolCord is closed. Nothing is stored: the text
 // arrives in the push and goes to the system's notification centre.
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
-  // An open CORD page is told too, so it pops the notice up as a banner in
+  // An open SchoolCord page is told too, so it pops the notice up as a banner in
   // the app and moves the bell straight away (js/ui.js, initLiveNotifications).
-  // While someone is looking at CORD the banner is enough, so the tray copy
+  // While someone is looking at SchoolCord the banner is enough, so the tray copy
   // is skipped -- except on Apple devices, which stop delivering to a site whose
   // pushes show nothing.
   const apple = /iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent);
-  const tray = () => self.registration.showNotification(data.title || 'CORD', {
+  const tray = () => self.registration.showNotification(data.title || 'SchoolCord', {
     body: data.body || '',
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
@@ -94,7 +94,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// A tap opens the page it is about, in an open CORD window if there is one.
+// A tap opens the page it is about, in an open SchoolCord window if there is one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.url) || '/notifications/',
@@ -160,8 +160,8 @@ class ManifestView(View):
             },
         ]
         response = JsonResponse({
-            "name": "CORD",
-            "short_name": "CORD",
+            "name": "SchoolCord",
+            "short_name": "SchoolCord",
             "description": "School management: students, fees and payments.",
             "start_url": "/dashboard/",
             "scope": "/",

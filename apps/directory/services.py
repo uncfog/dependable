@@ -20,7 +20,7 @@ def dedupe_key(name: str, state: str) -> tuple[str, str]:
 
 
 def search(query: str, limit: int = 20) -> list[DirectorySchool]:
-    """Directory schools not yet on CORD that match every word of ``query``.
+    """Directory schools not yet on SchoolCord that match every word of ``query``.
 
     With no query, the first ``limit`` by name: the directory is shown, not hidden
     behind a search.

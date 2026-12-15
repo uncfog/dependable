@@ -69,7 +69,7 @@
   var STEPS = [
     {
       roles: ALL,
-      title: 'Welcome to CORD',
+      title: 'Welcome to SchoolCord',
       text:
         'A quick tour of where things are. Six stops, and you can leave at any ' +
         'point with Escape — the "Take a tour" button in the sidebar brings it ' +

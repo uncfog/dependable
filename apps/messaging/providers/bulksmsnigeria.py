@@ -14,7 +14,7 @@ stops being the default is how you find out, a year later, that you cannot go
 back.
 
 The account model it implements is the one the platform has with any gateway:
-CORD holds a single master account and pays for the units; each school
+SchoolCord holds a single master account and pays for the units; each school
 registers its own alphanumeric Sender ID against that account. So the API token
 comes from the environment and the ``from`` on every request comes from the
 school's :class:`SenderIdentity`. A school that later takes out its own account

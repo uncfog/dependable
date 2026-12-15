@@ -164,6 +164,27 @@ for (const [themeName, theme] of [['light', light], ['dark', dark]]) {
   }
 }
 
+/* --- The landing hero's photo ---------------------------------------------
+ * Text over a photo has no fixed background. Check the worst case: a pure white
+ * part of the photo under the lightest point of `.lp-hero-shade` (navy at 80%).
+ * The opacity is read from app.css, so lightening the shade fails here. */
+{
+  const shade = block(CSS, '.lp-hero-shade {');
+  const alphas = [...shade.matchAll(/rgb\(15 37 71 \/ ([\d.]+)\)/g)].map((m) => parseFloat(m[1]));
+  const lightest = Math.min(...alphas);
+  const navy = [0x0f, 0x25, 0x47];
+  const mixed = '#' + navy
+    .map((c) => Math.round(c * lightest + 255 * (1 - lightest)).toString(16).padStart(2, '0'))
+    .join('');
+  console.log(`\nLANDING HERO (white photo under ${lightest} navy = ${mixed})`);
+  for (const [fg, min, what] of [[WHITE, 4.5, 'headline and copy'], [light['panel-copy'], 4.5, 'subhead (text-panel-copy)']]) {
+    const r = ratio(fg, mixed);
+    const ok = r >= min;
+    if (!ok) failures++;
+    console.log(`  ${ok ? 'pass' : 'FAIL'}  ${r.toFixed(2).padStart(6)}:1  (min ${min.toFixed(1)})  ${what}`);
+  }
+}
+
 console.log(
   failures === 0
     ? '\nAll token pairs meet their threshold in both themes.'
