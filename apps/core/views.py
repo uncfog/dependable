@@ -181,12 +181,10 @@ class RoleAwareLoginView(LoginView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["page_title"] = "Sign in"
-        # Both panels are rendered so switching between them costs no round
-        # trip -- see registration/_auth_switch.html. The counterpart form is
-        # unbound: nothing was submitted to it.
+        # Its own screen now (registration/login.html, from the prototype). The
+        # sign-up page still draws both panels; its sign-in half posts here.
         context["auth_panel"] = "login"
         context["login_form"] = context["form"]
-        context["signup_form"] = SchoolSignupForm()
         return context
 
     def form_valid(self, form):

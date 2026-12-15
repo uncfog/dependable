@@ -136,7 +136,7 @@ class TaglineTests(TestCase):
         )
 
     def test_public_pages_carry_the_new_tagline_and_not_the_old(self):
-        for path in ("/", "/accounts/login/", "/signup/", "/about/"):
+        for path in ("/", "/signup/", "/about/"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertContains(response, PRODUCT_TAGLINE)

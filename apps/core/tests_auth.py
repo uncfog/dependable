@@ -83,7 +83,17 @@ class PublicPagesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sign in")
         self.assertContains(response, reverse("password_reset"))
-        self.assertContains(response, reverse("core:signup"))
+        self.assertContains(response, reverse("leads:add_school"))
+
+    def test_the_login_screen_is_the_prototypes(self):
+        html = self.client.get(reverse("login")).content.decode()
+        for text in ("Welcome back", "Log in to see your school's term at a glance.",
+                     'name="username"', 'name="password"', "csrfmiddlewaretoken",
+                     ">Log in</button>", "New here?", "sc-pill sc-pill-mint"):
+            with self.subTest(text=text):
+                self.assertIn(text, html)
+        # Staff only: nothing on it for parents, and no sign-up form riding along.
+        self.assertNotIn('name="school_name"', html)
 
 
 class SignupTests(TestCase):
@@ -547,7 +557,8 @@ class PlanBeforeOnboardingTests(TestCase):
         self.assertNotContains(page, "Continue to set up your school")
 
     def test_the_sign_in_pages_wear_the_landing_look(self):
-        for url in (reverse("login"), self.url, reverse("password_reset")):
+        # Log in is the prototype's own screen now (see LoginScreenTests).
+        for url in (self.url, reverse("password_reset")):
             with self.subTest(url=url):
                 body = self.client.get(url).content.decode()
                 self.assertIn("sc-auth", body)
