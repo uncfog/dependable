@@ -67,13 +67,12 @@ def school_takes_parents(school: School) -> bool:
     )
 
 
-def schools_for_parents(query: str = "", limit: int = 20) -> list[School]:
-    """Schools a parent may pick, for the Find your school list."""
+def _parent_app_schools(query: str = ""):
+    """Registered schools offering the parent app: open, module on, matching ``query``."""
     from apps.schools.models import SchoolModule
 
     schools = School.all_objects.filter(
         status__in=[SchoolStatus.ACTIVE, SchoolStatus.TRIALING],
-        bank_verified_at__isnull=False,
     )
     decided_on = SchoolModule.all_objects.filter(key=MODULE, enabled=True).values("school_id")
     decided_off = SchoolModule.all_objects.filter(key=MODULE, enabled=False).values("school_id")
@@ -85,7 +84,19 @@ def schools_for_parents(query: str = "", limit: int = 20) -> list[School]:
     if query:
         for word in query.split():
             schools = schools.filter(Q(name__icontains=word) | Q(town__icontains=word))
-    return list(schools.order_by("name")[:limit])
+    return schools.order_by("name")
+
+
+def schools_for_parents(query: str = "", limit: int = 20) -> list[School]:
+    """Schools a parent may pick and pay: the bank account is verified."""
+    return list(_parent_app_schools(query).filter(bank_verified_at__isnull=False)[:limit])
+
+
+def schools_not_yet_paying(query: str = "", limit: int = 20) -> list[School]:
+    """Registered SchoolCord schools a parent can find but not pay yet: their
+    bank account has not been verified. Listed so a parent knows the school is
+    here; never linked to a pay screen."""
+    return list(_parent_app_schools(query).filter(bank_verified_at__isnull=True)[:limit])
 
 
 def school_by_slug(slug: str) -> School | None:
@@ -148,8 +159,8 @@ def normalise_code(value: str) -> str:
     return f"{CODE_PREFIX}{value}" if value else ""
 
 
-def student_for_code(code: str) -> Student | None:
-    """The active child a pay code belongs to, at a school that takes parents."""
+def code_owner(code: str) -> Student | None:
+    """The active child a pay code belongs to, whatever their school's state."""
     code = normalise_code(code)
     if not code:
         return None
@@ -157,9 +168,15 @@ def student_for_code(code: str) -> Student | None:
         PayCode.objects.select_related("student__school_class", "student__school")
         .filter(code=code, student__status=StudentStatus.ACTIVE).first()
     )
-    if row is None or not school_takes_parents(row.student.school):
+    return row.student if row is not None else None
+
+
+def student_for_code(code: str) -> Student | None:
+    """The active child a pay code belongs to, at a school that takes parents."""
+    student = code_owner(code)
+    if student is None or not school_takes_parents(student.school):
         return None
-    return row.student
+    return student
 
 
 # ===========================================================================

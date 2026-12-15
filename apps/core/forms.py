@@ -12,7 +12,71 @@ from django.db import transaction
 from django.utils.text import slugify
 
 from apps.academics.models import Level
+from apps.core.branding import PRODUCT_NAME
 from apps.schools.models import COMMON_BANKS, Branch, School, StudentBand
+
+
+class BankCheckMixin:
+    """Ask the bank about "where parents pay" whenever a form changes it.
+
+    Runs on the server in ``clean()``, so the browser's own look-up (ui.js) is a
+    convenience and never the source of truth. The outcome:
+
+    - the bank knows the account: its name replaces what was typed, and the
+      school is verified now;
+    - the bank does not: a form error on the account number;
+    - the bank could not be asked (no key, timeout): saved as typed, unverified,
+      for the platform owner to confirm.
+
+    Any change to the bank, number or name clears an earlier verification, so a
+    verified school can never quietly point parents at a different account.
+    """
+
+    BANK_FIELDS = ("bank_name", "bank_account_number", "bank_account_name")
+
+    #: Set by ``check_bank``: what to say after saving, and the new verification.
+    bank_message = ""
+    _bank_changed = False
+    _bank_verified_at = None
+
+    def check_bank(self, cleaned):
+        from django.utils import timezone
+
+        from apps.schools import bank_lookup
+
+        before = {f: (getattr(self.instance, f, "") or "") for f in self.BANK_FIELDS}
+        after = {f: (cleaned.get(f, before[f]) or "") for f in self.BANK_FIELDS}
+        same_account = (
+            before["bank_name"].strip().lower() == after["bank_name"].strip().lower()
+            and before["bank_account_number"] == after["bank_account_number"]
+        )
+        if same_account and before["bank_account_name"].upper() == after["bank_account_name"].upper():
+            return  # untouched: keep whatever verification there was
+        self._bank_changed = True
+        self._bank_verified_at = None
+        if not (after["bank_name"] and after["bank_account_number"]):
+            return
+        if self.errors.get("bank_account_number"):
+            return
+        result = bank_lookup.resolve(after["bank_name"], after["bank_account_number"])
+        if result.found:
+            cleaned["bank_account_name"] = result.account_name
+            self._bank_verified_at = timezone.now()
+            self.bank_message = f"The bank confirmed this account: {result.account_name}."
+        elif result.status == bank_lookup.NOT_FOUND:
+            self.add_error("bank_account_number", result.message)
+        else:
+            if not after["bank_account_name"]:
+                self.add_error("bank_account_name", "Enter the account name exactly as the bank shows it.")
+            self.bank_message = (
+                f"{result.message} Saved. {PRODUCT_NAME} will confirm this account "
+                "before parents can pay."
+            )
+
+    def apply_bank_check(self, school):
+        if self._bank_changed:
+            school.bank_verified_at = self._bank_verified_at
+        return school
 
 
 class StyledFormMixin:
@@ -260,7 +324,7 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
         return school, branch, owner
 
 
-class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
+class SchoolProfileForm(BankCheckMixin, StyledFormMixin, forms.ModelForm):
     """A school's own identity: what it is called, and what it looks like.
 
     The logo is optional on purpose -- most schools will never upload one, and
@@ -341,8 +405,16 @@ class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
     def clean_name(self):
         return " ".join(self.cleaned_data["name"].split())
 
+    def clean_bank_account_name(self):
+        return " ".join((self.cleaned_data.get("bank_account_name") or "").split()).upper()
+
+    def clean(self):
+        cleaned = super().clean()
+        self.check_bank(cleaned)
+        return cleaned
+
     def save(self, commit=True):
-        school = super().save(commit=False)
+        school = self.apply_bank_check(super().save(commit=False))
         # A new file wins over the tick. Somebody who chose a replacement *and*
         # left "remove" checked meant to replace it -- and the other reading
         # throws away the upload they just waited for.
@@ -358,7 +430,7 @@ class SchoolProfileForm(StyledFormMixin, forms.ModelForm):
         return school
 
 
-class PaymentAccountForm(StyledFormMixin, forms.ModelForm):
+class PaymentAccountForm(BankCheckMixin, StyledFormMixin, forms.ModelForm):
     """Where parents pay: the school's own bank account, as the owner types it.
 
     Nothing looks the account up -- the name is whatever the owner writes, which is
@@ -398,8 +470,12 @@ class PaymentAccountForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("bank_account_number", "bank_account_name"):
-            self.fields[name].required = True
+        from apps.schools import bank_lookup
+
+        self.fields["bank_account_number"].required = True
+        # With account checks on, the bank supplies the name; without, the
+        # owner must type it as the bank shows it.
+        self.fields["bank_account_name"].required = not bank_lookup.is_configured()
         current = self.instance.bank_name if self.instance else ""
         if current:
             if current in COMMON_BANKS:
@@ -427,13 +503,16 @@ class PaymentAccountForm(StyledFormMixin, forms.ModelForm):
             cleaned["bank_name"] = other
         else:
             cleaned["bank_name"] = choice or ""
+        self.check_bank(cleaned)
         return cleaned
 
     def save(self, commit=True):
         school = super().save(commit=False)
         school.bank_name = self.cleaned_data["bank_name"]
+        self.apply_bank_check(school)
         if commit:
             school.save(update_fields=[
-                "bank_name", "bank_account_number", "bank_account_name", "updated_at",
+                "bank_name", "bank_account_number", "bank_account_name",
+                "bank_verified_at", "updated_at",
             ])
         return school

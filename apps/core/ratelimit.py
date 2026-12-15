@@ -110,6 +110,9 @@ LEAD_CLIENT = Limit("lead-client", 20, HOUR)
 # parent and directory school, so one parent cannot inflate a school's count.
 DIRECTORY_ASK_CLIENT = Limit("directory-ask-client", 30, HOUR)
 DIRECTORY_ASK_PARENT = Limit("directory-ask-parent", 1, 24 * HOUR)
+# Looking up a bank account name while a school types: each one is a question
+# to the bank through Korapay, so by account.
+BANK_RESOLVE = Limit("bank-resolve", 30, HOUR)
 MFA_VERIFY = Limit("mfa-verify", 10, 15 * MINUTE)
 
 

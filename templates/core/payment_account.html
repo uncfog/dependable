@@ -27,7 +27,7 @@ Saved as typed; nothing looks the account up.
   <h2 class="auth-title {% if welcome %}mt-6{% endif %}">Where parents pay</h2>
   <p class="auth-sub">Add the school&rsquo;s bank account. Parents see it when they pay school fees.</p>
 
-  <form method="post" class="mt-6 space-y-5" novalidate>
+  <form method="post" class="mt-6 space-y-5" novalidate data-bank-lookup="{% url 'core:bank_resolve' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next_url }}">
     {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}

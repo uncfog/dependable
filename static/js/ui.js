@@ -1839,6 +1839,81 @@
   /* ====================================================================== *
    * Boot
    * ====================================================================== */
+  /* --- Where parents pay: ask the bank for the account name ----------------
+     On a form with data-bank-lookup="<url>": once a bank is chosen and ten
+     digits are typed, ask the server (which asks Korapay) whose account it is,
+     put the bank's name in the account name box and lock it. The save checks
+     again on the server, so this only saves the school typing it. With no key
+     set, or no script, the box stays as it was: type the name. */
+  function initBankLookup() {
+    var forms = document.querySelectorAll('form[data-bank-lookup]');
+    Array.prototype.forEach.call(forms, function (form) {
+      var url = form.getAttribute('data-bank-lookup');
+      var number = form.querySelector('[name="bank_account_number"]');
+      var name = form.querySelector('[name="bank_account_name"]');
+      if (!url || !number || !name) return;
+      var status = document.createElement('p');
+      status.className = 'field-hint';
+      status.setAttribute('aria-live', 'polite');
+      status.setAttribute('data-bank-status', '');
+      name.parentNode.appendChild(status);
+      var asked = '';
+      var timer = null;
+
+      function bank() {
+        var typed = form.querySelector('[name="bank_name"]');
+        if (typed) return typed.value.trim();
+        var picked = form.querySelector('[name="bank_choice"]:checked');
+        if (!picked) return '';
+        if (picked.value === 'Other') {
+          var other = form.querySelector('[name="other_bank"]');
+          return other ? other.value.trim() : '';
+        }
+        return picked.value;
+      }
+
+      function unlock(message) {
+        name.readOnly = false;
+        status.textContent = message || '';
+      }
+
+      function check() {
+        var digits = number.value.replace(/\D/g, '');
+        var b = bank();
+        if (digits.length !== 10 || !b) { asked = ''; unlock(''); return; }
+        var key = b + '|' + digits;
+        if (key === asked) return;
+        asked = key;
+        status.textContent = 'Checking with the bank…';
+        fetch(url + '?bank=' + encodeURIComponent(b) + '&account=' + digits, {
+          credentials: 'same-origin', headers: { 'Accept': 'application/json' },
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (key !== asked) return;  // the school typed on
+            if (data.status === 'found') {
+              name.value = data.account_name;
+              name.readOnly = true;
+              status.textContent = '\u2713 Confirmed by the bank: ' + data.account_name;
+            } else {
+              unlock(data.message || '');
+            }
+          })
+          .catch(function () { if (key === asked) unlock(''); });
+      }
+
+      function soon() { clearTimeout(timer); timer = setTimeout(check, 400); }
+      form.addEventListener('input', function (e) {
+        if (e.target === name) return;
+        soon();
+      });
+      form.addEventListener('change', function (e) {
+        if (e.target === name) return;
+        soon();
+      });
+    });
+  }
+
   function init() {
     // The performance tier is decided first: it sets the attribute the
     // stylesheet reads to switch glass off, and a toast is a glass surface
@@ -1868,6 +1943,7 @@
     initLiveNotifications();
     initAmountToggle();
     initSignupSteps();
+    initBankLookup();
   }
 
   if (document.readyState === 'loading') {

@@ -32,6 +32,13 @@ def campus_staff(school_id, branch_id, roles=(Role.PRINCIPAL, Role.BURSAR)) -> l
     ))
 
 
+def campus_staff_all(school_id, roles=(Role.PRINCIPAL, Role.BURSAR)) -> list:
+    """The active staff with these roles on every campus of the school."""
+    if not school_id:
+        return []
+    return list(User.objects.filter(school_id=school_id, role__in=roles, is_active=True))
+
+
 def campus_everyone(school_id, branch_id) -> list:
     """Everyone who works at that campus, and the school's owners.
 

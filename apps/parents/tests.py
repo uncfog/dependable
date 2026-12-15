@@ -130,11 +130,21 @@ class BankVerificationTests(ParentAppTestCase):
         )
         SchoolModule.all_objects.create(school=cls.unverified, key="parents", enabled=True)
 
-    def test_an_unverified_school_is_not_listed(self):
+    def test_an_unverified_school_is_listed_but_not_payable(self):
         self.sign_in()
         response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
         self.assertContains(response, "Grace Heritage Academy")
-        self.assertNotContains(response, "Grace Unverified College")
+        self.assertNotIn(self.unverified, response.context["schools"])
+        self.assertIn(self.unverified, response.context["waiting_schools"])
+        self.assertNotIn(self.school, response.context["waiting_schools"])
+        html = response.content.decode()
+        waiting = html.split("data-waiting-list", 1)[1].split("Can't find your school?", 1)[0]
+        waiting = waiting.split("Other schools", 1)[0]
+        self.assertIn("Grace Unverified College", waiting)
+        self.assertIn("Not taking payments yet", waiting)
+        self.assertNotIn("<a ", waiting)
+        self.assertNotIn("<form", waiting)
+        self.assertNotIn(reverse("parents:find_child", args=[self.unverified.slug]), html)
         self.assertNotIn(self.unverified, services.schools_for_parents("grace"))
 
     def test_an_unverified_school_cannot_be_paid(self):
@@ -286,6 +296,8 @@ class SignInTests(ParentAppTestCase):
 
 class FindAndConfirmTests(ParentAppTestCase):
     def test_only_schools_with_the_parent_app_are_listed(self):
+        # The parent app is on by default; this school has switched it off.
+        SchoolModule.all_objects.create(school=self.closed, key="parents", enabled=False)
         self.sign_in()
         response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
         self.assertContains(response, "Grace Heritage Academy")
@@ -508,6 +520,27 @@ class PayCodeTests(ParentAppTestCase):
     def test_an_unknown_code_reveals_nothing(self):
         response = self.client.post(reverse("parents:paycode"), {"code": "CD-ZZZZZ"})
         self.assertEqual(response.status_code, 404)
+
+    def test_a_code_at_an_unverified_school_says_why_then_works_once_verified(self):
+        School.all_objects.filter(pk=self.school.pk).update(bank_verified_at=None)
+        code = services.pay_code_for(self.ejiro)
+        response = self.client.post(reverse("parents:paycode"), {"code": code})
+        self.assertEqual(response.status_code, 409)
+        self.assertContains(response, "This code is for Grace Heritage Academy", status_code=409)
+        self.assertContains(response, "need to confirm their bank account", status_code=409)
+        self.assertNotContains(response, "We don't recognise", status_code=409)
+        self.assertNotIn("parent_code_student", self.client.session)
+        # The platform owner verifies the account: the same code now works.
+        School.all_objects.filter(pk=self.school.pk).update(bank_verified_at=timezone.now())
+        response = self.client.post(reverse("parents:paycode"), {"code": code}, follow=True)
+        self.assertContains(response, "Ejiro")
+
+    def test_a_code_typed_any_way_is_recognised(self):
+        code = services.pay_code_for(self.ejiro)
+        bare = code.split("-", 1)[1]
+        for typed in (code, code.lower(), bare, bare.lower(), f" {code[:2]} {bare} "):
+            with self.subTest(typed=typed):
+                self.assertEqual(services.code_owner(typed), self.ejiro)
 
 
 class StaffSideTests(ParentAppTestCase):

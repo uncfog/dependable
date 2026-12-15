@@ -19,7 +19,7 @@
 
 {% block content %}
 <form method="post" enctype="multipart/form-data"
-      class="mx-auto grid max-w-4xl gap-5 lg:grid-cols-3">
+      class="mx-auto grid max-w-4xl gap-5 lg:grid-cols-3" data-bank-lookup="{% url 'core:bank_resolve' %}">
   {% csrf_token %}
 
   {% if not can_edit %}

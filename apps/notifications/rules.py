@@ -29,7 +29,7 @@ from django.urls import reverse
 
 from apps.core.roles import Role
 
-from .delivery import campus_everyone, notify, owners
+from .delivery import campus_everyone, campus_staff_all, notify, owners
 from .models import Kind
 
 log = logging.getLogger(__name__)
@@ -284,6 +284,35 @@ def _ownership(event):
     )
 
 
+def _bank_account(event):
+    """Tell the owners and bursars when "where parents pay" is verified, or
+    stops being: it decides whether parents can pay the school at all."""
+    from apps.core.branding import PRODUCT_NAME
+    from apps.schools.models import School
+
+    change = (event.changes or {}).get("bank_verified_at")
+    if not change:
+        return
+    before, after = change
+    school = School.all_objects.filter(pk=event.school_id).first()
+    if school is None:
+        return
+    people = owners(school.pk) + campus_staff_all(school.pk, (Role.BURSAR,))
+    url = reverse("core:payment_account")
+    if after and not before:
+        notify(people, kind=Kind.BANK_ACCOUNT,
+               title="Your bank account is verified",
+               body=f"Parents can now find {school.name} and pay fees through {PRODUCT_NAME}, "
+                    f"into {school.bank_name} {school.bank_account_number[-4:].rjust(10, '•')}.",
+               url=url, school_id=school.pk, event=event, exclude=event.actor)
+    elif before and not after:
+        notify(people, kind=Kind.BANK_ACCOUNT,
+               title="Your bank account needs checking again",
+               body=f"Parents can still find {school.name}, but can't pay through "
+                    f"{PRODUCT_NAME} until {PRODUCT_NAME} confirms the account.",
+               url=url, school_id=school.pk, event=event, exclude=event.actor)
+
+
 def _handover(event):
     from apps.accounts.models import RoleHandover
 
@@ -325,6 +354,7 @@ RULES = {
     "importbatch.undone": lambda e: _import(e, undone=True),
     "user.created": lambda e: _staff(e, created=True),
     "user.changed": lambda e: _staff(e, created=False),
+    "school.changed": _bank_account,
     "mfa.reset": _security,
     "mfa.recovery_code_used": _security,
     **{action: _ownership for action in _OWNERSHIP_TITLES},

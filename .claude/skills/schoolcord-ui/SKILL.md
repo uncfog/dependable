@@ -155,7 +155,7 @@ On a phone, sign-in and sign-up sit on the pale ground with no navy band, no sha
 
   Without script, every step shows stacked. A failed POST reopens on the first step with an error (`signup_start_step`). There is no role picker: only a proprietor creates a school, and the footnote tells a bursar to ask for an invite.
 - **Where parents pay** (`core:payment_account`):
-  - It saves bank, a 10-digit account number and the account name, exactly as typed. Nothing looks the account up.
+  - It saves bank, a 10-digit account number and the account name. With `KORAPAY_SECRET_KEY` set, the name is looked up with the bank as the school types (`data-bank-lookup`, `core:bank_resolve`) and checked again on save (`BankCheckMixin`); a confirmed account is verified at once. Without the key it is saved as typed and the platform owner verifies it (the "Where parents pay" card on the platform school page).
   - `?welcome=1` draws the stepper and a Skip link, and sets `data-tour-hold` so the guided tour waits for the next page.
   - It is reached later from Me › School account. The same fields are in School settings and on the platform school page.
   - Town shows under the school name on receipts.

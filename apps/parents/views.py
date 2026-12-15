@@ -191,6 +191,8 @@ class FindSchoolView(ParentPage):
             "query": query,
             # Payable: on SchoolCord, the parent app on, the bank account verified.
             "schools": services.schools_for_parents(query),
+            # On SchoolCord, bank account not verified yet: found, not payable.
+            "waiting_schools": services.schools_not_yet_paying(query),
             # Not on SchoolCord, shown with or without a search: never paid, no pay link.
             "directory_schools": directory.search(query),
             "has_children": bool(services.linked_students(request.parent)),
@@ -724,11 +726,22 @@ class PayCodeView(ParentPage):
             return self.render(request, {
                 "error": "Too many codes tried. Wait an hour and try again.", "typed": code,
             }, status=429)
-        student = services.student_for_code(code)
+        student = services.code_owner(code)
         if student is None:
             return self.render(request, {
                 "error": "We don't recognise that code. Check it against the fee slip.",
                 "typed": code,
             }, status=404)
+        if not services.school_takes_parents(student.school):
+            # A real code: say whose, and why it cannot be paid yet, rather than
+            # "not recognised", which sends the family back to a correct slip.
+            return self.render(request, {
+                "error": (
+                    f"This code is for {student.school.name}. They are not taking payments "
+                    f"through {PRODUCT_NAME} yet: they need to confirm their bank account. "
+                    "Please pay the school directly for now, or try again later."
+                ),
+                "typed": code,
+            }, status=409)
         request.session[CODE_STUDENT_KEY] = student.pk
         return redirect("parents:paycode")

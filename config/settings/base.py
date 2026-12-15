@@ -311,6 +311,14 @@ MESSAGING_PROVIDER = os.environ.get("MESSAGING_PROVIDER", "console")
 TERMII_API_KEY = os.environ.get("TERMII_API_KEY", "")
 TERMII_BASE_URL = os.environ.get("TERMII_BASE_URL", "https://api.ng.termii.com")
 
+# --- Bank account checks (Korapay) ---------------------------------------
+# Korapay's account resolve asks the bank whose account a number is, so the
+# name a school saves for "where parents pay" is the bank's, and a confirmed
+# account is verified at once. Unset, nothing is looked up: details are saved
+# as typed and the platform owner verifies them by hand. See
+# apps/schools/bank_lookup.py.
+KORAPAY_SECRET_KEY = os.environ.get("KORAPAY_SECRET_KEY", "")
+
 # --- Gateways kept but not the default ----------------------------------
 # BulkSMS Nigeria's integration is complete and still works; a school already
 # registered there keeps sending there, and MESSAGING_PROVIDER=bulksmsnigeria

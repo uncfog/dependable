@@ -45,7 +45,7 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
   not a control this screen should offer.
   {% endcomment %}
   <form method="post" action="{% url 'core:platform_school_profile' school.pk %}"
-        enctype="multipart/form-data" class="card overflow-hidden">
+        enctype="multipart/form-data" class="card overflow-hidden" data-bank-lookup="{% url 'core:bank_resolve' %}">
     {% csrf_token %}
 
     <div class="flex flex-wrap items-start justify-between gap-4 border-b
@@ -101,6 +101,41 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
       <button type="submit" class="btn btn-primary text-sm">Save school details</button>
     </div>
   </form>
+
+  {# ===== Where parents pay: verified or not =============================== #}
+  {% comment %}
+  Its own form, not inside the profile form above. Until this says verified,
+  parents can find the school but cannot pay it and its pay codes say so.
+  Verifying asks the bank through Korapay when that is switched on; either way
+  the school's owner and bursars are told (apps/notifications/rules.py).
+  {% endcomment %}
+  <section class="card card-pad" aria-labelledby="verify-heading" data-bank-verify>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <h2 id="verify-heading" class="card-heading">Where parents pay</h2>
+        {% if school.bank_account_number %}
+          <p class="text-sm text-ink-900">{{ school.bank_name|default:"Bank not set" }} &middot; <span class="numeric">{{ school.bank_account_number }}</span> &middot; {{ school.bank_account_name|default:"No account name" }}</p>
+        {% else %}
+          <p class="text-sm text-ink-600">No bank account yet.</p>
+        {% endif %}
+        {% if school.bank_verified_at %}
+          <p class="mt-1 text-sm font-semibold text-ink-900">Verified on {{ school.bank_verified_at|date:"j M Y" }}. Parents can pay this school.</p>
+        {% else %}
+          <p class="mt-1 text-sm text-ink-600">Not verified. Parents can find this school but can&rsquo;t pay it or use its pay codes.</p>
+        {% endif %}
+      </div>
+      <form method="post" action="{% url 'core:school_bank_verify' school.pk %}">
+        {% csrf_token %}
+        {% if school.bank_verified_at %}
+          <input type="hidden" name="verified" value="off">
+          <button type="submit" class="btn btn-secondary text-sm">Remove verification</button>
+        {% else %}
+          <input type="hidden" name="verified" value="on">
+          <button type="submit" class="btn btn-primary text-sm"{% if not school.bank_account_number %} disabled{% endif %}>Verify bank account</button>
+        {% endif %}
+      </form>
+    </div>
+  </section>
 
   {# ===== The figures =================================================== #}
   <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

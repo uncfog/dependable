@@ -47,6 +47,12 @@ urlpatterns = [
         name="school_module_toggle",
     ),
     path(
+        "platform/schools/<int:pk>/bank-verify/",
+        views.SchoolBankVerifyView.as_view(),
+        name="school_bank_verify",
+    ),
+    path("school/bank/resolve/", views.BankResolveView.as_view(), name="bank_resolve"),
+    path(
         "platform/schools/<int:pk>/profile/",
         views.PlatformSchoolProfileView.as_view(),
         name="platform_school_profile",

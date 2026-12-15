@@ -38,7 +38,7 @@ from django.contrib.auth.views import (
 )
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponseForbidden, HttpResponseRedirect
+from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import NoReverseMatch, reverse, reverse_lazy
 from django.views.generic import DetailView, FormView, TemplateView, UpdateView, View
@@ -767,10 +767,98 @@ class PlatformSchoolProfileView(CapabilityRequiredMixin, UpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         messages.success(self.request, f"{self.object.name} updated.")
+        if form.bank_message:
+            messages.info(self.request, form.bank_message)
         return response
 
     def get_success_url(self):
         return reverse("core:platform_school", args=[self.object.pk])
+
+
+class SchoolBankVerifyView(CapabilityRequiredMixin, View):
+    """The platform owner confirms, or withdraws, a school's "where parents pay".
+
+    Until a school is verified, parents can find it but cannot pay it, and its
+    pay codes say so. POST only, and it names the state it wants rather than
+    flipping, like :class:`SchoolModuleToggleView`.
+
+    With Korapay switched on, verifying asks the bank first and saves the bank's
+    own account name, and an account the bank does not know is refused. Without
+    it, the platform owner's word is the check. Either way the change is audited,
+    and the audit event is what notifies the school's owner and bursars.
+    """
+
+    capability = Capability.MANAGE_SCHOOL_MODULES
+
+    def post(self, request, pk, *args, **kwargs):
+        from django.utils import timezone
+
+        from apps.schools import bank_lookup
+
+        school = get_object_or_404(School.objects, pk=pk)
+        back = HttpResponseRedirect(reverse("core:platform_school", args=[school.pk]))
+        if request.POST.get("verified") != "on":
+            if school.bank_verified_at is not None:
+                school.bank_verified_at = None
+                school.save(update_fields=["bank_verified_at", "updated_at"])
+            messages.success(
+                request, f"{school.name} is no longer verified. Parents can't pay it until it is."
+            )
+            return back
+
+        if not (school.bank_name and school.bank_account_number):
+            messages.error(
+                request, f"{school.name} has no bank account to verify yet. Add the bank and number first."
+            )
+            return back
+        fields = ["bank_verified_at", "updated_at"]
+        if bank_lookup.is_configured():
+            result = bank_lookup.resolve(school.bank_name, school.bank_account_number)
+            if result.status == bank_lookup.NOT_FOUND:
+                messages.error(request, result.message)
+                return back
+            if result.found and result.account_name != school.bank_account_name:
+                school.bank_account_name = result.account_name
+                fields.append("bank_account_name")
+        school.bank_verified_at = timezone.now()
+        school.save(update_fields=fields)
+        messages.success(
+            request,
+            f"{school.name}'s account is verified. Parents can now find it, pay it, "
+            "and use its pay codes. The school has been told.",
+        )
+        return back
+
+
+class BankResolveView(LoginRequiredMixin, View):
+    """Look an account name up while a school types, for ui.js.
+
+    For whoever may change a school's bank details: the proprietor, or the
+    platform owner. The answer only fills the form in; the save checks again on
+    the server (see ``BankCheckMixin``). Rate limited by account, because each
+    call is a paid question to the bank.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request, *args, **kwargs):
+        from apps.schools import bank_lookup
+
+        if not (
+            has_capability(request.user, Capability.MANAGE_SCHOOL_PROFILE)
+            or has_capability(request.user, Capability.MANAGE_SCHOOL_MODULES)
+        ):
+            return JsonResponse({"status": "forbidden"}, status=403)
+        if not bank_lookup.is_configured():
+            return JsonResponse({"status": bank_lookup.UNAVAILABLE, "account_name": "",
+                                 "message": "Type the name exactly as the bank shows it."})
+        if not ratelimit.BANK_RESOLVE.allow(f"user:{request.user.pk}"):
+            return JsonResponse({"status": bank_lookup.UNAVAILABLE, "account_name": "",
+                                 "message": "Too many checks. Type the name as the bank shows it."},
+                                status=429)
+        result = bank_lookup.resolve(request.GET.get("bank", ""), request.GET.get("account", ""))
+        return JsonResponse({"status": result.status, "account_name": result.account_name,
+                             "message": result.message})
 
 
 class SchoolModuleToggleView(CapabilityRequiredMixin, View):
@@ -1430,6 +1518,8 @@ class SchoolSettingsView(CapabilityRequiredMixin, UpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         messages.success(self.request, f"{self.object.name} updated.")
+        if form.bank_message:
+            messages.info(self.request, form.bank_message)
         return response
 
 
@@ -1480,8 +1570,9 @@ class PaymentAccountView(CapabilityRequiredMixin, UpdateView):
     """Where parents pay: the school's bank account, typed by the proprietor.
 
     Step 4 of sign-up (``?welcome=1`` draws the stepper and a Skip link) and the
-    "School account" row under Me afterwards. Saved as typed: nothing looks the
-    account up, so the screen asks for the name exactly as the bank shows it.
+    "School account" row under Me afterwards. The account is looked up with the
+    bank through Korapay where that is switched on (see ``BankCheckMixin``);
+    otherwise it is saved as typed and the platform owner verifies it.
     ``next`` is followed only when it is a path on this site.
     """
 
@@ -1526,4 +1617,6 @@ class PaymentAccountView(CapabilityRequiredMixin, UpdateView):
     def form_valid(self, form):
         form.save()
         messages.success(self.request, "School account saved.")
+        if form.bank_message:
+            messages.info(self.request, form.bank_message)
         return HttpResponseRedirect(self.next_url())
