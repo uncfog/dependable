@@ -664,7 +664,7 @@ class IsolationTests(ModuleTestCase):
 
         self.assertEqual(
             self.enabled(self.alpha),
-            set(modules.ALWAYS_ON) | {"messaging", "admissions"},
+            set(modules.default_keys()) | {"messaging", "admissions"},
         )
         self.assertEqual(self.enabled(self.beta), set(modules.default_keys()))
 
