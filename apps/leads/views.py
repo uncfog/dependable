@@ -22,6 +22,8 @@ from django.views.generic import TemplateView
 
 from apps.core.ratelimit import LEAD_CLIENT, client_ip
 from apps.core.views import RoleDashboardMixin
+from apps.directory.models import DirectoryInterest
+from apps.directory.services import interest_counts
 
 from .forms import ChatForm, HeardForm, PollForm
 from .models import ChatEnquiry, HeardAbout, HeardFrom, PollResponse, Reason, Who
@@ -79,8 +81,8 @@ class PollView(_PublicPost):
 
 
 class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
-    """What visitors told the chat widget, where they heard about CORD, and
-    the retired quick poll's answers."""
+    """What visitors told the chat widget, where they heard about CORD, which
+    directory schools parents asked to join, and the retired quick poll's answers."""
 
     home_url_name = "core:platform_overview"
     template_name = "leads/platform_enquiries.html"
@@ -115,6 +117,10 @@ class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
         ]
         context["poll_total"] = sum(counts.values())
         context["poll_comments"] = list(PollResponse.objects.exclude(comment="")[:50])
+
+        # Parents asking schools not on CORD to join (apps/directory). Counts only.
+        context["join_rows"] = interest_counts()
+        context["join_total"] = DirectoryInterest.objects.count()
         return context
 
 

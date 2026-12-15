@@ -24,7 +24,10 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
-from apps.core.ratelimit import client_ip
+from apps.core.branding import PRODUCT_NAME
+from apps.core.ratelimit import DIRECTORY_ASK_CLIENT, DIRECTORY_ASK_PARENT, client_ip
+from apps.directory import services as directory
+from apps.directory.models import DirectoryInterest
 from apps.payments.forms import validate_receipt_upload
 from apps.schools.models import School
 from apps.students.models import Student
@@ -186,11 +189,38 @@ class FindSchoolView(ParentPage):
         query = request.GET.get("q", "").strip()[:80]
         return self.render(request, {
             "query": query,
+            # Payable: on CORD, the parent app on, the bank account verified.
             "schools": services.schools_for_parents(query),
+            # Not on CORD: found, never paid. No link leads to a pay screen.
+            "directory_schools": directory.search(query),
             "has_children": bool(services.linked_students(request.parent)),
             # Children already on this account, but this browser hasn't proved one.
             "new_device": request.parent.locked and request.parent.active_links().exists(),
         })
+
+
+class AskToJoinView(ParentPage):
+    """A parent asks a directory school to join CORD.
+
+    Counted, nothing more: the row holds the school and the time, never who asked.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, slug):
+        entry = directory.unlinked_by_slug(slug)
+        if entry is None:
+            raise Http404("That school is not in the directory.")
+        query = request.POST.get("q", "").strip()[:80]
+        back = reverse("parents:find_school") + (f"?q={quote(query)}" if query else "")
+        if not DIRECTORY_ASK_CLIENT.allow(client_ip(request)):
+            messages.error(request, "Too many requests from here. Please try again later.")
+            return redirect(back)
+        # Hashed in the cache and forgotten after a day; never stored with the ask.
+        if DIRECTORY_ASK_PARENT.allow(f"{request.parent.pk}:{entry.pk}"):
+            DirectoryInterest.objects.create(school=entry)
+        messages.success(request, f"Thank you. We'll let {entry.name} know parents want {PRODUCT_NAME}.")
+        return redirect(back)
 
 
 class FindChildView(ParentPage):

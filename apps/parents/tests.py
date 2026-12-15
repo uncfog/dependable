@@ -23,6 +23,9 @@ from apps.payments.models import Payment, PaymentSource, PaymentStatus
 from apps.schools.models import Branch, School, SchoolModule
 from apps.students.models import Sex, Student
 
+from apps.core.ratelimit import DIRECTORY_ASK_CLIENT
+from apps.directory.models import DirectoryInterest, DirectorySchool
+
 from . import services
 from .models import ParentAccount, ParentAppSettings, ParentLink, ParentPayment, SplitRule
 
@@ -145,6 +148,95 @@ class BankVerificationTests(ParentAppTestCase):
         self.unverified.bank_verified_at = timezone.now()
         self.unverified.save(update_fields=["bank_verified_at"])
         self.assertIn(self.unverified, services.schools_for_parents("unverified"))
+
+
+class DirectoryTests(ParentAppTestCase):
+    """Schools not on CORD show under Other schools, and can never be paid."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.entry = DirectorySchool.objects.create(
+            name="Grace Directory College", slug="grace-directory-college",
+            town="Sapele", state="Delta",
+        )
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_a_directory_school_cannot_be_paid(self):
+        self.assertIsNone(services.school_by_slug(self.entry.slug))
+        self.link_ejiro()
+        for name in ("find_child", "confirm", "fees"):
+            response = self.client.get(reverse(f"parents:{name}", args=[self.entry.slug]))
+            self.assertIn(response.status_code, (302, 404), name)
+            self.assertNotEqual(response.status_code, 200, name)
+        response = self.client.get(reverse("parents:find_child", args=[self.entry.slug]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_directory_school_is_listed_apart_with_no_pay_button(self):
+        self.sign_in()
+        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
+        self.assertEqual(response.context["directory_schools"], [self.entry])
+        self.assertNotIn(self.entry, response.context["schools"])
+        html = response.content.decode()
+        self.assertIn("Schools on CORD take payments here.", html)
+        self.assertNotIn("Only schools verified by", html)
+        self.assertIn("Other schools", html)
+        # The Other schools list, up to the "Can't find your school?" card.
+        section = html.split("data-directory-list", 1)[1].split("Can't find your school?", 1)[0]
+        self.assertIn("Not on CORD yet", section)
+        self.assertIn("Ask this school to join", section)
+        self.assertIn(reverse("parents:ask_to_join", args=[self.entry.slug]), section)
+        self.assertNotIn(reverse("parents:find_child", args=[self.entry.slug]), html)
+        self.assertNotIn("/parents/pay/", section)
+        self.assertNotIn(">Pay", section)
+
+    def test_a_linked_directory_school_is_not_shown_twice(self):
+        self.entry.school = self.school
+        self.entry.save()
+        self.sign_in()
+        response = self.client.get(reverse("parents:find_school"), {"q": "grace"})
+        self.assertEqual(response.context["directory_schools"], [])
+
+    def test_a_join_request_stores_no_parent_details(self):
+        parent = self.sign_in()
+        response = self.client.post(
+            reverse("parents:ask_to_join", args=[self.entry.slug]), {"q": "grace"}
+        )
+        self.assertRedirects(
+            response, reverse("parents:find_school") + "?q=grace", fetch_redirect_response=False
+        )
+        interest = DirectoryInterest.objects.get()
+        self.assertEqual(interest.school, self.entry)
+        self.assertEqual(
+            {f.name for f in DirectoryInterest._meta.concrete_fields}, {"id", "school", "created_at"}
+        )
+        row = DirectoryInterest.objects.values().get()
+        self.assertEqual(set(row), {"id", "school_id", "created_at"})
+        self.assertNotIn(parent.phone, " ".join(str(v) for v in row.values()))
+
+    def test_join_requests_need_a_parent_and_a_post(self):
+        url = reverse("parents:ask_to_join", args=[self.entry.slug])
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertFalse(DirectoryInterest.objects.exists())
+        self.sign_in()
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.entry.school = self.school
+        self.entry.save()
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+    @override_settings(RATE_LIMITS_ENABLED=True)
+    def test_join_requests_are_rate_limited(self):
+        self.sign_in()
+        url = reverse("parents:ask_to_join", args=[self.entry.slug])
+        self.client.post(url)
+        self.client.post(url)
+        # One parent counts once a day for each school.
+        self.assertEqual(DirectoryInterest.objects.count(), 1)
+        for _ in range(DIRECTORY_ASK_CLIENT.limit):
+            self.client.post(url)
+        self.assertTrue(DIRECTORY_ASK_CLIENT.is_exhausted("127.0.0.1"))
 
 
 class SignInTests(ParentAppTestCase):
