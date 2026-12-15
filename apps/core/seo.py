@@ -69,6 +69,15 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         ),
     ),
     PublicPage(
+        url_name="leads:add_school",
+        label="Add your school",
+        title=f"Add your school · {PRODUCT_NAME}",
+        description=(
+            f"School owners: put your school on {PRODUCT_NAME} and start collecting "
+            "fees. Leave your name and number and we'll set up your classes and fees."
+        ),
+    ),
+    PublicPage(
         url_name="core:about",
         label="About",
         title=f"About {PRODUCT_NAME}",
@@ -137,6 +146,8 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/parent-app/",
     # The landing page's chat widget and quick poll: POST only.
     "/leads/",
+    # Add your school's thank-you page; the form itself is public.
+    "/add-your-school/done/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.

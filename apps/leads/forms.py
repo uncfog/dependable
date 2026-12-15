@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.core.validators import validate_email
 
-from .models import ChatEnquiry, HeardAbout, PollResponse, ReachBy
+from .models import ChatEnquiry, HeardAbout, PollResponse, ReachBy, SchoolLead
 
 #: A field no person sees or fills. A bot that fills every box fills this one, and
 #: its answer is thanked and thrown away.
@@ -47,3 +47,25 @@ class HeardForm(_Honeypot, forms.ModelForm):
     class Meta:
         model = HeardAbout
         fields = ["source"]
+
+
+class AddSchoolForm(_Honeypot, forms.ModelForm):
+    """Add your school: school name, your name, phone, and where you heard."""
+
+    class Meta:
+        model = SchoolLead
+        fields = ["school_name", "contact_name", "phone", "heard_from"]
+
+    def clean(self):
+        data = super().clean()
+        for name in ("school_name", "contact_name", "phone"):
+            if not (data.get(name) or "").strip():
+                raise forms.ValidationError("Please fill in every field.")
+        return data
+
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"].strip()
+        digits = "".join(c for c in phone if c.isdigit())
+        if phone and not 10 <= len(digits) <= 15:
+            raise forms.ValidationError("Enter a phone number we can call, like 080 0000 0000.")
+        return phone

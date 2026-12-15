@@ -25,8 +25,8 @@ from apps.core.views import RoleDashboardMixin
 from apps.directory.models import DirectoryInterest
 from apps.directory.services import interest_counts
 
-from .forms import ChatForm, HeardForm, PollForm
-from .models import ChatEnquiry, HeardAbout, HeardFrom, PollResponse, Reason, Who
+from .forms import AddSchoolForm, ChatForm, HeardForm, PollForm
+from .models import ChatEnquiry, HeardAbout, HeardFrom, PollResponse, Reason, SchoolLead, Who
 
 
 def _wants_json(request) -> bool:
@@ -80,6 +80,53 @@ class PollView(_PublicPost):
     thanks = "Thank you for answering the poll."
 
 
+class AddSchoolView(View):
+    """Add your school (prototype screen 6), then "Your school is on the list" (7).
+
+    Public, so rate limited by address and carrying the honeypot. The chip answer is
+    kept on the lead and also counted with the anonymous "where did you hear" tally.
+    """
+
+    template_name = "leads/add_school.html"
+
+    def _render(self, request, form, status=200):
+        from django.shortcuts import render
+
+        return render(request, self.template_name, {
+            "form": form, "sources": HeardFrom.choices, "public_preview": True,
+            "page_title": "Add your school",
+        }, status=status)
+
+    def get(self, request):
+        return self._render(request, AddSchoolForm())
+
+    def post(self, request):
+        form = AddSchoolForm(request.POST)
+        if form.is_bot():
+            return HttpResponseRedirect(reverse("leads:add_school_done"))
+        if not LEAD_CLIENT.allow(client_ip(request)):
+            form.is_valid()
+            form.add_error(None, "Too many tries from here. Please call or WhatsApp us instead.")
+            return self._render(request, form, status=429)
+        if not form.is_valid():
+            return self._render(request, form, status=400)
+        lead = form.save()
+        if lead.heard_from:
+            HeardAbout.objects.create(source=lead.heard_from)
+        return HttpResponseRedirect(reverse("leads:add_school_done"))
+
+
+
+class AddSchoolDoneView(TemplateView):
+    template_name = "leads/add_school_done.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["public_preview"] = True
+        context["page_title"] = "Your school is on the list"
+        return context
+
+
 class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
     """What visitors told the chat widget, where they heard about SchoolCord, which
     directory schools parents asked to join, and the retired quick poll's answers."""
@@ -92,6 +139,7 @@ class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
         context["page_title"] = "Enquiries"
         context["open"] = list(ChatEnquiry.objects.filter(handled_at__isnull=True)[:200])
         context["handled"] = list(ChatEnquiry.objects.filter(handled_at__isnull=False)[:50])
+        context["school_leads"] = list(SchoolLead.objects.all()[:200])
 
         heard = Counter(
             {row["source"]: row["n"]

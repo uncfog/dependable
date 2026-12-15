@@ -98,3 +98,29 @@ class HeardAbout(models.Model):
 
     def __str__(self) -> str:
         return self.get_source_display()
+
+
+class SchoolLead(models.Model):
+    """A school owner's "Add your school" (the splash's outlined button).
+
+    Not an account: SchoolCord calls back within a day to set the school up. Keeps
+    how to reach the person, since following up is the whole point, and where they
+    heard about SchoolCord, which is also counted with the anonymous answers.
+    """
+
+    school_name = models.CharField(max_length=200)
+    contact_name = models.CharField("your name", max_length=160)
+    phone = models.CharField("phone number", max_length=20)
+    heard_from = models.CharField(
+        "where they heard about SchoolCord", max_length=12, choices=HeardFrom.choices, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "school to add"
+        verbose_name_plural = "schools to add"
+
+    def __str__(self) -> str:
+        return f"{self.school_name} · {self.contact_name}"
