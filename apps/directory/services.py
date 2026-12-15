@@ -22,11 +22,10 @@ def dedupe_key(name: str, state: str) -> tuple[str, str]:
 def search(query: str, limit: int = 20) -> list[DirectorySchool]:
     """Directory schools not yet on CORD that match every word of ``query``.
 
-    Nothing without a query: the directory is only there to answer a search.
+    With no query, the first ``limit`` by name: the directory is shown, not hidden
+    behind a search.
     """
     query = (query or "").strip()
-    if not query:
-        return []
     rows = DirectorySchool.objects.filter(school__isnull=True)
     for word in query.split():
         rows = rows.filter(

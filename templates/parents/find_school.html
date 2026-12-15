@@ -2,7 +2,8 @@
 {% comment %}
 2 Find your child's school. Two lists, kept apart on purpose:
   schools            on CORD, the parent app on, the bank account verified: each opens Find your child.
-  directory_schools  not on CORD (apps/directory): no link, no pay route, only "Ask this school to join".
+  directory_schools  not on CORD (apps/directory), shown with or without a search: no link, no pay route,
+                     only "Ask this school to join".
 {% endcomment %}
 {% block parent_title %}Find your child's school{% endblock %}
 {% block parent_back %}{% if has_children %}{% url 'parents:home' %}{% else %}{% url 'parents:signin' %}{% endif %}{% endblock %}

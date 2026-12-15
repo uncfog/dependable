@@ -192,6 +192,13 @@ class DirectoryTests(ParentAppTestCase):
         self.assertNotIn("/parents/pay/", section)
         self.assertNotIn(">Pay", section)
 
+    def test_the_directory_shows_before_any_search(self):
+        self.sign_in()
+        response = self.client.get(reverse("parents:find_school"))
+        self.assertEqual(response.context["directory_schools"], [self.entry])
+        self.assertContains(response, "Other schools")
+        self.assertContains(response, "Ask this school to join")
+
     def test_a_linked_directory_school_is_not_shown_twice(self):
         self.entry.school = self.school
         self.entry.save()

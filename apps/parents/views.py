@@ -191,7 +191,7 @@ class FindSchoolView(ParentPage):
             "query": query,
             # Payable: on CORD, the parent app on, the bank account verified.
             "schools": services.schools_for_parents(query),
-            # Not on CORD: found, never paid. No link leads to a pay screen.
+            # Not on CORD, shown with or without a search: never paid, no pay link.
             "directory_schools": directory.search(query),
             "has_children": bool(services.linked_students(request.parent)),
             # Children already on this account, but this browser hasn't proved one.

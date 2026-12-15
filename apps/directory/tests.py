@@ -103,8 +103,8 @@ class DirectoryIsNeverPayableTests(TestCase):
         self.entry.save()
         self.assertEqual(services.search("morning"), [])
 
-    def test_search_needs_a_query(self):
-        self.assertEqual(services.search(""), [])
+    def test_the_directory_shows_without_a_query(self):
+        self.assertEqual(services.search(""), [self.entry])
 
 
 class InterestCountTests(TestCase):
