@@ -27,10 +27,10 @@ the money covers, in the school's order.
   {% for row in rows %}
     {% if row.lines %}
       <div class="sc-card sc-noprint">
-        <b>{% if rows|length > 1 %}{{ row.payment.student.first_name }}: {% endif %}what {% if confirmed %}is{% else %}will be{% endif %} paid</b>
+        <b>{% if rows|length > 1 %}{{ row.payment.student.first_name }}: what{% else %}What{% endif %} this pays for</b>
         <div class="sc-lines">
           {% for line in row.lines %}
-            <div class="{% if line.after >= line.amount %}is-done{% else %}is-part{% endif %}"><span>{{ line.name }}</span><span>{% if line.after >= line.amount %}Paid{% else %}{{ line.after|naira }} of {{ line.amount|naira }}{% endif %}</span></div>
+            <div class="{% if line.after >= line.amount and confirmed %}is-done{% else %}is-part{% endif %}"><span>{{ line.name }}</span><span>{% if line.after >= line.amount %}{% if confirmed %}Paid{% else %}Covered{% endif %}{% else %}{{ line.after|naira }} of {{ line.amount|naira }}{% endif %}</span></div>
           {% endfor %}
         </div>
       </div>

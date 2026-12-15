@@ -4490,9 +4490,9 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 .sc-strong { font-weight: 600; }
 
 /* --- Navigation ------------------------------------------------------------ */
-.sc-top { position: absolute; inset: 0 0 auto 0; z-index: 30; }
+.sc .sc-top { position: absolute; inset: 0 0 auto 0; z-index: 30; }
 .sc-nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
-.sc-brand {
+.sc .sc-brand {
   display: flex; align-items: center; gap: 10px;
   font-family: var(--sc-display); font-size: 20px; font-weight: 800; letter-spacing: 0.02em;
   color: var(--sc-fg); text-decoration: none;
@@ -4529,7 +4529,7 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 @media (max-width: 420px) { .sc-nav .sc-btn-sm { padding-inline: 12px; } }
 
 /* --- Hero ------------------------------------------------------------------ */
-.sc-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--sc-bg); }
+.sc .sc-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--sc-bg); }
 /* The wash: a WebGL canvas over a CSS fallback in the same colours, so the
    hero looks finished before (or without) the script. */
 .sc-wash {
@@ -4554,8 +4554,8 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 @media (min-width: 900px) {
   .sc-hero-grid { grid-template-columns: 1.15fr 0.85fr; padding-block: 64px 96px; }
 }
-.sc-hero h1 { margin: 14px 0 0; font-size: clamp(38px, 6.2vw, 68px); font-weight: 700; line-height: 1.02; }
-.sc-hero h1 em { font-style: normal; color: var(--sc-accent); }
+.sc .sc-hero h1 { margin: 14px 0 0; font-size: clamp(38px, 6.2vw, 68px); font-weight: 700; line-height: 1.02; }
+.sc .sc-hero h1 em { font-style: normal; color: var(--sc-accent); }
 .sc-hero-sub { max-width: 34em; margin-top: 20px; font-size: 18px; color: var(--sc-muted); }
 .sc-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .sc-hero-note { margin-top: 14px; font-size: 13px; color: var(--sc-muted); }
@@ -4581,7 +4581,7 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 .sc-who { min-width: 0; font-weight: 600; }
 .sc-meta { grid-column: 1; font-size: 12px; color: var(--sc-muted); }
 .sc-amt { text-align: right; }
-.sc-pill {
+.sc .sc-pill {
   display: inline-block; padding: 2px 8px; border-radius: 999px;
   font-family: var(--sc-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
 }
@@ -4617,14 +4617,14 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
 .sc-section { padding-block: 88px; }
 .sc-section + .sc-section { border-top: 1px solid var(--sc-line); }
 .sc-section h2 { margin: 12px 0 0; font-size: clamp(30px, 4.2vw, 46px); font-weight: 700; line-height: 1.08; }
-.sc-lede { max-width: 36em; margin-top: 16px; font-size: 17px; color: var(--sc-muted); }
-.sc-split { display: grid; align-items: center; gap: 48px; }
-.sc-split > * { min-width: 0; }
+.sc .sc-lede { max-width: 36em; margin-top: 16px; font-size: 17px; color: var(--sc-muted); }
+.sc .sc-split { display: grid; align-items: center; gap: 48px; }
+.sc .sc-split > * { min-width: 0; }
 @media (min-width: 900px) {
-  .sc-split { grid-template-columns: 1fr 1fr; }
-  .sc-split.sc-flip > :first-child { order: 2; }
+  .sc .sc-split { grid-template-columns: 1fr 1fr; }
+  .sc .sc-split.sc-flip > :first-child { order: 2; }
 }
-.sc-stage {
+.sc .sc-stage {
   position: relative; overflow: hidden; height: 380px;
   border: 1px solid var(--sc-line); border-radius: 20px; background: var(--sc-surface);
 }
@@ -4764,15 +4764,15 @@ html:has(> body .sc-auth), html:has(> body .sc-auth) body { background-color: #0
   .sc-nav { padding-block: 14px; }
   .sc-hero-inner { padding-top: 64px; }
   .sc-hero-grid { gap: 28px; padding-block: 20px 40px; }
-  .sc-hero h1 { margin-top: 10px; }
+  .sc .sc-hero h1 { margin-top: 10px; }
   .sc-hero-sub { margin-top: 14px; font-size: 16px; }
   .sc-ctas { margin-top: 20px; gap: 10px; }
   .sc-quote { gap: 14px; padding-block: 28px; }
   .sc-section { padding-block: 48px; }
   .sc-section h2 { font-size: 28px; }
-  .sc-lede { margin-top: 12px; font-size: 16px; }
-  .sc-split { gap: 24px; }
-  .sc-stage { height: 260px; border-radius: 16px; }
+  .sc .sc-lede { margin-top: 12px; font-size: 16px; }
+  .sc .sc-split { gap: 24px; }
+  .sc .sc-stage { height: 260px; border-radius: 16px; }
   .sc-facts { margin-top: 20px; gap: 12px; }
   .sc-steps { margin-top: 20px; }
   .sc-step { padding-block: 14px; }
@@ -5324,6 +5324,7 @@ h2.auth-title {
   --sc-grey: #58647b;          /* body grey */
   --sc-ok: #2fa56f;            /* success green */
   --sc-ok-soft: #e3f7ed;
+  --sc-ok-ink: #1d7a4f;         /* success as small text: #2fa56f is too faint on white */
   --sc-wait: #8a5a00;          /* pending: amber text */
   --sc-wait-soft: #fff3d6;
   --sc-wait-line: #f1d58f;
@@ -5353,6 +5354,7 @@ h2.auth-title {
   --sc-dark-bg: #eaf0fa;
   --sc-dark-fg: var(--sc-navy);
   --sc-ok-soft: #123a2a;
+  --sc-ok-ink: #5fd39c;
   --sc-wait: #f1c96b;
   --sc-wait-soft: #3a2e10;
   --sc-wait-line: #6b5520;
@@ -5395,7 +5397,9 @@ h2.auth-title {
 }
 .sc-screen > *, .sc-screen form > * { flex-shrink: 0; }
 .sc-screen form { display: flex; flex-direction: column; flex: 1; }
-.sc-push { margin-top: auto; }   /* sits at the bottom of the screen */
+.sc-screen form[role="search"] { flex: 0 0 auto; }   /* the results sit under the box */
+.sc-push, .sc-screen .sc-push { margin-top: auto; }
+.sc-screen .sc-stack.sc-push { padding-top: 18px; }   /* a gap even when the page scrolls */   /* sits at the bottom of the screen */
 .sc-gap { height: 22px; flex: 0 0 auto; }
 
 /* --- Top row: logo, back, chat ------------------------------------------ */
@@ -5444,7 +5448,7 @@ h2.auth-title {
   padding: 5px 10px; color: var(--sc-wait); background: var(--sc-wait-soft);
   border: 1px solid var(--sc-wait-line);
 }
-.sc-tag-ok { color: var(--sc-ok); background: var(--sc-ok-soft); border-color: transparent; }
+.sc-tag-ok { color: var(--sc-ok-ink); background: var(--sc-ok-soft); border-color: transparent; }
 
 /* --- Buttons -------------------------------------------------------------- */
 .sc-pill {
@@ -5515,7 +5519,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-nm b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-nm small { color: var(--sc-grey); font-size: 13.5px; }
 .sc-end { font-weight: 800; font-size: 15px; white-space: nowrap; }
-.sc-end-ok { color: var(--sc-ok); }
+.sc-end-ok { color: var(--sc-ok-ink); }
 .sc-chev { color: #9aa4b8; font-size: 20px; }
 .sc-okring {
   width: 84px; height: 84px; border-radius: 50%; background: var(--sc-ok-soft);
@@ -5543,7 +5547,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-split { display: flex; justify-content: space-between; color: var(--sc-grey); font-size: 13.5px; margin-top: 10px; }
 .sc-lines { margin-top: 12px; display: grid; gap: 6px; font-size: 13.5px; color: var(--sc-grey); }
 .sc-lines div { display: flex; justify-content: space-between; gap: 10px; }
-.sc-lines .is-done { color: var(--sc-ok); font-weight: 700; }
+.sc-lines .is-done { color: var(--sc-ok-ink); font-weight: 700; }
 .sc-lines .is-part { color: var(--sc-ink); font-weight: 700; }
 
 /* --- 1 Splash ------------------------------------------------------------- */

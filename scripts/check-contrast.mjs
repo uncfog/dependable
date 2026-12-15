@@ -185,6 +185,35 @@ for (const [themeName, theme] of [['light', light], ['dark', dark]]) {
   }
 }
 
+// The redesigned screens (templates/sc/, parents/, leads/add_school*): their
+// own --sc-* tokens in assets/app.css. The big tick (#2fa56f on #e3f7ed) is
+// left out on purpose: it is decorative, the heading beside it says the same.
+{
+  console.log('\nREDESIGN SCREENS (--sc-* tokens)');
+  for (const [fg, bg, min, what] of [
+    ['#142444', '#82ddb1', 4.5, 'navy label on the mint button'],
+    ['#142444', '#75d0a3', 3.0, 'navy glyph on the mint chat button'],
+    ['#142444', '#f3f6fb', 4.5, 'navy text on the page'],
+    ['#58647b', '#f3f6fb', 4.5, 'body grey on the page'],
+    ['#58647b', '#ffffff', 4.5, 'body grey on a card'],
+    ['#8a5a00', '#fff3d6', 4.5, 'pending tag'],
+    ['#c4452f', '#f3f6fb', 4.5, 'form error on the page'],
+    ['#ffffff', '#142444', 4.5, 'white on the navy dashboard header'],
+    ['#1d7a4f', '#ffffff', 4.5, 'success text on a card (--sc-ok-ink)'],
+    ['#a9b8d2', '#0b1528', 4.5, 'dark: body grey on the page'],
+    ['#a9b8d2', '#13213b', 4.5, 'dark: body grey on a card'],
+    ['#eaf0fa', '#13213b', 4.5, 'dark: text on a card'],
+    ['#5fd39c', '#13213b', 4.5, 'dark: success text on a card'],
+    ['#f1c96b', '#3a2e10', 4.5, 'dark: pending tag'],
+    ['#ff8a73', '#0b1528', 4.5, 'dark: form error on the page'],
+  ]) {
+    const r = ratio(fg, bg);
+    const ok = r >= min;
+    if (!ok) failures++;
+    console.log(`  ${ok ? 'pass' : 'FAIL'}  ${r.toFixed(2).padStart(6)}:1  (min ${min.toFixed(1)})  ${what}`);
+  }
+}
+
 console.log(
   failures === 0
     ? '\nAll token pairs meet their threshold in both themes.'

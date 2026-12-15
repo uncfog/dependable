@@ -26,7 +26,8 @@ form posts to `login` and carries `next`. "New here?" goes to Add your school.
     {% comment %} A wrong password, a disabled account or the rate limit: Django's own words. {% endcomment %}
     <p class="sc-err" id="e-login" role="alert">{% for error in form.non_field_errors %}{{ error }} {% endfor %}{% for error in form.username.errors %}{{ error }} {% endfor %}{% for error in form.password.errors %}{{ error }}{% endfor %}</p>
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <button class="sc-pill sc-pill-mint sc-push" type="submit" style="margin-top:22px">Log in</button>
+    <div class="sc-gap"></div>
+    <button class="sc-pill sc-pill-mint sc-push" type="submit">Log in</button>
     <p class="sc-note sc-center" style="font-size:15px">New here? <a class="sc-link" href="{% url 'leads:add_school' %}">Add your school</a></p>
     <p class="sc-note sc-center">Staff accounts are issued by your school. Ask your principal or proprietor.</p>
   </form>
