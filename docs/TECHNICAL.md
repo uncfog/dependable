@@ -500,9 +500,20 @@ worked out, and no figure can be counted twice.
 
 Parents pay a school's fees from their phones. The design is the "SCHOOLCORD Parent
 App" canvas. On for every school by default (the `parents` module), unless the
-school switches it off. A school is listed to parents, and payable, only once the
-platform owner has set its `bank_verified_at` (Django admin, "Where parents pay").
+school switches it off.
 
+- **Where parents pay is verified before parents can pay.** `School.bank_verified_at`
+  is set when the bank confirms the account through Korapay's account resolve
+  (`apps/schools/bank_lookup.py`, `KORAPAY_SECRET_KEY`), or when the platform owner
+  presses Verify bank account on the school's platform page. Any change to the
+  bank details clears it. Verifying, or removing it, notifies the school's owners
+  and bursars (audit event `school.changed`, kind `bank_account`).
+- **Unverified schools are found, not paid.** Find your school lists them under
+  "On SchoolCord, not taking payments yet" with no link, and their pay codes say
+  the school has not confirmed its bank account. `school_by_slug`,
+  `student_for_code` and every pay screen require verification.
+- `python manage.py verify_bank_accounts [--commit]` checks every unverified
+  account with Korapay; a dry run unless `--commit`.
 - **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
   SchoolCord shows on the screen (no SMS or WhatsApp is sent) → find the school
   (only schools with the module on) → find the child by the parent's name and the

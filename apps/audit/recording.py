@@ -116,7 +116,11 @@ TRACKED = {
         hidden=("password",),
     ),
     "schools.School": Tracked(
-        "school", Category.ACCESS, ("status", "plan"),
+        "school", Category.ACCESS,
+        # Where parents pay, and whether it has been verified: who pointed
+        # parents at which account, and who confirmed it.
+        ("status", "plan", "bank_name", "bank_account_number", "bank_account_name",
+         "bank_verified_at"),
         label=lambda row: row.name,
         school=lambda row: row.pk,
         branch=lambda row: None,

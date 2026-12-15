@@ -1,7 +1,8 @@
 {% extends "parents/base.html" %}
 {% comment %}
-2 Find your child's school. Two lists, kept apart on purpose:
+2 Find your child's school. Three lists, kept apart on purpose:
   schools            on SchoolCord, the parent app on, the bank account verified: each opens Find your child.
+  waiting_schools    on SchoolCord, the parent app on, bank account not verified yet: no link, no pay.
   directory_schools  not on SchoolCord (apps/directory), shown with or without a search: no link, no pay route,
                      only "Ask this school to join".
 {% endcomment %}
@@ -41,7 +42,26 @@
     {% endfor %}
   </div>
 {% else %}
-  <p class="mt-3 text-sm text-ink-600">{% if query %}No verified school matches &ldquo;{{ query }}&rdquo;.{% else %}No schools are taking payments here yet.{% endif %}</p>
+  <p class="mt-3 text-sm text-ink-600">{% if query %}No school matching &ldquo;{{ query }}&rdquo; is taking payments here yet.{% else %}No schools are taking payments here yet.{% endif %}</p>
+{% endif %}
+
+{% if waiting_schools %}
+  <h2 class="section-label mt-6">On {{ product_name }}, not taking payments yet</h2>
+  <p class="mt-1 text-sm text-ink-600">These schools use {{ product_name }} but haven't confirmed their bank account yet, so you can't pay them here for now.</p>
+  <div class="list-card mt-2" data-waiting-list>
+    {% for school in waiting_schools %}
+      <div class="list-row">
+        <span class="tile-icon" aria-hidden="true">
+          <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M5 10v9h14v-9M10 19v-5h4v5"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title">{{ school.name }}</span>
+          {% if school.town %}<span class="row-meta">{{ school.town }}</span>{% endif %}
+          <span class="row-meta">Not taking payments yet</span>
+        </span>
+      </div>
+    {% endfor %}
+  </div>
 {% endif %}
 
 {% if directory_schools %}

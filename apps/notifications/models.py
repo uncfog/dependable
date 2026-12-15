@@ -26,6 +26,7 @@ class Kind(models.TextChoices):
     STAFF = "staff", "Staff accounts were added or changed"
     SECURITY = "security", "Two-step sign-in was reset or a recovery code was used"
     OWNERSHIP = "ownership", "Ownership of the school"
+    BANK_ACCOUNT = "bank_account", "Where parents pay was verified or needs checking"
     REMINDER_UNCHECKED = "reminder_unchecked", "Payments waiting more than a day"
     REMINDER_DUE = "reminder_due", "Fees due within a week"
     REMINDER_ENQUIRY = "reminder_enquiry", "Enquiries waiting for a reply"
@@ -34,7 +35,7 @@ class Kind(models.TextChoices):
 
 #: Always delivered: who touched your account, who owns the school, and the
 #: reminders you set yourself. Everything else can be turned off.
-ALWAYS_ON = frozenset({Kind.SECURITY, Kind.OWNERSHIP, Kind.REMINDER_PERSONAL})
+ALWAYS_ON = frozenset({Kind.SECURITY, Kind.OWNERSHIP, Kind.BANK_ACCOUNT, Kind.REMINDER_PERSONAL})
 
 REMINDER_KINDS = frozenset({
     Kind.REMINDER_UNCHECKED, Kind.REMINDER_DUE, Kind.REMINDER_ENQUIRY, Kind.REMINDER_PERSONAL,
