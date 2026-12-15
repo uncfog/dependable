@@ -116,6 +116,10 @@ class RegistryTests(ModuleTestCase):
                 self.assertFalse(modules.BY_KEY[key].default_on)
                 self.assertNotIn(key, modules.default_keys())
 
+    def test_the_parent_app_is_on_until_somebody_says_otherwise(self):
+        self.assertTrue(modules.BY_KEY["parents"].default_on)
+        self.assertIn("parents", modules.default_keys())
+
     def test_a_brand_new_school_needs_no_rows_written_for_it(self):
         fresh = School.all_objects.create(name="Signed Up This Morning")
         self.assertEqual(

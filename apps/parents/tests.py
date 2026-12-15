@@ -144,6 +144,19 @@ class BankVerificationTests(ParentAppTestCase):
         response = self.client.get(reverse("parents:find_child", args=[self.unverified.slug]))
         self.assertEqual(response.status_code, 404)
 
+    def test_on_by_default_but_still_unlisted_until_verified(self):
+        fresh = School.all_objects.create(name="Grace Fresh Academy")
+        self.assertFalse(SchoolModule.all_objects.filter(school=fresh).exists())
+        self.assertNotIn(fresh, services.schools_for_parents("grace"))
+        fresh.bank_verified_at = timezone.now()
+        fresh.save(update_fields=["bank_verified_at"])
+        self.assertIn(fresh, services.schools_for_parents("grace"))
+        self.assertTrue(services.school_takes_parents(fresh))
+
+    def test_a_school_that_switches_it_off_is_not_listed(self):
+        SchoolModule.all_objects.filter(school=self.school, key="parents").update(enabled=False)
+        self.assertNotIn(self.school, services.schools_for_parents("grace"))
+
     def test_verifying_lists_it(self):
         self.unverified.bank_verified_at = timezone.now()
         self.unverified.save(update_fields=["bank_verified_at"])

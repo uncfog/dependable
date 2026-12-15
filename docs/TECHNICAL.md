@@ -499,8 +499,9 @@ worked out, and no figure can be counted twice.
 ### The parent app (`apps/parents/`)
 
 Parents pay a school's fees from their phones. The design is the "SCHOOLCORD Parent
-App" canvas. Off per school (the `parents` module); switching it on is what lists the
-school to parents as verified.
+App" canvas. On for every school by default (the `parents` module), unless the
+school switches it off. A school is listed to parents, and payable, only once the
+platform owner has set its `bank_verified_at` (Django admin, "Where parents pay").
 
 - **The flow.** `/parents/`: sign in with the phone number and a 6-digit code that
   CORD shows on the screen (no SMS or WhatsApp is sent) → find the school
