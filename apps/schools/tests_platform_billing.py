@@ -73,7 +73,7 @@ class PlatformBillingTests(TestCase):
         self.client.force_login(self.platform)
         response = self.client.get(reverse("core:landing") + "?preview=1")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="features"')
+        self.assertContains(response, 'id="doors"')
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(reverse("core:landing") + "?preview=1").status_code, 302)
 

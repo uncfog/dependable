@@ -1,4 +1,5 @@
-"""The landing page's chat widget and quick poll, and the platform owner's list.
+"""The landing page's chat widget and "Where did you hear about CORD?", the
+retired quick poll, and the platform owner's list.
 
 The two public doors take a POST and nothing else. With script, the page sends
 them with fetch and reads JSON; without, the form posts and the visitor is sent
@@ -22,8 +23,8 @@ from django.views.generic import TemplateView
 from apps.core.ratelimit import LEAD_CLIENT, client_ip
 from apps.core.views import RoleDashboardMixin
 
-from .forms import ChatForm, PollForm
-from .models import ChatEnquiry, PollResponse, Reason, Who
+from .forms import ChatForm, HeardForm, PollForm
+from .models import ChatEnquiry, HeardAbout, HeardFrom, PollResponse, Reason, Who
 
 
 def _wants_json(request) -> bool:
@@ -65,6 +66,12 @@ class ChatView(_PublicPost):
     thanks = "Thank you. We have your answers and will reach out soon."
 
 
+class HeardView(_PublicPost):
+    form_class = HeardForm
+    anchor = "heard"
+    thanks = "Thank you for telling us where you heard about CORD."
+
+
 class PollView(_PublicPost):
     form_class = PollForm
     anchor = "poll"
@@ -72,7 +79,8 @@ class PollView(_PublicPost):
 
 
 class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
-    """What visitors told the chat widget, and how the poll is answering."""
+    """What visitors told the chat widget, where they heard about CORD, and
+    the retired quick poll's answers."""
 
     home_url_name = "core:platform_overview"
     template_name = "leads/platform_enquiries.html"
@@ -82,6 +90,15 @@ class PlatformEnquiriesView(RoleDashboardMixin, TemplateView):
         context["page_title"] = "Enquiries"
         context["open"] = list(ChatEnquiry.objects.filter(handled_at__isnull=True)[:200])
         context["handled"] = list(ChatEnquiry.objects.filter(handled_at__isnull=False)[:50])
+
+        heard = Counter(
+            {row["source"]: row["n"]
+             for row in HeardAbout.objects.values("source").annotate(n=Count("id"))}
+        )
+        context["heard_rows"] = [
+            {"label": label, "count": heard[value]} for value, label in HeardFrom.choices
+        ]
+        context["heard_total"] = sum(heard.values())
 
         counts = Counter(
             {(row["who"], row["reason"]): row["n"]

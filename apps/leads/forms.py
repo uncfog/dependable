@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.core.validators import validate_email
 
-from .models import ChatEnquiry, PollResponse, ReachBy
+from .models import ChatEnquiry, HeardAbout, PollResponse, ReachBy
 
 #: A field no person sees or fills. A bot that fills every box fills this one, and
 #: its answer is thanked and thrown away.
@@ -41,3 +41,9 @@ class PollForm(_Honeypot, forms.ModelForm):
     class Meta:
         model = PollResponse
         fields = ["who", "reason", "comment"]
+
+
+class HeardForm(_Honeypot, forms.ModelForm):
+    class Meta:
+        model = HeardAbout
+        fields = ["source"]

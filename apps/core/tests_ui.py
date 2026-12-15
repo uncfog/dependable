@@ -440,23 +440,39 @@ class FooterTests(UITestCase):
     def test_careers_is_gone(self):
         self.assertNotIn("Careers", self.body(reverse("core:landing")))
 
-    def test_contact_and_socials_share_the_landing_footer(self):
+    def test_the_landing_footer_is_the_simplified_one(self):
+        """The owner's simplified landing page: the name, one line, the phone
+        and email, and the privacy policy. Nothing else."""
         from apps.core.branding import CONTACT_EMAIL
 
         body = self.body(reverse("core:landing"))
         footer = body[body.index("<footer"):body.index("</footer>")]
-        self.assertIn("Contact and support", footer)
+        self.assertIn("School fee management software, built in Nigeria for schools "
+                      "that want their office to run calmly.", footer)
+        self.assertIn(f'href="mailto:{CONTACT_EMAIL}"', footer)
+        self.assertIn('href="tel:+2348135513401"', footer)
+        self.assertIn(f'href="{reverse("core:privacy")}"', footer)
+        for gone in ("Contact and support", "Social accounts", "On this page",
+                     "All rights reserved"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, footer)
+
+    def test_contact_and_socials_share_the_site_footer(self):
+        from apps.core.branding import CONTACT_EMAIL
+
+        body = self.body(reverse("core:privacy"))
+        footer = body[body.index("<footer"):body.index("</footer>")]
         self.assertIn(f'href="mailto:{CONTACT_EMAIL}"', footer)
         self.assertIn('aria-label="Social accounts"', footer)
 
     def test_about_is_linked(self):
-        self.assertIn(reverse("core:about"), self.body(reverse("core:landing")))
+        self.assertIn(reverse("core:about"), self.body(reverse("core:privacy")))
 
     def test_no_footer_link_goes_nowhere(self):
         """Every href in the Company and About columns resolves. The social
         icons are the documented exception -- real links with real labels, whose
         hrefs the product's own accounts will replace."""
-        body = self.body(reverse("core:landing"))
+        body = self.body(reverse("core:privacy"))
         footer = body[body.index("<footer"):]
         columns = footer[: footer.index("Social accounts")] + footer[
             footer.index("</ul>", footer.index("Social accounts")):
@@ -1134,7 +1150,9 @@ class AboutContentTests(UITestCase):
 
 class FooterAccountTests(UITestCase):
     def footer(self) -> str:
-        body = self.client.get(reverse("core:landing")).content.decode()
+        # The site footer (About and Privacy): the landing page's simplified
+        # footer carries no social accounts.
+        body = self.client.get(reverse("core:privacy")).content.decode()
         # The footer only: the WhatsApp helper after it is not a social account.
         return body[body.index("<footer"):body.index("</footer>")]
 

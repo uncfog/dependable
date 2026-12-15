@@ -285,8 +285,9 @@ class PublicPageHeadTests(TestCase):
             # the HTML a crawler receives, so it has to be the copy that is
             # actually on the page.
             "/": ["The school office, made easy.",
-                  "What your office gets with CORD.",
-                  "Your day becomes lighter with every payment recorded as it comes in."],
+                  "Built for the people who run it every day.",
+                  "We built CORD so schools can collect fees and keep records without "
+                  "the daily strain."],
             "/signup/": ["Create your school account", 'name="school_name"'],
             "/accounts/login/": ["Sign in", "Email or username"],
         }

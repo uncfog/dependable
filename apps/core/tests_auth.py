@@ -58,9 +58,10 @@ class PublicPagesTests(TestCase):
         self.assertContains(response, PRODUCT_NAME)
 
     def test_it_offers_both_ways_in(self):
+        """Parents to the parent app; the people who run a school to log in."""
         response = self.client.get(reverse("core:landing"))
-        self.assertContains(response, reverse("core:signup"))
-        self.assertContains(response, reverse("login"))
+        self.assertContains(response, f'href="{reverse("parents:start")}"')
+        self.assertContains(response, f'href="{reverse("login")}"')
 
     def test_the_landing_page_renders_no_signed_in_shell(self):
         """base.html only draws the sidebar for an authenticated user."""

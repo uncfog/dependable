@@ -69,11 +69,12 @@ purpose, so it lands on the page you are already reading.
         <ul class="mt-4 space-y-2.5">
           {% comment %}
           Absolute rather than bare fragments: this footer is shared with the
-          privacy page, where a lone "#features" would go nowhere.
+          privacy page, where a lone "#contact" would go nowhere. The same three
+          ways in as the landing page's menu.
           {% endcomment %}
-          <li><a href="{% url 'core:landing' %}#features" class="footer-link">What you get</a></li>
-          <li><a href="{% url 'core:landing' %}#term" class="footer-link">How a term runs</a></li>
-          <li><a href="{% url 'core:landing' %}#faq" class="footer-link">Questions</a></li>
+          <li><a href="{% url 'parents:start' %}" class="footer-link">Pay school fees</a></li>
+          <li><a href="{% url 'login' %}" class="footer-link">Run your school</a></li>
+          <li><a href="{% url 'core:landing' %}#contact" class="footer-link">Contact us</a></li>
           <li><a href="{% url 'core:privacy' %}" class="footer-link">Privacy policy</a></li>
         </ul>
       </div>
