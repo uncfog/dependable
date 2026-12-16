@@ -15,6 +15,7 @@ urlpatterns = [
     path("", views.StartView.as_view(), name="start"),
     path("schools/", views.FindSchoolView.as_view(), name="find_school"),
     path("schools/<slug:slug>/", views.SchoolCodeView.as_view(), name="school"),
+    path("schools/<slug:slug>/add-my-number/", views.AskNumberView.as_view(), name="ask_number"),
     path("code/", views.PayCodeView.as_view(), name="paycode"),
     path("pay/", views.PayView.as_view(), name="pay"),
     path("receipts/<str:reference>/", views.ReceiptView.as_view(), name="receipt"),

@@ -179,7 +179,7 @@ MODULES += (
         # caller's school and check the module for the school they are about,
         # as the public enquiry page does.
         paths=("/parent-app/",),
-        capabilities=("view_parent_app", "manage_parent_app"),
+        capabilities=("view_parent_app", "manage_parent_app", "edit_parent_phones"),
         # On for every school unless it switches it off. Being on is not enough
         # to be listed or paid: the school's bank account must also be verified
         # by the platform owner (School.bank_verified_at).

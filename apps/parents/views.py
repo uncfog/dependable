@@ -36,10 +36,13 @@ from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
 
 from . import matching, services, signin
-from .models import ParentPayment, ParentPaymentStatus
+from .models import NumberRequest, NumberRequestStatus, ParentPayment, ParentPaymentStatus
 
 ZERO = Decimal("0")
 BASKET_KEY = "parent_basket"
+#: What a phone look-up that found nothing was typed with, to fill the
+#: "Ask the school to add my number" form.
+LOOKUP_KEY = "parent_lookup"
 PAYER_KEY = "parent_payer"
 NARRATION_KEY = "parent_narration"
 RECEIPTS_KEY = "parent_receipts"
@@ -47,11 +50,9 @@ RECEIPTS_KEY = "parent_receipts"
 MAX_CHILDREN = 8
 
 WRONG_CODE = "We couldn't find that code. Check your child's fee slip or ask the school office."
-NO_MATCH = (
-    "We couldn't find your child with that number and name. Use the number the "
-    "school has for you, or ask the school office."
-)
+NO_MATCH = "We couldn't find your child with that number and name."
 BAD_PHONE = "Enter a phone number like 0803 123 4567."
+TOO_MANY_ASKS = "Too many requests. Please call the school office."
 TOO_MANY = "Too many codes tried. Wait a while and try again, or ask the school office."
 
 
@@ -286,10 +287,15 @@ class SchoolCodeView(ParentPage):
         first_name = request.POST.get("first_name", "").strip()[:80]
         children, error, status = look_up_phone(request, school, phone_typed, first_name)
         if not children:
+            if status == 404:
+                request.session[LOOKUP_KEY] = {
+                    "school": school.pk, "phone": phone_typed, "first_name": first_name,
+                }
             return self.render(
                 request,
                 self._context(request, school, how="phone", error=error,
-                              phone_typed=phone_typed, first_name=first_name),
+                              phone_typed=phone_typed, first_name=first_name,
+                              can_ask=status == 404),
                 status=status,
             )
         for child in children:
@@ -302,6 +308,85 @@ class SchoolCodeView(ParentPage):
                 **payer, "phone": signin.valid_phone(phone_typed), "phone_typed": phone_typed,
             }
         return redirect("parents:pay")
+
+
+class AskNumberView(ParentPage):
+    """"Ask the school to add my number", after a phone look-up found nothing.
+
+    The child's name, their class and the parent's number go to the campus's
+    bursar as a task (Parent app › Parent phone numbers), where one tap saves the
+    number as that child's second number. Nothing about any child is shown here,
+    and the parent is told nothing about whether the name matched anyone.
+    """
+
+    template_name = "parents/ask_number.html"
+    page_title = "Ask the school to add your number"
+
+    def _school(self, slug) -> School:
+        school = services.school_by_slug(slug)
+        if school is None:
+            raise Http404("That school is not taking payments here.")
+        return school
+
+    def _classes(self, school):
+        from apps.academics.models import Class
+
+        return list(
+            Class.all_objects.filter(
+                branch__school=school, is_active=True, students__status=StudentStatus.ACTIVE,
+            ).distinct().select_related("branch").order_by("branch__name", "level", "year_in_level", "name")
+        )
+
+    def _context(self, request, school, **extra):
+        typed = request.session.get(LOOKUP_KEY) or {}
+        if typed.get("school") != school.pk:
+            typed = {}
+        return {
+            "school": school,
+            "classes": self._classes(school),
+            "child_name": typed.get("first_name", ""),
+            "phone_typed": typed.get("phone", ""),
+            **extra,
+        }
+
+    def get(self, request, slug):
+        school = self._school(slug)
+        return self.render(request, self._context(request, school))
+
+    def post(self, request, slug):
+        school = self._school(slug)
+        child_name = " ".join(request.POST.get("child_name", "").split())[:160]
+        class_id = request.POST.get("school_class", "")
+        phone_typed = request.POST.get("phone", "").strip()[:20]
+        phone = signin.valid_phone(phone_typed)
+        classes = self._classes(school)
+        chosen = next((k for k in classes if str(k.pk) == class_id), None)
+        errors = {}
+        if len(child_name) < 2:
+            errors["child_name"] = "Enter your child's name."
+        if chosen is None:
+            errors["school_class"] = "Pick your child's class."
+        if not phone:
+            errors["phone"] = BAD_PHONE
+        typed = {"child_name": child_name, "phone_typed": phone_typed, "chosen": class_id}
+        if errors:
+            return self.render(request, self._context(request, school, errors=errors, **typed), status=400)
+        if not (signin.ASK_PHONE.allow(phone) and signin.ASK_CLIENT.allow(client_ip(request))):
+            return self.render(
+                request, self._context(request, school, errors={"form": TOO_MANY_ASKS}, **typed), status=429,
+            )
+        already = NumberRequest.all_objects.filter(
+            school=school, phone=phone, child_name__iexact=child_name,
+            status=NumberRequestStatus.OPEN,
+        ).exists()
+        if not already:
+            number_request = NumberRequest.all_objects.create(
+                school=school, branch=chosen.branch, school_class=chosen,
+                child_name=child_name, phone=phone,
+            )
+            services.tell_bursar_about(number_request)
+        request.session.pop(LOOKUP_KEY, None)
+        return self.render(request, {"school": school, "sent": True})
 
 
 class PayCodeView(ParentPage):

@@ -33,6 +33,7 @@ class Kind(models.TextChoices):
     REMINDER_PERSONAL = "reminder_personal", "Your own reminders"
     DAILY_SUMMARY = "daily_summary", "The day's payments, once a day"
     SCHOOL_STATUS = "school_status", "The school's account was paused or restored"
+    PARENT_NUMBER = "parent_number", "A parent asked the school to add their number"
 
 
 #: Always delivered: who touched your account, who owns the school, and the

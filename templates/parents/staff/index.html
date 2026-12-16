@@ -43,6 +43,17 @@ parents have reported that waits for a check, and the payment rule.
     {% include "partials/_chevron.html" %}
   </a>
 
+  <a href="{% url 'parent_app:phones' %}" class="method-row" data-phones-card>
+    <span class="tile-icon tile-icon-lg" aria-hidden="true">
+      <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></svg>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="row-title">{% if unreachable_count %}{{ unreachable_count }} child{{ unreachable_count|pluralize:"ren" }} can't be found by phone{% else %}Every child can be found by phone{% endif %}</span>
+      {% if asking_count %}<span class="row-meta">{{ asking_count }} parent{{ asking_count|pluralize }} asking to be added</span>{% endif %}
+    </span>
+    {% include "partials/_chevron.html" %}
+  </a>
+
   <section class="card p-4" aria-labelledby="share-heading">
     <h2 id="share-heading" class="card-heading">Share with parents</h2>
     {% if not site_address_set %}

@@ -30,6 +30,8 @@ from .models import (
     CODE_ALPHABET,
     LEGACY_CODE_LENGTH,
     PAY_CODE_LENGTH,
+    NumberRequest,
+    NumberRequestStatus,
     ParentPayment,
     PayCode,
     new_pay_code_body,
@@ -894,3 +896,157 @@ class PayScreenOrderTests(ParentAppTestCase):
         self.assertEqual(found, sorted(found))
         self.assertIn('class="sc-sticky-cta"', html)
         self.assertEqual(html.count("data-copy="), 2)
+
+
+class UnreachableNumbersTests(ParentAppTestCase):
+    """The staff card and list of children no parent can find by phone."""
+
+    def setUp(self):
+        # Tunde has no usable number: a landline. Chioma's first is a typo but
+        # her second number works, so she can still be found.
+        Student.all_objects.filter(pk=self.other.pk).update(parent_phone="01 234 5678", parent_phone_alt="")
+        Student.all_objects.filter(pk=self.chioma.pk).update(
+            parent_phone="0803111", parent_phone_alt="08031112345",
+        )
+
+    def test_the_parent_app_page_counts_them_and_links_to_the_list(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"))
+        self.assertEqual(response.context["unreachable_count"], 1)
+        self.assertContains(response, "1 child can't be found by phone")
+        self.assertContains(response, reverse("parent_app:phones"))
+
+    def test_the_list_shows_only_those_with_no_usable_number(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:phones"))
+        self.assertEqual(response.context["unreachable"], [self.other])
+        self.assertContains(response, 'name="action" value="fix"')
+
+    def test_the_bursar_fixes_a_number_and_it_is_logged(self):
+        self.client.force_login(self.bursar)
+        response = self.client.post(reverse("parent_app:phones"), {
+            "action": "fix", "student": self.other.pk, "phone": "+234 809 999 0000",
+        })
+        self.assertRedirects(response, reverse("parent_app:phones"))
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.parent_phone, "08099990000")
+        event = AuditEvent.all_objects.get(action="student.parent_phone_changed")
+        self.assertEqual(event.target_id, str(self.other.pk))
+        self.assertEqual(event.actor, self.bursar)
+        # Now findable by phone.
+        self.assertEqual(services.find_by_phone(self.school, phone="08099990000", first_name="Tunde"), [self.other])
+
+    def test_a_number_that_is_not_a_mobile_is_refused(self):
+        self.client.force_login(self.bursar)
+        response = self.client.post(reverse("parent_app:phones"), {
+            "action": "fix", "student": self.other.pk, "phone": "12345",
+        })
+        self.assertContains(response, "Enter a mobile like", status_code=400)
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.parent_phone, "01 234 5678")
+
+    def test_another_schools_child_cannot_be_changed(self):
+        self.client.force_login(self.bursar)
+        response = self.client.post(reverse("parent_app:phones"), {
+            "action": "fix", "student": self.stranger.pk, "phone": "08099990000",
+        })
+        self.assertEqual(response.status_code, 403)
+
+    def test_it_needs_the_parent_app(self):
+        SchoolModule.all_objects.filter(school=self.school).update(enabled=False)
+        self.client.force_login(self.bursar)
+        self.assertEqual(self.client.get(reverse("parent_app:phones")).status_code, 403)
+
+
+@override_settings(RATE_LIMITS_ENABLED=True)
+class AskNumberTests(ParentAppTestCase):
+    """A parent whose number found no child asks the school to add it."""
+
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def url(self):
+        return reverse("parents:ask_number", args=[self.school.slug])
+
+    def ask(self, name="Tunde Bello", klass=None, phone="0812 345 6789", ip="10.0.0.1"):
+        return self.client.post(self.url(), {
+            "child_name": name, "school_class": (klass or self.p4).pk, "phone": phone,
+        }, REMOTE_ADDR=ip)
+
+    def test_a_failed_look_up_offers_it_and_fills_it_in(self):
+        response = self.client.post(reverse("parents:school", args=[self.school.slug]), {
+            "how": "phone", "phone": "0812 345 6789", "first_name": "Tunde",
+        })
+        self.assertContains(response, "Ask the school to add my number", status_code=404)
+        form = self.client.get(self.url())
+        self.assertContains(form, 'value="Tunde"')
+        self.assertContains(form, 'value="0812 345 6789"')
+        self.assertContains(form, "Primary 4")
+        # Never a list of children.
+        self.assertNotContains(form, "Okafor")
+
+    def test_sending_it_tells_the_bursar_and_makes_a_task(self):
+        response = self.ask()
+        self.assertContains(response, "Sent to the school")
+        request = NumberRequest.all_objects.get()
+        self.assertEqual(
+            (request.child_name, request.phone, request.branch, request.school_class),
+            ("Tunde Bello", "08123456789", self.branch, self.p4),
+        )
+        notice = Notification.objects.get(recipient=self.bursar, kind="parent_number")
+        self.assertEqual(notice.title, "A parent asked to be added for Tunde Bello")
+        self.assertEqual(notice.url, reverse("parent_app:phones"))
+        self.client.force_login(self.bursar)
+        home = self.client.get(reverse("core:bursar_dashboard"))
+        self.assertContains(home, "1 parent asking to be added")
+
+    def test_the_same_request_twice_is_one_task(self):
+        self.ask()
+        self.ask(name="tunde  bello")
+        self.assertEqual(NumberRequest.all_objects.count(), 1)
+
+    def test_one_tap_saves_it_as_the_second_number(self):
+        self.ask()
+        request = NumberRequest.all_objects.get()
+        self.client.force_login(self.bursar)
+        page = self.client.get(reverse("parent_app:phones"))
+        self.assertEqual(page.context["asking"][0]["candidates"], [self.other])
+        self.assertContains(page, "Save to Tunde Bello")
+        self.client.post(reverse("parent_app:phones"), {
+            "action": "save", "request": request.pk, "student": self.other.pk,
+        })
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.parent_phone, "08031112345")  # kept
+        self.assertEqual(self.other.parent_phone_alt, "08123456789")
+        request.refresh_from_db()
+        self.assertEqual(request.status, NumberRequestStatus.SAVED)
+        self.assertEqual(request.handled_by, self.bursar)
+        # The parent can now find Tunde with that number.
+        self.client.logout()
+        found = self.client.post(reverse("parents:school", args=[self.school.slug]), {
+            "how": "phone", "phone": "08123456789", "first_name": "Tunde",
+        })
+        self.assertRedirects(found, reverse("parents:pay"))
+
+    def test_dismissing_takes_it_off_the_list(self):
+        self.ask()
+        request = NumberRequest.all_objects.get()
+        self.client.force_login(self.bursar)
+        self.client.post(reverse("parent_app:phones"), {"action": "dismiss", "request": request.pk})
+        request.refresh_from_db()
+        self.assertEqual(request.status, NumberRequestStatus.DISMISSED)
+        self.assertEqual(self.client.get(reverse("parent_app:phones")).context["asking"], [])
+
+    def test_a_class_from_another_school_and_a_bad_number_are_refused(self):
+        other_class = Class.all_objects.exclude(branch__school=self.school).first()
+        self.assertContains(self.ask(klass=other_class), "Pick your child&#x27;s class.", status_code=400)
+        self.assertContains(self.ask(phone="123"), "Enter a phone number like", status_code=400)
+        self.assertFalse(NumberRequest.all_objects.exists())
+
+    def test_it_is_rate_limited_per_number(self):
+        for name in ("A One", "B Two", "C Three"):
+            self.assertEqual(self.ask(name=name).status_code, 200)
+        self.assertContains(self.ask(name="D Four", ip="10.9.9.9"), "Too many requests", status_code=429)

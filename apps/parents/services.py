@@ -665,3 +665,116 @@ def report_transfer(*, school, shares: dict, amount: Decimal, part: bool, parent
         payment.save()
         report.payments.add(payment)
     return report
+
+
+# ===========================================================================
+# Phone numbers parents find their child by (the staff side)
+# ===========================================================================
+
+
+def usable_phone(value: str) -> str:
+    """The local form of a Nigerian mobile number, or ``""`` if it isn't one."""
+    from .signin import valid_phone
+
+    return valid_phone(value or "")
+
+
+def unreachable(students) -> list[Student]:
+    """Of ``students``, the active ones no parent can find by phone.
+
+    Neither number on file reads as a Nigerian mobile: blank, too short, a
+    landline, a typo. Read in one query; the check itself is in Python because
+    numbers are stored however the school typed them.
+    """
+    rows = students.filter(status=StudentStatus.ACTIVE).select_related("school_class")
+    return [
+        row for row in rows.order_by("school_class__name", "last_name", "first_name")
+        if not (usable_phone(row.parent_phone) or usable_phone(row.parent_phone_alt))
+    ]
+
+
+def request_candidates(request, students, limit: int = 3) -> list[Student]:
+    """The children a parent's number request most likely means.
+
+    Any word of the typed name against the child's first name or surname, in the
+    class the parent picked if they picked one. Staff choose; nothing is saved
+    from this alone.
+    """
+    words = _words(request.child_name)
+    if not words:
+        return []
+    rows = students.filter(status=StudentStatus.ACTIVE)
+    if request.school_class_id:
+        rows = rows.filter(school_class_id=request.school_class_id)
+    named = Q()
+    for word in words:
+        named |= Q(first_name__icontains=word) | Q(last_name__icontains=word)
+    scored = []
+    for row in rows.filter(named).select_related("school_class"):
+        score = len(words & (_words(row.first_name) | _words(row.last_name)))
+        if score:
+            scored.append((-score, row.last_name, row.first_name, row))
+    return [row for *_, row in sorted(scored, key=lambda item: item[:3])[:limit]]
+
+
+def save_parent_phone(student, phone: str, *, field: str) -> None:
+    """Write one of a child's two numbers, and log it.
+
+    ``field`` is ``parent_phone`` or ``parent_phone_alt``. Logged because the
+    number decides who can find the child and their balance.
+    """
+    from apps.audit.models import Category
+    from apps.audit.recording import record
+
+    assert field in ("parent_phone", "parent_phone_alt")
+    before = getattr(student, field)
+    setattr(student, field, phone)
+    student.save(update_fields=[field, "updated_at"])
+    record(
+        action="student.parent_phone_changed", category=Category.ACCESS,
+        target_type="student", target_id=student.pk, target_label=student.full_name,
+        school_id=student.school_id, branch_id=student.branch_id,
+        changes={field: [before, phone]},
+    )
+
+
+def save_requested_number(number_request, student, user) -> str:
+    """Save a parent's requested number to ``student``. Returns the field used.
+
+    The second number, so the number the school already had stays; the first if
+    the child has none at all.
+    """
+    from .models import NumberRequestStatus
+
+    field = "parent_phone_alt" if (student.parent_phone or "").strip() else "parent_phone"
+    save_parent_phone(student, number_request.phone, field=field)
+    number_request.status = NumberRequestStatus.SAVED
+    number_request.student = student
+    number_request.handled_by = user
+    number_request.handled_at = timezone.now()
+    number_request.save(update_fields=["status", "student", "handled_by", "handled_at", "updated_at"])
+    return field
+
+
+def tell_bursar_about(number_request) -> None:
+    """Notify the campus's bursars of a parent asking to be added.
+
+    The bursar is who parents call about fees, and holds edit_parent_phones. A
+    campus with no bursar tells its principal and the owners instead.
+    """
+    from django.urls import reverse
+
+    from apps.notifications.delivery import campus_everyone, campus_staff, notify
+    from apps.notifications.models import Kind
+
+    school_id, branch_id = number_request.school_id, number_request.branch_id
+    people = campus_staff(school_id, branch_id, roles=(Role.BURSAR,))
+    if not people:
+        people = campus_everyone(school_id, branch_id)
+    klass = number_request.school_class
+    notify(
+        people, kind=Kind.PARENT_NUMBER,
+        title=f"A parent asked to be added for {number_request.child_name}"[:160],
+        body=f"{number_request.phone_display}" + (f" · {klass.display_name}" if klass else ""),
+        url=reverse("parent_app:phones"), school_id=school_id, branch_id=branch_id,
+    )

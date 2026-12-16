@@ -4,6 +4,9 @@
   payments parents reported that are waiting for a check, and the payment rules.
 * **Pay codes**: each child's code by class, for fee slips. Parents type it in a
   transfer's narration, and anyone can pay with it without signing in.
+* **Phone numbers**: parents find their child by the number on file, so this lists
+  the parents asking to be added and the children no parent can find by phone,
+  with a way to fix each (``edit_parent_phones``, which a bursar holds).
 
 Checking what parents report is not here: it is Pending receipts, where every
 payment handed in is checked the same way.
@@ -15,8 +18,12 @@ from urllib.parse import quote
 
 import segno
 from django.conf import settings
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Sum
+from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.generic import TemplateView
 
@@ -27,6 +34,7 @@ from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
 
 from . import services
+from .models import NumberRequest, NumberRequestStatus
 
 
 def _school(request):
@@ -98,8 +106,90 @@ class ParentAppView(CapabilityRequiredMixin, TemplateView):
             "waiting_count": waiting["count"] or 0,
             "waiting_total": waiting["total"] or 0,
             "can_set_account": has_capability(request.user, Capability.MANAGE_SCHOOL_PROFILE),
+            "unreachable_count": len(services.unreachable(Student.objects.all())),
+            "asking_count": NumberRequest.objects.filter(status=NumberRequestStatus.OPEN).count(),
         })
         return context
+
+
+class PhonesView(CapabilityRequiredMixin, TemplateView):
+    """Parents asking to be added, and children no parent can find by phone."""
+
+    capability = Capability.VIEW_PARENT_APP
+    template_name = "parents/staff/phones.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        students = Student.objects.all()
+        asking = list(
+            NumberRequest.objects.filter(status=NumberRequestStatus.OPEN)
+            .select_related("school_class")
+        )
+        context.update({
+            "page_title": "Parent phone numbers",
+            "asking": [
+                {"request": item, "candidates": services.request_candidates(item, students)}
+                for item in asking
+            ],
+            "unreachable": self._with_errors(services.unreachable(students), kwargs.get("errors", {})),
+            "can_edit": has_capability(self.request.user, Capability.EDIT_PARENT_PHONES),
+        })
+        return context
+
+    @staticmethod
+    def _with_errors(students, errors):
+        """Each child with what was typed and what was wrong, after a failed save."""
+        for student in students:
+            error = errors.get(student.pk) or {}
+            student.fix_typed = error.get("typed", student.parent_phone)
+            student.fix_error = error.get("message", "")
+        return students
+
+    def post(self, request):
+        if not has_capability(request.user, Capability.EDIT_PARENT_PHONES):
+            raise PermissionDenied
+        action = request.POST.get("action", "")
+        if action == "fix":
+            return self._fix(request)
+        number_request = NumberRequest.objects.filter(
+            pk=request.POST.get("request") or 0, status=NumberRequestStatus.OPEN
+        ).first()
+        if number_request is None:
+            messages.info(request, "Already done.")
+            return redirect("parent_app:phones")
+        if action == "dismiss":
+            number_request.status = NumberRequestStatus.DISMISSED
+            number_request.handled_by = request.user
+            number_request.handled_at = timezone.now()
+            number_request.save(update_fields=["status", "handled_by", "handled_at", "updated_at"])
+            messages.success(request, "Dismissed.")
+            return redirect("parent_app:phones")
+        if action == "save":
+            student = Student.objects.filter(
+                pk=request.POST.get("student") or 0, status=StudentStatus.ACTIVE
+            ).first()
+            if student is None:
+                raise PermissionDenied
+            services.save_requested_number(number_request, student, request.user)
+            messages.success(request, f"Saved for {student.full_name}.")
+            return redirect("parent_app:phones")
+        return redirect("parent_app:phones")
+
+    def _fix(self, request):
+        student = Student.objects.filter(
+            pk=request.POST.get("student") or 0, status=StudentStatus.ACTIVE
+        ).first()
+        if student is None:
+            raise PermissionDenied
+        typed = request.POST.get("phone", "").strip()[:20]
+        phone = services.usable_phone(typed)
+        if not phone:
+            return self.render_to_response(self.get_context_data(
+                errors={student.pk: {"typed": typed, "message": "Enter a mobile like 0803 123 4567."}}
+            ), status=400)
+        services.save_parent_phone(student, phone, field="parent_phone")
+        messages.success(request, f"Saved for {student.full_name}.")
+        return redirect("parent_app:phones")
 
 
 class PosterView(CapabilityRequiredMixin, TemplateView):

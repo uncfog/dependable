@@ -1074,7 +1074,8 @@ def who_owes(request, capabilities) -> dict:
 
 
 def home_tasks(request, capabilities) -> dict:
-    """The task cards under the term card: money waiting to be checked.
+    """The task cards under the term card: money waiting to be checked, and
+    parents asking for their number to be added (the parent app).
 
     Payments the school recorded and parents' reports are counted apart, because
     they are checked differently: a report is the parent's word, nothing more.
@@ -1102,6 +1103,18 @@ def home_tasks(request, capabilities) -> dict:
             "meta": "Reported by parents",
             "href": queue + "?from=parents",
         })
+    if "edit_parent_phones" in capabilities:
+        from apps.parents.models import NumberRequest, NumberRequestStatus
+
+        asking = NumberRequest.objects.filter(status=NumberRequestStatus.OPEN).count()
+        if asking:
+            tasks.append({
+                "title": f"{asking} parent{'s' if asking != 1 else ''} asking to be added",
+                "amount": None,
+                "meta": "Their number found no child",
+                "icon": "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2",
+                "href": reverse("parent_app:phones"),
+            })
     return {"tasks": tasks}
 
 

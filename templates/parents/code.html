@@ -33,6 +33,10 @@ Children already added on this visit are listed so the parent can carry on.
       </div>
       <p class="sc-err" id="e-find" role="alert">{{ error|default:'' }}</p>
       <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child</button>
+      {% if can_ask %}
+        {# Inside the form, which fills the screen: after it, this would sink to the bottom. #}
+        <a class="sc-pill sc-pill-outline" style="margin-top:10px" href="{% url 'parents:ask_number' school.slug %}" data-ask-number>Ask the school to add my number</a>
+      {% endif %}
     </form>
   {% else %}
     <h1 class="sc-h">{% if children %}Add another child{% else %}Enter your child's pay code{% endif %}</h1>
