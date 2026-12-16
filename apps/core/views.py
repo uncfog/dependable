@@ -23,7 +23,7 @@ flag that can lie.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import urlencode
 from decimal import Decimal
 
@@ -41,6 +41,7 @@ from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import NoReverseMatch, reverse, reverse_lazy
+from django.utils import timezone
 from django.views.generic import DetailView, FormView, TemplateView, UpdateView, View
 
 from apps.academics.models import Class, Subject
@@ -57,7 +58,6 @@ from .emails import send_password_changed_email, send_welcome_email
 from .files import IMAGE_TYPES, stream_stored_file
 from .finance import collection_summary, status_breakdown, with_outstanding
 from .forms import SchoolProfileForm, SchoolSignupForm
-from . import modules
 from .modules import BY_KEY, MODULES, state_for_school
 from .navigation import home_url_for, home_url_name
 from .permissions import Capability, CapabilityRequiredMixin, has_capability
@@ -1086,45 +1086,213 @@ def phone_home(request, status=None) -> dict:
         "owing_count": owing,
         "remind_href": remind_href if owing else None,
         "record_hub_href": permitted("payments:record"),
-        # The prototype's "Record a payment" (screen 9): the short form.
         "quick_record_href": reverse("payments:record") if "record_payments" in capabilities else None,
-        **still_owed(request, capabilities),
+        # Charge on POS shows only once card payments through SchoolCord exist.
+        "pos_charge_href": None,
+        **who_owes(request, capabilities),
         **term_heading(),
+        **home_for_role(request, capabilities),
     }
 
 
-#: How many children "See exactly what is still owed" lists before "See all".
-OWED_LIST_LENGTH = 20
+def home_for_role(request, capabilities) -> dict:
+    """What differs by role: an owner reads the week, staff work the tasks."""
+    is_owner = request.user.role == Role.SCHOOL_OWNER
+    context = {"tasks": []}
+    if is_owner:
+        context.update(owner_overview(request, capabilities))
+    if not is_owner or owner_records_payments(request.user):
+        context.update(home_tasks(request, capabilities))
+    return context
 
 
-def still_owed(request, capabilities) -> dict:
-    """The phone home's "See exactly what is still owed": who owes most, with each
-    child's pay code so the office can hand it out.
+#: How many children "Who still owes" lists before "See all".
+OWED_LIST_LENGTH = 10
+
+#: The tabs above "Who still owes", as (key, label, the student list's balance filter).
+WHO_TABS = (("owing", "Owing", "owes"), ("paid", "Paid", "paid"), ("all", "All", ""))
+
+
+def who_owes(request, capabilities) -> dict:
+    """The home's "Who still owes": a search, Owing / Paid / All with their counts,
+    and the first ten, biggest debt first.
 
     Through ``Student.objects``, which the tenant middleware scopes to this user's
-    school (and campus, for campus staff): nobody else's children can appear.
+    school (and campus, for campus staff): nobody else's children can appear. Pay
+    codes are not shown here (the review found a list of codes on the home screen
+    read as something to hand out); they are on Pay codes and each child's page.
     """
     if "view_students" not in capabilities:
-        return {"owed_rows": [], "owed_more": 0}
-    from apps.parents import services as parent_services
+        return {"owed_rows": [], "who_counts": None}
     from apps.students import overview
 
-    rows = [row for row in overview.rows_for(
+    rows = overview.rows_for(
         Student.objects.filter(status=StudentStatus.ACTIVE).select_related("school_class", "branch")
-    ) if row.owes]
-    rows.sort(key=lambda row: (-row.owed, row.student.last_name, row.student.first_name))
-    shown = rows[:OWED_LIST_LENGTH]
-    codes = {}
-    school_id = getattr(request.user, "school_id", None)
-    if shown and school_id and "parents" in modules.enabled_for_school(school_id):
-        codes = parent_services.pay_codes_for([row.student for row in shown])
-    return {
-        "owed_rows": [
-            {"student": row.student, "owed": row.owed, "pay_code": codes.get(row.student.pk, "")}
-            for row in shown
-        ],
-        "owed_more": max(len(rows) - len(shown), 0),
+    )
+    priced = [row for row in rows if row.position.is_priced or row.position.arrears]
+    counts = {
+        "owing": sum(1 for row in rows if row.owes),
+        "paid": sum(1 for row in priced if not row.owes),
+        "all": len(rows),
     }
+    tab = request.GET.get("who", "owing")
+    if tab not in counts:
+        tab = "owing"
+    query = " ".join(str(request.GET.get("who_q", "")).split())[:60]
+
+    if tab == "owing":
+        chosen = [row for row in rows if row.owes]
+    elif tab == "paid":
+        chosen = [row for row in priced if not row.owes]
+    else:
+        chosen = list(rows)
+    if query:
+        words = query.lower().split()
+
+        def matches(row):
+            student = row.student
+            text = " ".join([
+                student.first_name, student.last_name, student.other_names or "",
+                student.admission_number, student.parent_name or "",
+                student.school_class.display_name if student.school_class_id else "",
+            ]).lower()
+            return all(word in text for word in words)
+
+        chosen = [row for row in chosen if matches(row)]
+    chosen.sort(key=lambda row: (-row.owed, row.student.last_name, row.student.first_name))
+    shown = chosen[:OWED_LIST_LENGTH]
+
+    balance = dict((key, flt) for key, _label, flt in WHO_TABS)[tab]
+    params = {"status": StudentStatus.ACTIVE}
+    if balance:
+        params["balance"] = balance
+    if query:
+        params["q"] = query
+    see_all = reverse("students:student_list") + "?" + urlencode(params)
+    return {
+        "owed_rows": [{"student": row.student, "owed": row.owed} for row in shown],
+        "owed_more": max(len(chosen) - len(shown), 0),
+        "who_total": len(chosen),
+        "who_tab": tab,
+        "who_query": query,
+        "who_counts": counts,
+        "who_tabs": [
+            {"key": key, "label": label, "count": counts[key],
+             "href": "?" + urlencode({"who": key, **({"who_q": query} if query else {})})
+             + "#who-owes"}
+            for key, label, _flt in WHO_TABS
+        ],
+        "who_see_all": see_all,
+    }
+
+
+def home_tasks(request, capabilities) -> dict:
+    """The task cards under the term card: money waiting to be checked.
+
+    Payments the school recorded and parents' reports are counted apart, because
+    they are checked differently: a report is the parent's word, nothing more.
+    """
+    if "record_payments" not in capabilities:
+        return {"tasks": []}
+    from apps.payments.models import Payment, PaymentSource, PaymentStatus
+
+    pending = Payment.objects.filter(status=PaymentStatus.PENDING)
+    ours = pending.exclude(source=PaymentSource.PARENT).aggregate(n=Count("id"), total=Sum("amount"))
+    reports = pending.filter(source=PaymentSource.PARENT).aggregate(n=Count("id"), total=Sum("amount"))
+    queue = reverse("payments:pending")
+    tasks = []
+    if ours["n"]:
+        tasks.append({
+            "title": f"{ours['n']} payment{'s' if ours['n'] != 1 else ''} to check",
+            "amount": ours["total"] or ZERO,
+            "meta": "Find each one in the bank, then tap Found it.",
+            "href": queue + "?from=school",
+        })
+    if reports["n"]:
+        tasks.append({
+            "title": f"{reports['n']} parent report{'s' if reports['n'] != 1 else ''} waiting",
+            "amount": reports["total"] or ZERO,
+            "meta": "Parents say they paid. Check the bank before it counts.",
+            "href": queue + "?from=parents",
+        })
+    return {"tasks": tasks}
+
+
+def owner_overview(request, capabilities) -> dict:
+    """The owner's home: this week against last, what waits, and what happened.
+
+    "This week" is Monday to today, against the same days last week, confirmed
+    money only. Recent activity is read from the audit log, so it says who.
+    """
+    if "view_payments" not in capabilities:
+        return {}
+    from apps.audit.models import AuditEvent
+    from apps.payments.models import Payment, PaymentStatus
+
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    last_monday = monday - timedelta(days=7)
+    confirmed = Payment.objects.filter(status=PaymentStatus.CONFIRMED)
+    this_week = confirmed.filter(date_paid__gte=monday, date_paid__lte=today).aggregate(
+        total=Sum("amount"))["total"] or ZERO
+    last_week = confirmed.filter(
+        date_paid__gte=last_monday, date_paid__lte=last_monday + (today - monday)
+    ).aggregate(total=Sum("amount"))["total"] or ZERO
+    waiting = Payment.objects.filter(status=PaymentStatus.PENDING).aggregate(
+        n=Count("id"), total=Sum("amount"))
+
+    events = list(
+        AuditEvent.objects.filter(
+            Q(action__in=("payment.created", "payment.voided"))
+            | Q(action="school.changed", changes__has_any_keys=[
+                "bank_name", "bank_account_number", "bank_account_name", "bank_verified_at",
+            ])
+        ).order_by("-created_at", "-pk")[:5]
+    )
+    payment_ids = [int(e.target_id) for e in events if e.action.startswith("payment.") and e.target_id.isdigit()]
+    payments = {
+        p.pk: p for p in Payment.all_objects.filter(pk__in=payment_ids).select_related("student")
+    }
+    activity = []
+    for event in events:
+        who = event.actor_name or "SchoolCord"
+        if event.action == "school.changed":
+            verified = "bank_verified_at" in event.changes and len(event.changes) == 1
+            activity.append({
+                "title": "Bank account verified" if verified else "Bank account changed",
+                "who": who, "when": event.created_at, "amount": None, "tone": "bank",
+            })
+            continue
+        payment = payments.get(int(event.target_id)) if event.target_id.isdigit() else None
+        name = payment.student.full_name if payment else event.target_label
+        voided = event.action == "payment.voided"
+        activity.append({
+            "title": f"{'Voided' if voided else 'Recorded'} for {name}",
+            "who": who, "when": event.created_at,
+            "amount": payment.amount if payment else None,
+            "tone": "void" if voided else "paid",
+        })
+    return {
+        "owner_home": True,
+        "week_total": this_week,
+        "last_week_total": last_week,
+        "week_up": this_week >= last_week,
+        "waiting_count": waiting["n"],
+        "waiting_total": waiting["total"] or ZERO,
+        "activity": activity,
+    }
+
+
+def owner_records_payments(user) -> bool:
+    """An owner who takes money themselves gets the task cards too.
+
+    Small schools often have no bursar: the proprietor records and checks the
+    money. Anyone who recorded a payment in the last 90 days counts.
+    """
+    from apps.payments.models import Payment
+
+    since = timezone.now() - timedelta(days=90)
+    return Payment.objects.filter(recorded_by=user, created_at__gte=since).exists()
 
 
 def term_heading() -> dict:

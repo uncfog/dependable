@@ -48,7 +48,7 @@ from .forms import (
     student_from_picker,
 )
 from .models import (
-    Payment, PaymentStatus, PaymentTransaction, TransactionKind,
+    Payment, PaymentSource, PaymentStatus, PaymentTransaction, TransactionKind,
 )
 from .rows import TransactionRow
 
@@ -393,7 +393,8 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
     context_object_name = "payments"
 
     def get_queryset(self):
-        return (
+        # ?from= narrows the queue to the school's own entries or parents' reports.
+        queryset = (
             super()
             .get_queryset()
             .filter(status=PaymentStatus.PENDING)
@@ -401,6 +402,12 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
             # Oldest first: a queue is worked from the front.
             .order_by("date_paid", "id")
         )
+        wanted = self.request.GET.get("from")
+        if wanted == "parents":
+            queryset = queryset.filter(source=PaymentSource.PARENT)
+        elif wanted == "school":
+            queryset = queryset.exclude(source=PaymentSource.PARENT)
+        return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

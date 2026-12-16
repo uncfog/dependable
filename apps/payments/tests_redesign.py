@@ -132,7 +132,7 @@ class PhoneHomeTests(PaymentsTestCase):
         # The prototype's dashboard header replaced the hero card.
         self.assertContains(response, 'class="sc-dhead sc-home-head"')
         self.assertContains(response, "You see the whole term")
-        self.assertContains(response, "See exactly what is still owed")
+        self.assertContains(response, "Who still owes")
         self.assertContains(response, f'href="{reverse("payments:record")}">Record a payment')
         labels = [tile["label"] for tile in response.context["phone_actions"]]
         self.assertEqual(labels[0], "Students")
@@ -154,8 +154,9 @@ class PhoneHomeTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:bursar_dashboard"))
 
-        self.assertContains(response, "Today's to-dos")
-        self.assertContains(response, "Check 1 receipt")
+        # The to-dos card became a task card under the term card.
+        self.assertNotContains(response, "Today's to-dos")
+        self.assertContains(response, "1 payment to check")
 
     def test_owners_and_principals_get_it_too(self):
         for user, name in ((self.owner, "core:school_dashboard"),

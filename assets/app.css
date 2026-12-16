@@ -3903,6 +3903,15 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 
 /* --- Rows: to-dos, list cards, method rows -------------------------------- */
+/* The home's task cards: what waits to be checked, with its amount. */
+.task-card {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem;
+  padding: 0.875rem 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px;
+  background-color: var(--color-surface); color: var(--color-ink-900);
+}
+.task-card:hover { border-color: var(--color-ink-300); }
+/* A dot that states, not one that pulses: lists of past events. */
+.status-dot-still::after { display: none; }
 .todo-card { padding: 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px; background-color: var(--color-surface); }
 .todo-title { font-size: 1rem; font-weight: 700; color: var(--color-ink-900); }
 .todo-row { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
