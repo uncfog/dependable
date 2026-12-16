@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchoolCord app review and fixes</title>
+<meta name="claude:search" content="A design and product review of the SchoolCord school fee web app. Each problem found in the live code is shown with a screenshot of the current screen, what goes wrong for the school, and the fix, with clickable phone mockups of the redesigned record-payment, home and check-receipts screens. Navy and mint SchoolCord styling.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#142444;--mint:#82ddb1;--mint2:#75d0a3;--page:#f3f6fb;--line:#ced5e1;--soft:#e6ebf3;--grey:#58647b;--ok:#2fa56f;--red:#c4452f;--amber:#8a5a00}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--navy);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+button,input,select{font-family:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--navy);color:#fff;padding:44px 0 40px}
+.hero .wrap{padding-bottom:0}
+.hero small{color:var(--mint);font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:12px}
+.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-1.2px;font-weight:800;margin-top:10px;max-width:760px}
+.hero p{color:rgba(255,255,255,.8);font-size:17px;max-width:720px;margin-top:14px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.stats span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600}
+.stats b{color:var(--mint)}
+</style>
+<header class="hero"><div class="wrap">
+  <small>Review of the live code · uncfog/dependable · 16 Dec 2026</small>
+  <h1>What's hurting SchoolCord, and how to fix it</h1>
+  <p>I ran the app locally with the sample school (60 students, 47 payments) and used it on a phone as the bursar, the proprietor and a parent. The code is solid and careful. The problems are in what the screens let people do, and how much work they make for a busy office.</p>
+  <div class="stats"><span><b>2</b> put money at risk</span><span><b>6</b> cost staff time</span><span><b>4</b> hurt parent trust or sales</span></div>
+</div></header>
+
+<style>
+nav.toc{position:sticky;top:0;z-index:5;background:rgba(243,246,251,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--soft)}
+nav.toc .wrap{display:flex;gap:8px;overflow-x:auto;padding:12px 20px}
+nav.toc a{flex:0 0 auto;text-decoration:none;color:var(--navy);font-weight:700;font-size:14px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px}
+h2.sec{font-size:26px;letter-spacing:-.6px;font-weight:800;margin:44px 0 4px}
+p.secd{color:var(--grey);margin-bottom:6px}
+.f{background:#fff;border:1px solid var(--soft);border-radius:28px;padding:24px;margin-top:18px;display:grid;grid-template-columns:240px 1fr;gap:24px;align-items:start}
+.f.wide{grid-template-columns:240px 1fr 340px}
+@media (max-width:900px){.f.wide{grid-template-columns:240px 1fr}.f.wide .after{grid-column:1/-1;justify-self:center}}
+@media (max-width:640px){.f,.f.wide{grid-template-columns:1fr}.f .before{max-width:260px}}
+.before{position:relative}
+.before img{display:block;width:100%;border-radius:16px;border:1px solid var(--line);cursor:zoom-in}
+.before .lab,.after .lab{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;border-radius:999px;padding:4px 10px;margin-bottom:8px}
+.before .lab{background:#fde8e5;color:var(--red)}
+.after .lab{background:#e3f7ed;color:#1f7a52}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;font-size:14px;margin-right:8px;vertical-align:2px}
+.f h3{font-size:20px;line-height:1.25;letter-spacing:-.3px;font-weight:800}
+.sev{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;border-radius:999px;padding:3px 9px;margin-left:6px;vertical-align:3px}
+.sev.r{background:#fde8e5;color:var(--red)}.sev.a{background:#fff3d6;color:var(--amber)}.sev.b{background:var(--soft);color:var(--grey)}
+.f h4{font-size:13px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--grey);margin-top:16px}
+.f p,.f li{font-size:15.5px;margin-top:6px}
+.f ul{padding-left:20px}
+.f code{font-size:13px;background:var(--page);border-radius:6px;padding:1px 6px}
+.zoom{position:fixed;inset:0;background:rgba(10,18,36,.85);display:none;place-items:center;z-index:50;padding:20px;cursor:zoom-out}
+.zoom.on{display:grid}
+.zoom img{max-height:92vh;max-width:92vw;border-radius:16px}
+</style>
+<nav class="toc"><div class="wrap">
+  <a href="#money">Money at risk</a><a href="#time">Staff time</a><a href="#trust">Parents and sales</a><a href="#order">What to fix first</a>
+</div></nav>
+
+<!-- phone mockup shared styles -->
+<style>
+.phone{width:320px;height:640px;border-radius:38px;border:9px solid #0b1527;background:var(--page);overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(20,36,68,.25)}
+.ph{position:absolute;inset:0;overflow-y:auto;padding:0 16px 16px;display:flex;flex-direction:column}
+.ph>*{flex-shrink:0}
+.ph .tb{display:flex;align-items:center;justify-content:space-between;padding:18px 0 8px}
+.ph .bk{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--navy)}
+.ph h5{font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin-top:4px}
+.ph .ld{color:var(--grey);font-size:13.5px;margin-top:4px}
+.ph label{display:block;font-size:12.5px;font-weight:700;margin-top:12px}
+.ph input,.ph select{width:100%;height:46px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-size:15px;padding:0 14px;outline:none;margin-top:6px}
+.ph input:focus{border-color:var(--navy)}
+.ph .pill{display:flex;align-items:center;justify-content:center;width:100%;height:48px;border-radius:999px;border:0;font-weight:700;font-size:15px;cursor:pointer;margin-top:10px}
+.ph .mint{background:var(--mint);color:var(--navy)}
+.ph .navy{background:var(--navy);color:#fff}
+.ph .out{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.ph .pill:disabled{opacity:.4;cursor:default}
+.ph .card{background:#fff;border:1px solid var(--soft);border-radius:20px;padding:14px;margin-top:10px}
+.ph .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ph .chip{height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:13px;cursor:pointer}
+.ph .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ph .note{color:var(--grey);font-size:12.5px;margin-top:6px;line-height:1.45}
+.ph .err{color:var(--red);font-size:12.5px;margin-top:6px;min-height:0}
+.ph .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--soft);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--navy);text-align:left;cursor:pointer;font-size:14px}
+.ph .row:first-child{border-top:0}
+.ph .av{width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;flex:0 0 auto}
+.ph .row .nm{flex:1;min-width:0}
+.ph .row .nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .row .nm small{color:var(--grey);font-size:12px}
+.ph .amt{font-weight:800;font-size:14px;white-space:nowrap}
+.ph .tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;border-radius:999px;padding:3px 8px}
+.ph .tag.w{background:#fff3d6;color:var(--amber)}.ph .tag.g{background:#e3f7ed;color:#1f7a52}.ph .tag.r{background:#fde8e5;color:var(--red)}
+.ph .sticky{position:sticky;bottom:0;margin:auto -16px 0;padding:10px 16px 4px;background:linear-gradient(rgba(243,246,251,0),var(--page) 30%)}
+.ph .toast{position:absolute;left:14px;right:14px;top:14px;background:var(--navy);color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;opacity:0;transform:translateY(-8px);transition:.25s;pointer-events:none;z-index:3}
+.ph .toast.on{opacity:1;transform:none}
+.ph .scr{display:none}.ph .scr.on{display:flex;flex-direction:column;flex:1}
+.ph .scr>*{flex-shrink:0}
+.ph .resl{background:#fff;border:1.5px solid var(--line);border-radius:14px;margin-top:6px;overflow:hidden}
+.ph .resl button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:10px 12px;border:0;border-top:1px solid var(--soft);background:#fff;color:var(--navy);font-size:13.5px;text-align:left;cursor:pointer}
+.ph .resl button:first-child{border-top:0}
+.ph .chosen{display:flex;align-items:center;gap:10px;margin-top:6px;background:#fff;border:1.5px solid var(--navy);border-radius:14px;padding:10px 12px}
+.ph .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--soft);font-size:13.5px}
+.ph .kv:first-child{border-top:0}
+.ph .kv span{color:var(--grey)}
+.ph .warn{background:#fff3d6;border:1px solid #f1d58f;border-radius:14px;padding:10px 12px;font-size:12.5px;color:#6b4700;margin-top:10px;line-height:1.45}
+.ph .head{background:var(--navy);color:#fff;margin:0 -16px;padding:0 16px 16px;border-radius:0 0 24px 24px}
+.ph .bignum{font-size:28px;font-weight:800;letter-spacing:-.8px}
+.ph .bar{height:7px;border-radius:9px;background:rgba(255,255,255,.15);margin-top:8px;overflow:hidden}
+.ph .bar i{display:block;height:100%;background:var(--mint2);border-radius:9px}
+.ph .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ph .duo>div{background:rgba(255,255,255,.08);border-radius:14px;padding:8px 10px}
+.ph .duo small{display:block;opacity:.7;font-size:11px}
+.ph .duo b{font-size:15px}
+.ph .task{display:flex;align-items:center;gap:10px;background:#fff3d6;border:1px solid #f1d58f;border-radius:18px;padding:12px;margin-top:12px;cursor:pointer;width:100%;text-align:left;color:var(--navy)}
+.ph .task .ic{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;color:var(--amber)}
+.ph .tabs{display:flex;gap:6px;margin-top:10px}
+.ph .tabs button{height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:12.5px;cursor:pointer;color:var(--navy)}
+.ph .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+</style>
+
+<main class="wrap">
+
+<!-- ================= MONEY ================= -->
+<h2 class="sec" id="money">Money at risk</h2>
+<p class="secd">Fix these before the first real school uses the app. A wrong or doubled payment breaks a school's trust in the whole app.</p>
+
+<article class="f wide">
+  <div class="before"><span class="lab">Now</span><img src="img/quick.jpg" alt="Current quick Record a payment screen with a student already selected"></div>
+  <div>
+    <h3><span class="num">1</span>One tap can record the full balance for the wrong child<span class="sev r">Fix first</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>The quick screen (<code>/payments/quick/</code>) opens with a child <b>already picked</b>, the first one who owes, and their <b>whole balance already typed in</b>.</li>
+      <li>One press of "Record and update the balance" saves it as a <b>confirmed bank transfer</b>, with no bank reference and no second look.</li>
+      <li>Picking the right child means scrolling a dropdown of every student. With 600 students, people will pick the wrong one.</li>
+      <li>The repo already has a <code>report_wrong_child_risk</code> command, so this risk is known. This screen makes it more likely.</li>
+    </ul>
+    <h4>Fix</h4>
+    <ul>
+      <li>Nothing picked and nothing typed when the screen opens. Search by name, class, parent or admission number.</li>
+      <li>For a transfer or POS payment, ask for the bank reference (session ID). Then check for a duplicate (fix 2).</li>
+      <li>One confirm step that shows the child's name, class and amount in large type before it counts.</li>
+      <li><b>Family payments on the same screen.</b> After picking a child, SchoolCord suggests their brothers and sisters ("Add Musa Usman to this payment"), or you can add any child. With two or more children, the amount becomes the total the parent sent, and you choose how to share it (in proportion, oldest debt first, equally or custom), with each child's share shown live. Each child gets a receipt.</li>
+    </ul>
+  </div>
+  <div class="after"><span class="lab">Fixed · try it</span>
+    <div class="phone"><div class="ph" id="qr">
+      <div class="toast" id="qr-toast"></div>
+      <section class="scr on" id="qr-1">
+        <div class="tb"><span class="bk">‹</span><span class="tag w">Demo</span></div>
+        <h5>Record a payment</h5>
+        <label id="qr-slab">Student</label>
+        <div id="qr-pick"></div>
+        <div id="qr-sib"></div>
+        <label id="qr-alab">Amount (₦)</label>
+        <input id="qr-amt" inputmode="numeric" class="money" placeholder="Pick a student first" disabled oninput="qrSplit()">
+        <p class="note" id="qr-owed"></p>
+        <div id="qr-splitw" style="display:none">
+          <label>Share it</label>
+          <div class="chips" id="qr-sm"></div>
+          <div class="card" style="padding:4px 12px" id="qr-sp"></div>
+        </div>
+        <label>How was it paid?</label>
+        <div class="chips" id="qr-m"></div>
+        <div id="qr-refw"><label>Bank reference / session ID</label><input id="qr-ref" placeholder="e.g. 100004261216093512"></div>
+        <p class="err" id="qr-err"></p>
+        <div class="sticky"><button class="pill mint" onclick="qrNext()">Continue</button></div>
+      </section>
+      <section class="scr" id="qr-2">
+        <div class="tb"><span class="bk" onclick="qrShow('qr-1')">‹</span></div>
+        <h5>Check before it counts</h5>
+        <div id="qr-dup"></div>
+        <div class="card" style="text-align:center;padding:18px">
+          <div class="note" style="margin:0">Recording</div>
+          <div style="font-size:32px;font-weight:800;letter-spacing:-1px" id="qr-c-amt"></div>
+          <div class="note" style="margin:0">for</div>
+          <div style="font-size:19px;font-weight:800;margin-top:2px" id="qr-c-name"></div>
+          <div class="note" style="margin:0" id="qr-c-cls"></div>
+        </div>
+        <div class="card" id="qr-c-shares" style="padding:4px 12px;display:none"></div>
+        <div class="card"><div class="kv"><span>Paid by</span><b id="qr-c-m"></b></div><div class="kv"><span>Reference</span><b id="qr-c-ref"></b></div><div class="kv"><span>Balance after</span><b id="qr-c-bal"></b></div></div>
+        <div class="sticky"><button class="pill mint" id="qr-ok" onclick="qrSave()">Yes, record it</button><button class="pill out" onclick="qrShow('qr-1')">Change something</button></div>
+      </section>
+      <section class="scr" id="qr-3">
+        <div style="width:64px;height:64px;border-radius:50%;background:#e3f7ed;display:grid;place-items:center;margin:40px auto 0;font-size:28px;color:var(--ok)">✓</div>
+        <h5 style="text-align:center;margin-top:14px">Recorded</h5>
+        <p class="ld" style="text-align:center" id="qr-done"></p>
+        <div class="sticky"><button class="pill navy" onclick="qrReset()">Record another</button></div>
+      </section>
+    </div></div>
+    <p class="note" style="margin-top:8px;color:var(--grey);font-size:13px;max-width:320px">Try it: pick <b>Khadija Usman</b>. Her brother Musa is suggested, so tap him to share one transfer between them, and pick how to split it. Or record Khadija alone with Transfer and the reference <b>FT410648498840</b> to see the duplicate warning from fix 2.</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/hub.jpg" alt="Current record hub with five ways to record"></div>
+  <div>
+    <h3><span class="num">2</span>The same transfer can be counted twice, and there are three ways to record one<span class="sev r">Fix first</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>The duplicate check (<code>payments/duplicates.py</code>) only catches the same person pressing Record twice within 2 minutes. It doesn't catch the same bank reference recorded twice, or a transfer a parent already reported that a bursar then records again with the quick screen.</li>
+      <li>There are three record screens with different rules. The hub offers 5 options. The full form saves "for checking" unless a box is ticked. The quick form confirms straight away. Staff won't know which one counts, so one person checks and another doesn't.</li>
+    </ul>
+    <h4>Fix</h4>
+    <ul>
+      <li>Before saving, look for the same bank reference, or the same child, amount and date, among pending and confirmed payments. If one matches, show "This looks like a payment already recorded" with a link to it (try it in fix 1).</li>
+      <li>Have one record screen for everything: one child or several, cash, transfer or POS, with or without a slip. Student, amount, how it was paid, reference, then the confirm step. The hub, the full form, the quick form and the separate family form all become this one screen.</li>
+      <li>Use one rule everywhere. A transfer or POS payment counts once someone has checked it against the bank, and the confirm step is that check. Cash counts once its receipt is issued.</li>
+    </ul>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/reconciled.jpg" alt="Fee reconciled 53.3 percent tile"></div>
+  <div>
+    <h3><span class="num">3</span>"Fee reconciled 53.3%" means something else<span class="sev a">Quick fix</span></h3>
+    <h4>What goes wrong</h4>
+    <p>The figure is money collected divided by money expected (<code>core/views.py</code>, near line 1154). A proprietor reading "reconciled" will think 53% of payments have been checked against the bank, which is a different thing. That came from my earlier prototype, which had the same mistake.</p>
+    <h4>Fix</h4>
+    <p>Rename it "Collected". If you want a real reconciliation figure, show it separately: "2 payments not yet checked", which links to Pending receipts.</p>
+  </div>
+</article>
+
+<!-- ================= TIME ================= -->
+<h2 class="sec" id="time">Staff time</h2>
+<p class="secd">These don't lose money, but they make the bursar's day slower and the app easier to ignore.</p>
+
+<article class="f wide">
+  <div class="before"><span class="lab">Now</span><img src="img/home.jpg" alt="Current bursar home screen"></div>
+  <div>
+    <h3><span class="num">4</span>The home screen hides the day's work<span class="sev a">High</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>"2 payments waiting to be checked" is the most important job of the day, and it's a small underlined link inside the navy header.</li>
+      <li>There's no Record a payment button on the home screen.</li>
+      <li>Underneath is every child who owes, 37 rows and 2,800 pixels long, each showing a pay code the bursar doesn't need there. There's no search and no filter.</li>
+      <li>The proprietor gets the same screen, a bursar's work list, instead of a view of the whole school.</li>
+    </ul>
+    <h4>Fix</h4>
+    <ul>
+      <li>Put tasks at the top as cards ("2 payments to check"), then Record payment and Charge on POS.</li>
+      <li>Under that, "Who still owes" with search, Owing / Paid / All tabs and the biggest balances first. Show 10 and add a "See all" link. Drop the pay codes from these rows.</li>
+      <li>For the proprietor, show the term figures and this week's collections, and replace the task cards with "who recorded what".</li>
+    </ul>
+  </div>
+  <div class="after"><span class="lab">Fixed · try it</span>
+    <div class="phone"><div class="ph" id="hm">
+      <div class="head">
+        <div class="tb" style="padding-bottom:4px"><div><div style="font-size:11px;opacity:.7">Fulfilled Academy</div><b>First term</b></div><span class="tag w">Demo</span></div>
+        <div class="bignum">₦2,770,500</div>
+        <div style="font-size:12px;opacity:.75">collected of ₦5,202,000</div>
+        <div class="bar"><i style="width:53%"></i></div>
+        <div class="duo"><div><small>Still owed</small><b>₦2,431,500</b></div><div><small>Collected</small><b>53.3%</b></div></div>
+      </div>
+      <button class="task" onclick="pcGo()"><span class="ic">2</span><span style="flex:1"><b style="display:block;font-size:14px">2 payments to check</b><span class="note" style="margin:0">₦114,500 reported, not counted yet</span></span>›</button>
+      <div class="duo" style="margin-top:10px"><button class="pill mint" style="margin:0;height:44px;font-size:14px">Record payment</button><button class="pill out" style="margin:0;height:44px;font-size:14px">Charge on POS</button></div>
+      <b style="margin-top:16px;font-size:15px">Who still owes</b>
+      <input id="hm-q" placeholder="Search name or class" oninput="hmDraw()">
+      <div class="tabs" id="hm-t"></div>
+      <div class="card" style="padding:4px 12px" id="hm-l"></div>
+      <a class="note" style="text-align:center;margin-top:8px;font-weight:700;color:var(--navy)">See all 37 ›</a>
+    </div></div>
+  </div>
+</article>
+
+<article class="f wide">
+  <div class="before"><span class="lab">Now</span><img src="img/pending.jpg" alt="Current pending receipts screen"></div>
+  <div>
+    <h3><span class="num">5</span>Checking receipts takes a screen per payment<span class="sev a">High</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>An 8-line paragraph explains the page every time it opens.</li>
+      <li>Each payment card has 6 labelled lines and a 170-pixel empty "Receipt" box when no slip was attached. Two payments fill the whole phone screen.</li>
+      <li>There's no button for "I can't find this in the bank", so doubtful payments just sit there.</li>
+    </ul>
+    <h4>Fix</h4>
+    <ul>
+      <li>Shorten the explanation to one line, with a "How this works" link.</li>
+      <li>Make each card compact: amount, child, who paid, bank reference and date. Show the slip as a small thumbnail, or "No slip" if there isn't one.</li>
+      <li>Give each card three actions: Found it, Not in the bank and Details. "Not in the bank" asks for a reason and tells the parent.</li>
+    </ul>
+  </div>
+  <div class="after"><span class="lab">Fixed · try it</span>
+    <div class="phone"><div class="ph" id="pc">
+      <div class="toast" id="pc-toast"></div>
+      <div class="tb"><span class="bk">‹</span><span class="tag w">Demo</span></div>
+      <h5>Check payments</h5>
+      <p class="ld">Find each one in the school's bank account, then tap Found it. <a style="font-weight:700;color:var(--navy)">How this works</a></p>
+      <div id="pc-l"></div>
+    </div></div>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/toast.jpg" alt="Sign-in message covering the bottom menu, with a tour popup"></div>
+  <div>
+    <h3><span class="num">6</span>The first minute after sign-in is cluttered<span class="sev a">Medium</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>The "Signed in as…" message sits on top of the bottom menu, so the menu can't be tapped for a few seconds.</li>
+      <li>The welcome tour opens on phones too. It talks about "the sidebar", which phones don't have, and says "Six stops" while the counter shows "1 of 4" (<code>static/js/tour.js</code>).</li>
+    </ul>
+    <h4>Fix</h4>
+    <ul>
+      <li>Show messages at the top of the screen on phones.</li>
+      <li>Drop the "Signed in" message altogether, because the home screen already shows who you are.</li>
+      <li>On phones, either make a short tour that points at the bottom menu, or skip the tour. Fix the stop count.</li>
+    </ul>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/notifs.jpg" alt="Notifications page with 52 unread"></div>
+  <div>
+    <h3><span class="num">7</span>The bell gets so busy that staff stop reading it<span class="sev a">Medium</span></h3>
+    <h4>What goes wrong</h4>
+    <p>Every recorded payment notifies the other staff and the proprietor. The sample data gives the bursar 52 unread notifications. In a real school that's hundreds a term, so the important ones get lost: a bank account change, a voided payment, a parent waiting.</p>
+    <h4>Fix</h4>
+    <p>Only notify straight away when someone has to act: payments to check, voids, bank detail changes and a new school or staff member. Send one evening summary for the rest ("Today: 14 payments, ₦812,000"). The red badge then means "you have something to do".</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/paylist.jpg" alt="Payments list with cut-off names"></div>
+  <div>
+    <h3><span class="num">8</span>The payments list cuts off the details you need<span class="sev b">Low</span></h3>
+    <h4>What goes wrong</h4>
+    <p>On a phone, names and classes are cut short ("Khadija Usman · SS…", "Receipt R…"), so you can't tell SSS 1 from SSS 3, or find a receipt number. The status pill and amount use the space instead.</p>
+    <h4>Fix</h4>
+    <p>Use two lines per row: name and amount on top, class, method and receipt number underneath. Replace the status pill with a coloured dot plus a word ("Waiting" in amber). Group rows under date headings ("Today", "Yesterday") instead of repeating the date on every row.</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/fullform.jpg" alt="Full record payment form"></div>
+  <div>
+    <h3><span class="num">9</span>The full record form is long and starts with the wrong things<span class="sev b">Low</span></h3>
+    <h4>What goes wrong</h4>
+    <p>The full form shows a placeholder amount ("₦ 50000") that looks like a value already filled in. The date, "What it is for" and method come before the student's balance is shown. The confirm checkbox is at the very bottom, under the upload box, and unticked by default. Amounts have no commas anywhere, so 50000 and 500000 look alike.</p>
+    <h4>Fix</h4>
+    <p>Merge it into the single record screen from fix 2. Format every money field with commas as you type, and put the date and "What it is for" under "More details", already set to today and School fees.</p>
+  </div>
+</article>
+
+<!-- ================= TRUST ================= -->
+<h2 class="sec" id="trust">Parents and sales</h2>
+<p class="secd">These are what parents and new schools see.</p>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/pay.jpg" alt="Parent pay screen"></div>
+  <div>
+    <h3><span class="num">10</span>On the parent pay screen, "Add another child" gets in the way<span class="sev a">Medium</span></h3>
+    <h4>What goes wrong</h4>
+    <ul>
+      <li>A full-width "Add another child" button sits between the child and the amount, looking like the next step. Most parents have one child at the school.</li>
+      <li>The amount shows as "27500" with no commas.</li>
+      <li>The bank details come after the amount, but the parent needs them first, to open their bank app.</li>
+    </ul>
+    <h4>Fix</h4>
+    <p>Make "+ Pay for another child" a small text link under the child card. Format the amount with commas. Order the screen: who it's for, the school's bank details with Copy buttons, how much, your name and phone, then "I've made the transfer". (The redesigned SchoolCord prototype already uses this order.)</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/share.jpg" alt="Share with parents showing raw links"></div>
+  <div>
+    <h3><span class="num">11</span>"Share with parents" is two raw web addresses<span class="sev a">Medium</span></h3>
+    <h4>What goes wrong</h4>
+    <p>The way you get parents onto SchoolCord is this page, and it only shows two plain web addresses. There are no Copy buttons, no ready-made WhatsApp message and nothing to print. Most bursars won't take the next step.</p>
+    <h4>Fix</h4>
+    <p>Add a "Send to parents on WhatsApp" button that opens WhatsApp with a ready message: "You can now pay [child]'s school fees from home: [link]. Your child's pay code is on the fee slip." Add a Copy link button, and a printable poster with a QR code for the school gate and PTA meetings.</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/paycodes.jpg" alt="Pay codes table with codes split over two lines"></div>
+  <div>
+    <h3><span class="num">12</span>Printed pay codes split over two lines<span class="sev a">Quick fix</span></h3>
+    <h4>What goes wrong</h4>
+    <p>On the pay codes page, codes wrap as "CD-" and "YRE5KRZ" on separate lines. On a printed fee slip, a parent may type half a code, get "We couldn't find that code" and give up, or call the office.</p>
+    <h4>Fix</h4>
+    <p>Keep each code on one line (<code>white-space:nowrap</code>), in a clear fixed-width font, slightly larger, and drop the long admission number column on phones.</p>
+  </div>
+</article>
+
+<article class="f">
+  <div class="before"><span class="lab">Now</span><img src="img/signup.jpg" alt="Signup page in a different style"></div>
+  <div>
+    <h3><span class="num">13</span>Sign-up looks like a different product<span class="sev b">Low</span></h3>
+    <h4>What goes wrong</h4>
+    <p>The rest of the site uses the round white logo, mint pill buttons and navy. Sign-up has a different logo mark, a dark navy square button, green links and a dark-mode switch. A proprietor moving from the landing page to sign-up may wonder if they've left the site, just when they're deciding to trust you.</p>
+    <h4>Fix</h4>
+    <p>Use the same header, logo, mint buttons and link style as the landing page and "Add your school". Keep "Step 1 of 4", because the progress bar is good.</p>
+  </div>
+</article>
+
+<!-- ================= ORDER ================= -->
+<style>
+.order{background:var(--navy);color:#fff;border-radius:28px;padding:26px;margin-top:44px}
+.order h2{font-size:26px;font-weight:800;letter-spacing:-.6px}
+.order ol{margin-top:12px;padding-left:22px}
+.order li{margin-top:10px;font-size:16px}
+.order li b{color:var(--mint)}
+.order p{color:rgba(255,255,255,.75);margin-top:14px;font-size:14.5px}
+</style>
+<section class="order" id="order">
+  <h2>What to fix first</h2>
+  <ol>
+    <li><b>This week:</b> 1 and 2. Make one record screen with search, a required bank reference, a confirm step and a duplicate check. Also do the quick fixes 3 and 12.</li>
+    <li><b>Before onboarding Fulfilled Academy in January:</b> 4 (home screen), 5 (checking payments), 10 (parent pay screen) and 11 (share with parents). These decide whether the bursar keeps using SchoolCord.</li>
+    <li><b>After that:</b> 6, 7, 8, 9 and 13.</li>
+  </ol>
+  <p>I based this on the code at commit 7a85969 (15 Dec 2026), run locally with the repo's own sample data. The "after" phones on this page are design mockups, not the app's code.</p>
+</section>
+
+</main>
+<div class="zoom" id="zoom" onclick="this.classList.remove('on')"><img alt=""></div>
+
+<script>
+const fmt = n => n.toLocaleString('en-US');
+const $ = id => document.getElementById(id);
+const kids = [
+  {n:'Ememobong Essien', c:'SSS 1 Science', owed:117000, parent:'Mrs Essien'},
+  {n:'Tolulope Oshodi', c:'SSS 1 Science', owed:117000, parent:'Mr Oshodi'},
+  {n:'Khadija Usman', c:'SSS 3 Science', owed:117000, parent:'Fatima Usman', fam:'usman', old:2},
+  {n:'Chukwudi Ezeugo', c:'SSS 3 Science', owed:93500, parent:'Ngozi Ezeugo'},
+  {n:'Kanyinsola Ogunbiyi', c:'SSS 1 Science', owed:93500, parent:'Mr Ogunbiyi'},
+  {n:'Osaretin Igbinedion', c:'SSS 2 Arts', owed:89500, parent:'Grace Igbinedion'},
+  {n:'Abdulrahman Bashir', c:'JSS 2', owed:88000, parent:'Mr Bashir'},
+  {n:'Musa Usman', c:'JSS 1', owed:65000, parent:'Fatima Usman', fam:'usman', old:3},
+  {n:'Tobiloba Adeyemi', c:'KG 2', owed:27500, parent:'Mrs Adeyemi'},
+  {n:'Zainab Bello', c:'KG 2', owed:0, parent:'Mr Bello'},
+  {n:'Ifeoluwa Balogun', c:'KG 2', owed:0, parent:'Mrs Balogun'}
+];
+// payments already on record (pending + confirmed) for the duplicate check
+const onRecord = [
+  {ref:'FT410648498840', kid:'Khadija Usman', amt:58500, status:'waiting to be checked', when:'15 Dec'},
+  {ref:'FT919722870969', kid:'Folasade Odunsi', amt:56000, status:'waiting to be checked', when:'14 Dec'}
+];
+
+/* zoom */
+document.querySelectorAll('.before img').forEach(i => i.onclick = () => { const z = $('zoom'); z.querySelector('img').src = i.src; z.classList.add('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('zoom').classList.remove('on'); });
+document.addEventListener('input', e => { if (!e.target.classList.contains('money')) return; const d = e.target.value.replace(/[^0-9]/g,''); e.target.value = d ? fmt(+d) : ''; });
+
+function toast(id, m){ const t = $(id); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2400); }
+
+/* ---------- 1. record (one screen: one child or a family) ---------- */
+let qrSel = [], qrMethod = null, qrMode = 'prop', qrAdding = false, qrCustom = {};
+const MODES = {prop:'In proportion', oldest:'Oldest debt first', equal:'Equally', custom:'Custom'};
+function qrShow(id){ document.querySelectorAll('#qr .scr').forEach(s => s.classList.toggle('on', s.id === id)); $('qr').scrollTop = 0; }
+function owedSel(){ return qrSel.reduce((a,i) => a + kids[i].owed, 0); }
+function searchBox(onPick, exclude){
+  const wrap = document.createElement('div');
+  const inp = document.createElement('input'); inp.placeholder = 'Name, class, parent or admission no.';
+  const res = document.createElement('div'); res.className = 'resl'; res.style.display = 'none';
+  inp.oninput = () => {
+    const q = inp.value.toLowerCase().trim(); res.innerHTML = '';
+    if (!q){ res.style.display = 'none'; return; }
+    const hits = kids.map((k,i)=>({k,i})).filter(x => !exclude.includes(x.i) && (x.k.n + ' ' + x.k.c + ' ' + x.k.parent).toLowerCase().includes(q)).slice(0,5);
+    res.style.display = '';
+    if (!hits.length){ res.innerHTML = '<p class="note" style="padding:10px 12px;margin:0">No student matches.</p>'; return; }
+    hits.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span><span class="n"></span><br><small class="note"></small></span><b></b>'; b.querySelector('.n').textContent = x.k.n; b.querySelector('small').textContent = x.k.c + ' · ' + x.k.parent; b.querySelector('b').textContent = x.k.owed ? '₦' + fmt(x.k.owed) : 'Paid'; b.onclick = () => onPick(x.i); res.appendChild(b); });
+  };
+  wrap.appendChild(inp); wrap.appendChild(res); setTimeout(() => inp.focus(), 30);
+  return wrap;
+}
+function chosenCard(i){
+  const k = kids[i], c = document.createElement('div'); c.className = 'chosen';
+  c.innerHTML = '<div class="av"></div><div style="flex:1;min-width:0"><b style="display:block"></b><small class="note" style="margin:0"></small></div><button class="chip" type="button"></button>';
+  c.querySelector('.av').textContent = k.n[0]; c.querySelector('b').textContent = k.n;
+  c.querySelector('small').textContent = k.c + ' · ' + (k.owed ? 'owes ₦' + fmt(k.owed) : 'fully paid');
+  const b = c.querySelector('button'); b.textContent = qrSel.length > 1 ? 'Remove' : 'Change';
+  b.onclick = () => { qrSel = qrSel.filter(x => x !== i); delete qrCustom[i]; qrDraw(); };
+  return c;
+}
+function qrDraw(){
+  const box = $('qr-pick'); box.innerHTML = '';
+  const fam = qrSel.length > 1;
+  $('qr-slab').textContent = fam ? 'Children in this payment (' + qrSel.length + ')' : 'Student';
+  if (!qrSel.length){ box.appendChild(searchBox(i => { qrSel = [i]; qrDraw(); $('qr-amt').focus(); }, [])); }
+  else qrSel.forEach(i => box.appendChild(chosenCard(i)));
+  // siblings + add another child
+  const sib = $('qr-sib'); sib.innerHTML = '';
+  if (qrSel.length){
+    const fams = new Set(qrSel.map(i => kids[i].fam).filter(Boolean));
+    const sugg = kids.map((k,i)=>({k,i})).filter(x => x.k.fam && fams.has(x.k.fam) && !qrSel.includes(x.i) && x.k.owed);
+    sugg.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'task'; b.style.cssText = 'background:#fff;border:1.5px dashed var(--line);padding:9px 12px;margin-top:6px';
+      b.innerHTML = '<span class="ic" style="background:var(--page);color:var(--navy)">+</span><span style="flex:1"><b style="display:block;font-size:13.5px"></b><span class="note" style="margin:0"></span></span>';
+      b.querySelector('b').textContent = 'Add ' + x.k.n + ' to this payment'; b.querySelector('.note').textContent = 'Same family · ' + x.k.c + ' · owes ₦' + fmt(x.k.owed);
+      b.onclick = () => { qrSel.push(x.i); qrDraw(); }; sib.appendChild(b); });
+    if (qrAdding){ sib.appendChild(searchBox(i => { qrSel.push(i); qrAdding = false; qrDraw(); }, qrSel)); }
+    else { const a = document.createElement('button'); a.type = 'button'; a.className = 'chip'; a.style.marginTop = '8px'; a.textContent = '+ Another child in the same payment'; a.onclick = () => { qrAdding = true; qrDraw(); }; sib.appendChild(a); }
+  }
+  const amt = $('qr-amt');
+  amt.disabled = !qrSel.length;
+  amt.placeholder = qrSel.length ? (fam ? 'Total the parent sent' : 'Amount received') : 'Pick a student first';
+  $('qr-alab').textContent = fam ? 'Total received (₦)' : 'Amount (₦)';
+  $('qr-owed').textContent = !qrSel.length ? '' : fam ? 'Together they owe ₦' + fmt(owedSel()) + '. Type the whole amount the parent sent.' : (kids[qrSel[0]].owed ? 'Owes ₦' + fmt(kids[qrSel[0]].owed) + '. Type what actually arrived.' : 'This student has paid in full.');
+  $('qr-splitw').style.display = fam ? '' : 'none';
+  qrSplit();
+}
+function shares(amt){
+  const sel = qrSel.map(i => ({i, owed:kids[i].owed, old:kids[i].old || 0}));
+  const out = {}; sel.forEach(x => out[x.i] = 0);
+  if (qrMode === 'custom'){ sel.forEach(x => out[x.i] = qrCustom[x.i] || 0); return out; }
+  if (qrMode === 'prop'){
+    const tot = sel.reduce((a,x)=>a+x.owed,0) || 1; let left = amt;
+    sel.forEach(x => { out[x.i] = Math.floor(amt * x.owed / tot); left -= out[x.i]; });
+    sel.sort((a,b)=>b.owed-a.owed).forEach(x => { if (left > 0 && out[x.i] < x.owed){ out[x.i]++; left--; } });
+    return out;
+  }
+  if (qrMode === 'oldest'){ let left = amt; sel.sort((a,b)=>b.old-a.old).forEach(x => { const t = Math.min(left, x.owed); out[x.i] = t; left -= t; }); return out; }
+  let left = amt, open = sel.filter(x => x.owed > 0);
+  while (left > 0 && open.length){ const each = Math.max(1, Math.floor(left / open.length)); open.forEach(x => { const t = Math.min(each, x.owed - out[x.i], left); out[x.i] += t; left -= t; }); open = open.filter(x => out[x.i] < x.owed); if (each === 1 && left > 0 && !open.length) break; }
+  return out;
+}
+function qrSplit(){
+  if (qrSel.length < 2) return;
+  const sm = $('qr-sm'); sm.innerHTML = '';
+  Object.keys(MODES).forEach(m => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (qrMode === m ? ' on' : ''); b.textContent = MODES[m]; b.onclick = () => { qrMode = m; qrSplit(); }; sm.appendChild(b); });
+  const amt = parseInt($('qr-amt').value.replace(/[^0-9]/g,''),10) || 0, sh = shares(amt), sp = $('qr-sp'); sp.innerHTML = '';
+  qrSel.forEach(i => {
+    const k = kids[i], r = document.createElement('div'); r.className = 'kv'; r.style.alignItems = 'center';
+    r.innerHTML = '<span style="color:var(--navy)"><b style="display:block;font-size:13px"></b><small class="note" style="margin:0"></small></span>';
+    r.querySelector('b').textContent = k.n; r.querySelector('small').textContent = 'owes ₦' + fmt(k.owed);
+    if (qrMode === 'custom'){ const inp = document.createElement('input'); inp.className = 'money'; inp.inputMode = 'numeric'; inp.style.cssText = 'width:110px;height:38px;margin:0;font-size:14px'; inp.value = qrCustom[i] ? fmt(qrCustom[i]) : ''; inp.oninput = () => { qrCustom[i] = parseInt(inp.value.replace(/[^0-9]/g,''),10) || 0; const t = Object.values(qrCustom).reduce((a,b)=>a+b,0); $('qr-sum').textContent = 'Shared ₦' + fmt(t) + ' of ₦' + fmt(amt) + (t === amt ? ' ✓' : ''); }; r.appendChild(inp); }
+    else { const b = document.createElement('b'); b.textContent = '₦' + fmt(sh[i]); r.appendChild(b); }
+    sp.appendChild(r);
+  });
+  const t = Object.values(sh).reduce((a,b)=>a+b,0);
+  const f = document.createElement('p'); f.className = 'note'; f.id = 'qr-sum'; f.style.margin = '6px 0';
+  f.textContent = qrMode === 'custom' ? 'Shared ₦' + fmt(t) + ' of ₦' + fmt(amt) : 'Each child gets a receipt for their share.';
+  sp.appendChild(f);
+}
+function qrMethods(){
+  const box = $('qr-m'); box.innerHTML = '';
+  ['Transfer','POS','Cash'].forEach(m => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (qrMethod === m ? ' on' : ''); b.textContent = m; b.onclick = () => { qrMethod = m; qrMethods(); }; box.appendChild(b); });
+  $('qr-refw').style.display = qrMethod === 'Cash' ? 'none' : '';
+}
+function qrNext(){
+  const err = $('qr-err');
+  if (!qrSel.length){ err.textContent = 'Pick the student first.'; return; }
+  const owed = owedSel(), amt = parseInt($('qr-amt').value.replace(/[^0-9]/g,''),10) || 0;
+  if (!owed){ err.textContent = 'Nothing is owed for ' + (qrSel.length > 1 ? 'these children.' : 'this student.'); return; }
+  if (amt < 1 || amt > owed){ err.textContent = 'Enter an amount between ₦1 and ₦' + fmt(owed) + '.'; return; }
+  const sh = shares(amt);
+  if (qrSel.length > 1){
+    const t = Object.values(sh).reduce((a,b)=>a+b,0);
+    if (t !== amt){ err.textContent = 'The shares add up to ₦' + fmt(t) + '. They must add up to ₦' + fmt(amt) + '.'; return; }
+    const over = qrSel.find(i => sh[i] > kids[i].owed);
+    if (over !== undefined){ err.textContent = kids[over].n + ' only owes ₦' + fmt(kids[over].owed) + '.'; return; }
+  }
+  if (!qrMethod){ err.textContent = 'Choose how it was paid.'; return; }
+  const ref = $('qr-ref').value.trim().toUpperCase();
+  if (qrMethod !== 'Cash' && ref.length < 6){ err.textContent = 'Type the bank reference or session ID from the alert or slip.'; return; }
+  err.textContent = '';
+  const fam = qrSel.length > 1, k = kids[qrSel[0]];
+  $('qr-c-amt').textContent = '₦' + fmt(amt);
+  $('qr-c-name').textContent = fam ? qrSel.length + ' children' : k.n;
+  $('qr-c-cls').textContent = fam ? 'one payment, shared ' + MODES[qrMode].toLowerCase() : k.c;
+  const cs = $('qr-c-shares'); cs.style.display = fam ? '' : 'none'; cs.innerHTML = '';
+  if (fam) qrSel.forEach(i => { const r = document.createElement('div'); r.className = 'kv'; r.innerHTML = '<span></span><b></b>'; r.querySelector('span').textContent = kids[i].n + ' · after: ' + (kids[i].owed - sh[i] ? '₦' + fmt(kids[i].owed - sh[i]) : 'paid'); r.querySelector('b').textContent = '₦' + fmt(sh[i]); cs.appendChild(r); });
+  $('qr-c-m').textContent = qrMethod; $('qr-c-ref').textContent = qrMethod === 'Cash' ? 'Cash receipt' : ref;
+  $('qr-c-bal').textContent = fam ? '₦' + fmt(owed - amt) + ' (all children)' : (k.owed - amt ? '₦' + fmt(k.owed - amt) : 'Fully paid');
+  const dup = onRecord.find(p => qrMethod !== 'Cash' && p.ref === ref) || (!fam && onRecord.find(p => p.kid === k.n && p.amt === amt));
+  $('qr-dup').innerHTML = dup ? '<div class="warn"><b>This looks like a payment already on SchoolCord.</b><br>₦' + fmt(dup.amt) + ' for ' + dup.kid + ', ref ' + dup.ref + ', ' + dup.when + ', ' + dup.status + '. <a style="font-weight:800;color:#6b4700;text-decoration:underline">Open it</a> instead of recording it again.</div>' : '';
+  $('qr-ok').textContent = dup ? 'Record anyway' : 'Yes, record it';
+  qrShow('qr-2');
+}
+function qrSave(){ const fam = qrSel.length > 1; $('qr-done').textContent = $('qr-c-amt').textContent + (fam ? ' is shared between ' + qrSel.map(i => kids[i].n.split(' ')[0]).join(' and ') + ', with a receipt for each child.' : ' for ' + kids[qrSel[0]].n + ' is counted. The receipt is ready to print or send.'); qrShow('qr-3'); }
+function qrReset(){ qrSel = []; qrMethod = null; qrMode = 'prop'; qrAdding = false; qrCustom = {}; $('qr-amt').value = ''; $('qr-ref').value = ''; qrDraw(); qrMethods(); qrShow('qr-1'); }
+qrReset();
+
+/* ---------- 4. home ---------- */
+let hmTab = 'Owing';
+function hmDraw(){
+  const q = $('hm-q').value.toLowerCase().trim();
+  const c = {Owing: kids.filter(k=>k.owed).length, Paid: kids.filter(k=>!k.owed).length, All: kids.length};
+  const t = $('hm-t'); t.innerHTML = '';
+  Object.keys(c).forEach(k => { const b = document.createElement('button'); b.textContent = k + ' (' + c[k] + ')'; b.className = hmTab === k ? 'on' : ''; b.onclick = () => { hmTab = k; hmDraw(); }; t.appendChild(b); });
+  const l = $('hm-l'); l.innerHTML = '';
+  kids.filter(k => (hmTab === 'All' || (hmTab === 'Owing' ? k.owed : !k.owed)) && (!q || (k.n + ' ' + k.c).toLowerCase().includes(q))).sort((a,b)=>b.owed-a.owed).slice(0,6).forEach(k => {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = '<div class="av"></div><div class="nm"><b></b><small></small></div><div class="amt"></div>';
+    r.querySelector('.av').textContent = k.n[0]; r.querySelector('b').textContent = k.n; r.querySelector('small').textContent = k.c;
+    const a = r.querySelector('.amt'); a.textContent = k.owed ? '₦' + fmt(k.owed) : 'Paid'; if (!k.owed) a.style.color = 'var(--ok)';
+    l.appendChild(r);
+  });
+  if (!l.children.length) l.innerHTML = '<p class="note" style="padding:10px 0">No one here.</p>';
+}
+hmDraw();
+function pcGo(){ document.querySelector('#pc').closest('.f').scrollIntoView({behavior:'smooth', block:'center'}); }
+
+/* ---------- 5. pending ---------- */
+const pend = [
+  {amt:58500, kid:'Khadija Usman', cls:'SSS 3 Science', who:'Fatima Usman (parent)', ref:'FT410648498840', when:'15 Dec, bank transfer', slip:false},
+  {amt:56000, kid:'Folasade Odunsi', cls:'SSS 2 Arts', who:'a slip at the gate', ref:'FT919722870969', when:'14 Dec, bank transfer', slip:true}
+];
+function pcDraw(){
+  const l = $('pc-l'); l.innerHTML = '';
+  if (!pend.length){ l.innerHTML = '<div class="card" style="text-align:center"><b>All checked</b><p class="note">Nothing is waiting. New reports from parents will show here.</p></div>'; return; }
+  pend.forEach((p,i) => {
+    const c = document.createElement('div'); c.className = 'card';
+    c.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px;letter-spacing:-.4px">₦' + fmt(p.amt) + '</b><span class="tag ' + (p.slip ? 'g' : 'w') + '">' + (p.slip ? 'Slip attached' : 'No slip') + '</span></div>' +
+      '<div style="font-weight:700;margin-top:4px"></div><div class="note" style="margin:0"></div>' +
+      '<div class="kv" style="margin-top:6px"><span>Ref</span><b></b></div>' +
+      '<div class="duo" style="margin-top:8px"><button class="pill mint" style="margin:0;height:40px;font-size:13.5px">Found it</button><button class="pill out" style="margin:0;height:40px;font-size:13.5px">Not in bank</button></div>';
+    c.children[1].textContent = p.kid + ' · ' + p.cls;
+    c.children[2].textContent = 'From ' + p.who + ' · ' + p.when;
+    c.querySelector('.kv b').textContent = p.ref;
+    const [ok, no] = c.querySelectorAll('button');
+    ok.onclick = () => { pend.splice(i,1); toast('pc-toast', '₦' + fmt(p.amt) + ' for ' + p.kid + ' now counts.'); pcDraw(); };
+    no.onclick = () => { pend.splice(i,1); toast('pc-toast', 'Marked not found. We\'ll ask ' + p.who.split(' (')[0] + ' to send proof.'); pcDraw(); };
+    l.appendChild(c);
+  });
+}
+pcDraw();
+</script>
+</body>
+</html>
