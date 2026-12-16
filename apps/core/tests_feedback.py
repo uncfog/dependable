@@ -75,14 +75,17 @@ class FeedbackTestCase(TestCase):
 class SigningInAndOutTests(FeedbackTestCase):
     """The two actions that previously confirmed themselves with nothing."""
 
-    def test_a_successful_sign_in_says_who_you_are(self):
+    def test_a_successful_sign_in_greets_on_the_home_not_in_a_toast(self):
         response = self.client.post(
             reverse("login"),
             {"username": self.owner.username, "password": self.password},
             follow=True,
         )
-        self.assertEqual(toast_levels(response), ["success"])
-        self.assertIn("Signed in as", toast_text(response))
+        # The review: the greeting on the home says who is signed in; a toast
+        # saying it again covered the screen.
+        self.assertEqual(toast_levels(response), [])
+        self.assertNotIn("Signed in as", toast_text(response))
+        self.assertContains(response, "Hi, ")
 
     def test_a_failed_sign_in_says_so(self):
         response = self.client.post(
@@ -248,11 +251,10 @@ class ToastRenderingTests(FeedbackTestCase):
     """What actually reaches the browser."""
 
     def sign_in_response(self):
-        return self.client.post(
-            reverse("login"),
-            {"username": self.owner.username, "password": self.password},
-            follow=True,
-        )
+        """A page carrying a success toast. Signing out still says so; signing in
+        no longer does (the home's greeting does that job)."""
+        self.client.force_login(self.owner)
+        return self.client.post(reverse("logout"), follow=True)
 
     def test_the_category_is_a_class_and_a_word_not_only_a_colour(self):
         """WCAG 1.4.1: colour is never the only carrier of meaning."""

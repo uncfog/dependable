@@ -1144,9 +1144,6 @@
       padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
     }
 
-    .toast-region {
-      bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
-    }
 
     .row-actions {
       bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom)) !important;
@@ -2333,6 +2330,21 @@
   .toast.is-in {
     transform: translateY(0);
     opacity: 1;
+  }
+
+  /* On a phone, toasts drop from the top, under the header, where the eye
+     already is and where they cannot cover the bottom bar or a form's button
+     (the 16 Dec review). */
+  @media (max-width: 1023.98px) {
+    .toast-region {
+      top: calc(4rem + env(safe-area-inset-top));
+      bottom: auto;
+      flex-direction: column;
+      padding-top: 0.5rem;
+      padding-bottom: 0;
+    }
+    .toast { transform: translateY(-140%); }
+    .toast.is-in { transform: translateY(0); }
   }
 
   /* The icon. Never grows, never shrinks, always square.
@@ -4957,11 +4969,7 @@ h2.auth-title {
   .sc-auth-card .field-input { min-height: 3.25rem; border-radius: 14px; background-color: var(--color-surface); }
 }
 
-/* A page with a pinned button and no bottom bar (`no-bottom-nav`): its toasts
-   sit above the button rather than over it. */
-@media (max-width: 1023.98px) {
-  body:has(.no-bottom-nav) .toast-region { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
-}
+/* (Toasts on a phone now sit at the top, so a pinned button is never covered.) */
 
 /* --- Find a student: the class picker ------------------------------------ */
 .class-chip {

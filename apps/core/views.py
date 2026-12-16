@@ -188,14 +188,8 @@ class RoleAwareLoginView(LoginView):
         context["login_form"] = context["form"]
         return context
 
-    def form_valid(self, form):
-        response = super().form_valid(form)
-        # Greeting the person by name is the confirmation: it says the sign-in
-        # worked *and* which account it worked as, which matters at a school
-        # where one office computer is shared.
-        who = self.request.user.get_full_name() or self.request.user.username
-        messages.success(self.request, f"Signed in as {who}.")
-        return response
+    # No "Signed in as …" toast: the home screen's greeting already says who is
+    # signed in, and the toast covered it (the 16 Dec review).
 
     def form_invalid(self, form):
         # The attempt that just failed has been counted, so this also catches the
