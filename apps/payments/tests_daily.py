@@ -8,7 +8,6 @@ from decimal import Decimal
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.views import quick_access
 
 from .models import PaymentStatus
 from .tests import PaymentsTestCase
@@ -78,12 +77,9 @@ class DailyPaymentsTests(PaymentsTestCase):
     def test_signed_out_visitors_are_sent_to_sign_in(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
-    def test_the_overview_tile_is_daily_payments(self):
+    def test_the_payments_page_links_to_it(self):
+        # The home's Quick access tiles went (they repeated the sidebar), so the
+        # Payments page carries the way in, on a phone and a desk alike.
         self.client.force_login(self.bursar)
-        request = self.client.get(reverse("core:dashboard"), follow=True).wsgi_request
-        tiles = quick_access(request)
-        labels = [tile["label"] for tile in tiles]
-        self.assertIn("Daily payments", labels)
-        self.assertNotIn("Record payment", labels)
-        daily = next(tile for tile in tiles if tile["label"] == "Daily payments")
-        self.assertEqual(daily["href"], self.url)
+        response = self.client.get(reverse("payments:index"))
+        self.assertContains(response, f'href="{self.url}" class="pill-btn">By day')

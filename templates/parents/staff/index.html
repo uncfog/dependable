@@ -11,13 +11,12 @@ parents have reported that waits for a check, and the payment rule.
   <section class="page-hero" aria-label="Parent payments">
     <p class="page-hero-label">Reported by parents, waiting for a check</p>
     <p class="page-hero-figure">{{ waiting_total|naira }} <span class="text-base font-semibold text-panel-muted">&middot; {{ waiting_count }} payment{{ waiting_count|pluralize }}</span></p>
-    <p class="mt-1 text-[13px] text-panel-muted">Parents pick {{ school.name|default:"the school" }}, type their child's pay code from the fee slip, and transfer to your account with the code in the narration. No parent account or sign-in.</p>
   </section>
 
   {% if school and not school.has_bank_account %}
     <div class="card border-overdue/30 p-4" role="status">
       <p class="row-title">Parents can't pay yet</p>
-      <p class="row-meta">Add the account parents pay into. Until then the parent app shows your fees but no way to pay.</p>
+      <p class="row-meta">Add the account they pay into.</p>
       {% if can_set_account %}<a href="{% url 'core:payment_account' %}" class="btn btn-primary mt-3">Add the school account</a>{% endif %}
     </div>
   {% endif %}
@@ -28,7 +27,7 @@ parents have reported that waits for a check, and the payment rule.
     </span>
     <span class="min-w-0 flex-1">
       <span class="row-title">{% if waiting_count %}{{ waiting_count }} parent payment{{ waiting_count|pluralize }} to check{% else %}Nothing from parents to check{% endif %}</span>
-      <span class="row-meta">{% if waiting_count %}{{ waiting_total|naira }} reported. Find each in the school account, then confirm it in Pending receipts.{% else %}What parents report waits in Pending receipts.{% endif %}</span>
+      {% if waiting_count %}<span class="row-meta">In Pending receipts</span>{% endif %}
     </span>
     {% include "partials/_chevron.html" %}
   </a>
@@ -39,7 +38,7 @@ parents have reported that waits for a check, and the payment rule.
     </span>
     <span class="min-w-0 flex-1">
       <span class="row-title">Pay codes</span>
-      <span class="row-meta">Each child's code, by class. Print it on the fee slip: parents put it in the transfer narration.</span>
+      <span class="row-meta">By class, to print on fee slips</span>
     </span>
     {% include "partials/_chevron.html" %}
   </a>
@@ -47,7 +46,7 @@ parents have reported that waits for a check, and the payment rule.
   <section class="card p-4" aria-labelledby="share-heading">
     <h2 id="share-heading" class="card-heading">Share with parents</h2>
     {% if not site_address_set %}
-      <p class="note-banner mt-2 text-sm" role="status">The site's address is not set, so these links are incomplete. Ask whoever runs SchoolCord to set <span class="numeric">PUBLIC_BASE_URL</span>.</p>
+      <p class="note-banner mt-2 text-sm" role="status">These links aren't ready yet. Contact SchoolCord support.</p>
     {% endif %}
     <ul class="mt-2 space-y-4">
       {% for link in share_links %}
@@ -71,21 +70,21 @@ parents have reported that waits for a check, and the payment rule.
         </span>
         <span class="min-w-0 flex-1">
           <span class="row-title">Print a poster</span>
-          <span class="row-meta">An A4 poster with your link, a QR code to scan and three steps, for the school gate or the office.</span>
+          <span class="row-meta">A4, with a QR code</span>
         </span>
         {% include "partials/_chevron.html" %}
       </a>
     {% endif %}
   </section>
 
-  <section class="card p-4" aria-labelledby="rules-heading">
-    <h2 id="rules-heading" class="card-heading">Payment rules</h2>
+  <details class="card p-4">
+    <summary class="card-heading cursor-pointer">How parent payments are applied</summary>
     <ul class="mt-1 list-disc space-y-1.5 pl-5 text-sm text-ink-600">
       <li>Parents may pay part of what is owed, never more than the balance.</li>
       <li>A part payment settles earlier terms first, then this term's fees in the order they are listed on the class's fee structure. {% url 'fees:structure_list' as fees_url %}{% if fees_url in nav_hrefs %}<a href="{{ fees_url }}" class="font-semibold text-ink-900 underline">Change the order on Fees</a>.{% endif %}</li>
       <li>A part payment for brothers and sisters is shared in proportion to what each owes.</li>
       <li>Nothing counts until you find the transfer in the school account and confirm it.</li>
     </ul>
-  </section>
+  </details>
 </div>
 {% endblock %}

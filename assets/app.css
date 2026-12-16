@@ -5640,6 +5640,12 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-duo > div { background: rgb(255 255 255 / 0.08); border-radius: 18px; padding: 12px 14px; }
 .sc-duo small { display: block; color: rgb(255 255 255 / 0.7); font-size: 12.5px; }
 .sc-duo b { font-size: 18px; font-weight: 800; }
+/* The phone home's term card: what is still owed beside the share collected,
+   on one line under the bar, instead of two tiles that repeated the bar. */
+.sc-owed { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.sc-owed small { display: block; color: rgb(255 255 255 / 0.7); font-size: 12.5px; }
+.sc-owed b { font-size: 18px; font-weight: 800; }
+.sc-owed-pct { color: var(--color-mint); font-size: 14px; font-weight: 700; white-space: nowrap; }
 .sc-section-title { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; font-size: 18px; font-weight: 800; }
 .sc-section-title a { font-size: 14px; color: var(--sc-ink); }
 /* Inside the staff shell on a phone, the header runs edge to edge. */

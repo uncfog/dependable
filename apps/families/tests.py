@@ -190,16 +190,14 @@ class ScreenTests(FamilyTestCase):
             self.client.get(reverse("families:detail", args=[self.family.pk])), "Sade"
         )
 
-    def test_families_takes_outstandings_place_on_the_phone_home(self):
+    def test_families_is_in_all_services(self):
+        # The phone home's shortcut tiles went; every page, Families included,
+        # is one tap from Me in All services.
         self.client.force_login(self.bursar)
 
-        response = self.client.get(reverse("core:bursar_dashboard"))
+        response = self.client.get(reverse("core:services"))
 
-        labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertIn("Families", labels)
-        self.assertNotIn("Outstanding", labels)
-        services = [tile["label"] for tile in response.context["phone_services"]]
-        self.assertNotIn("Families", services)
+        self.assertContains(response, f'href="{reverse("families:list")}"')
 
     def test_the_profile_is_a_hub_like_the_students(self):
         self.client.force_login(self.owner)

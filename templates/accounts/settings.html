@@ -36,12 +36,7 @@
 
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">You</h2>
-      <p class="field-hint mt-0.5">
-        Your name appears in the sidebar, on the staff list, and on any report
-        you generate. Your role is
-        <span class="font-medium text-ink-900">{{ current_role_label }}</span>,
-        which only whoever manages staff can change.
-      </p>
+      <p class="field-hint mt-0.5">{{ current_role_label }}</p>
     </div>
 
     {% if profile_form.non_field_errors %}
@@ -74,9 +69,6 @@
 
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">Password</h2>
-      <p class="field-hint mt-0.5">
-        You will stay signed in on this device afterwards.
-      </p>
     </div>
 
     {% if password_form.non_field_errors %}
@@ -104,9 +96,7 @@
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">Email address</h2>
       <p class="field-hint mt-0.5">
-        Currently <span class="font-medium text-ink-900">{{ user.email|default:"not set" }}</span>.
-        You sign in with your email address or your username,
-        <span class="font-medium text-ink-900">{{ user.username }}</span>.
+        <span class="font-medium text-ink-900">{{ user.email|default:"Not set" }}</span>
       </p>
     </div>
 
@@ -189,8 +179,7 @@
         </form>
       {% else %}
         <p class="mt-1 text-sm text-ink-700">
-          You own {{ ownership.school.name }}. To hand it to someone else, we email them a
-          link; when they accept, they become the owner and your account changes as you choose.
+          You own {{ ownership.school.name }}.
         </p>
         <a href="{% url 'accounts:ownership_start' %}" class="btn btn-secondary btn-sm mt-3">Transfer ownership</a>
       {% endif %}

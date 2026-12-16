@@ -24,6 +24,8 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 - **Unlayered CSS beats Tailwind utilities.** The redesign section of `app.css` sits outside `@layer`, so a `display` it sets overrides `lg:hidden` on the same element. Any phone-only part given a `display` there must also be hidden again at the end of that section in the `@media (min-width: 1024px)` block. That block already covers `.bottom-nav`, `.greeting` and `.header-icon-btn.lg\:hidden`.
 - **Colour carries meaning.** Paid (green), partial (amber), unpaid (slate) and overdue (red) are fee states. Do not use them as decoration. Red is only ever an overdue or owing state.
 
+- **Don't explain the screen** (the owner's decision, 16 Dec). Labels and buttons carry the meaning. At most one short line on a screen, and only where a wrong tap costs money. Longer rules go behind a folded `<details>` ("How … works"). Never show a server setting's name (such as `PUBLIC_BASE_URL`) to a school.
+
 ## 2. Style: navy and mint
 
 | Token | Light | Dark | Use |
@@ -49,21 +51,21 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
   - Owner, principal, bursar: Home, Students, Fees (`fees:structure_list`), Reports, Me.
   - Platform owner: Home, Schools, Users, Students, Me.
   - Me (`core:me`) is the `ME` sentinel. Every role gets it, and it is lit on `core:me` and `core:services`. Short labels live in `BOTTOM_LABELS`.
-  - There is no "+" in the bar. Record Payment is the action on the home hero card.
+  - There is no "+" in the bar. Record a payment is the button under the home's term card.
 - `.form-cta` pages (`no-bottom-nav` in `shell_class`) hide the bar and pin a full-width `btn-full` pill button at the bottom.
 
 ## 4. Phone home: owner, principal, bursar, platform owner
 
-These are `dashboard_school.html`, `dashboard_branch.html` and `dashboard_bursar.html`, each including `core/_phone_home.html` (`lg:hidden`). Desktop keeps the band, the status tiles and Quick access. In order:
+These are `dashboard_school.html`, `dashboard_branch.html` and `dashboard_bursar.html`, each including `core/_phone_home.html` (`lg:hidden`). Desktop keeps the band, the status tiles, Recent payments and Waiting for you. In order:
 
 1. **Greeting**: an initial avatar, "Hi, {first name}" and a role chip. There are no profile photos yet.
-2. **Hero card** (`.hero-card`): "Collected this term" with an eye that hides the amounts, plus an outlined "Record Payment" pill linking to `payments:record`. Below that: the collected figure, "Outstanding", a mint progress bar, and "{n}% collected · {n} receipts to check". A darker footer, "Last transactions", shows two recent payments and a "See all" link.
-   - The eye is `data-amount-toggle` in `ui.js`. It toggles `amounts-hidden` on the nearest `[data-amounts]`, which swaps each `.amount-real` for its `.amount-mask`, and is remembered per device. Amounts show by default.
-3. **Action card**: up to four mint tiles (`.action-card` / `.action-tile` / `.action-icon`), from `PHONE_ACTIONS`: Students, Remind, Families, Receipts.
-4. **Service grid**: round tiles (`.service-card` / `.service-tile` / `.service-icon`) from `PHONE_SERVICES`, always ending in More, which links to `core:services`.
-5. **Task cards, Record a payment and Who still owes** (the 16 Dec review), right under the term card: "{n} payments to check" and "{n} parent reports waiting" with their amounts (`core.views.home_tasks`, linking to `payments:pending?from=school|parents`); the Record a payment button (Charge on POS only once it exists); then "Who still owes" (`who_owes`): a search, Owing / Paid / All with counts, the first ten biggest first and "See all N" to the filtered student list. No pay codes on the home. The owner gets "This week" against last week, "Waiting to be checked" and "Recent activity" from the audit log (`owner_overview`), and the task cards only if they recorded a payment in the last 90 days. The old "Today's to-dos" card is gone.
+2. **Term card** (`.sc-dhead.sc-home-head`): the school name, "{Term} · {session}" (named once), the collected figure, "collected of ₦X", a mint bar, then one row: "Still owed ₦X" and "{n}% collected" (`.sc-owed`). No payments-to-check link here: that is the task card's job.
+3. **Task cards, Record a payment and Who still owes**: "{n} payments to check" (meta "Recorded at the school") and "{n} parent reports waiting" (meta "Reported by parents") with their amounts (`core.views.home_tasks`, linking to `payments:pending?from=school|parents`); the Record a payment button (Charge on POS only once it exists); then "Who still owes" (`who_owes`): a search, Owing / Paid / All with counts, the first ten biggest first and "See all N" to the filtered student list. No pay codes on the home.
+4. **Owner**: "This week" against last week, with a "Waiting to be checked" row only when they get no task cards, and "Recent activity" from the audit log (`owner_overview`), one row per payment (a voided one shows once, as voided). The owner gets the task cards only if they recorded a payment in the last 90 days.
 
-Tiles come from `core.views.phone_home(request, status)`, which offers each one only where the sidebar would; `PHONE_GATES` maps a page with no sidebar row to the row it rides on. Keep `quick_access()` and `QUICK_ACCESS` working for desktop: tests call them.
+**Say each fact once** (16 Dec review of repeats, the owner's decision): no shortcut tiles on the phone home (the old action card and service grid repeated the bottom bar and All services) and no Quick access on the desktop home (it repeated the sidebar). Daily payments is reached from the Payments page's "By day" link. Recent payments leaves out pending payments for anyone who checks them, because Waiting for you lists them. The bursar's home has no setup card: its steps are the owner's.
+
+The home's data comes from `core.views.phone_home(request)`.
 
 The platform owner gets the greeting and the restyled cards, but no hero card.
 
@@ -90,7 +92,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on the Students screen.
 - **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
 - **Family profile** (`families:detail`): `families/_profile_phone.html`, laid out like the student profile: identity, navy card with what the children owe and Record family payment, tiles (Payments, Children, Add child, Edit), parent card, children rows (Remove for `manage_families`) and a payment history that merges family payments with each child's own (`FamilyDetailView` `history`). Desktop cards are `max-lg:hidden`; Add a child is shared.
-- **No Outstanding page** (the owner's decision): who owes is on the Students class list. `/payments/outstanding/` redirects there, and Families took its tile in the phone home's action card.
+- **No Outstanding page** (the owner's decision): who owes is on the Students class list. `/payments/outstanding/` redirects there.
 - **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
 - **Correcting a payment** (`payments:payment_update`, Pending receipts and Edit): the older form with the datalist picker and the balance panel.
 - **Promote a class** (`students:promote`, `manage_students`): pick a class, check the suggested next class (or Graduated), untick anyone repeating, confirm. The rules are in `apps/students/promotion.py`; don't bypass them:
