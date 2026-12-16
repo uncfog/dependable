@@ -39,7 +39,8 @@ class DashboardHeaderTests(PaymentsTestCase):
         self.assertIn("You see the whole term", html)
         self.assertIn("First term", html)
         self.assertIn("2025/2026 session", html)
-        self.assertIn("Fee reconciled", html)
+        self.assertIn("Collected", html)
+        self.assertNotIn("reconciled", html.lower())
         rows = response.context["owed_rows"]
         # Most owed first; Ada, who paid 20,000, is last of the JSS 1 children.
         self.assertEqual(rows[-1]["student"], self.ada)
@@ -60,11 +61,11 @@ class DashboardHeaderTests(PaymentsTestCase):
         rows = self.client.get(reverse("core:school_dashboard")).context["owed_rows"]
         self.assertIn(self.south_kid, [row["student"] for row in rows])
 
-    def test_reconciled_is_collected_over_expected(self):
+    def test_collected_is_collected_over_expected(self):
         self.pay(self.ada, "25000")
         self.client.force_login(self.bursar)
         context = self.client.get(reverse("core:bursar_dashboard")).context
         expected = context["expected_total"]
         self.assertEqual(
-            context["reconciled_percent"], round(D("25000") * 100 / expected, 1),
+            context["collected_percent"], round(D("25000") * 100 / expected, 1),
         )

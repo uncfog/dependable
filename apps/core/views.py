@@ -1148,11 +1148,10 @@ def overview_figures(request, terms, expected_total) -> dict:
         **summary,
         "has_current_term": bool(terms),
         "expected_total": expected_total,
+        # Collected over expected, to one place. "Collected" is what it is
+        # called everywhere: the review found "Fee reconciled" read as a
+        # promise that payments were matched against the bank.
         "collected_percent": (
-            min(int(collected * 100 / expected_total), 100) if expected_total else 0
-        ),
-        # The prototype's "Fee reconciled": collected over expected, to one place.
-        "reconciled_percent": (
             min(round(collected * 100 / expected_total, 1), Decimal("100.0"))
             if expected_total else Decimal("0.0")
         ),

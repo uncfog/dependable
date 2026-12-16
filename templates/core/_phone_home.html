@@ -23,10 +23,10 @@ this user's school and campus.
       <p class="sc-dhead-kicker">You see the whole term{% if term_session %} &middot; {{ term_session }} session{% endif %}</p>
       <p class="sc-big">{{ collected_total|naira }}</p>
       <p style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
-      <div class="sc-bar" role="img" aria-label="{{ collected_percent }}% of expected fees collected"><i style="width:{{ collected_percent }}%"></i></div>
+      <div class="sc-bar" role="img" aria-label="{{ collected_percent|floatformat:"-1" }}% of expected fees collected"><i style="width:{{ collected_percent|stringformat:"s" }}%"></i></div>
       <div class="sc-duo">
         <div><small>Still owed</small><b>{{ outstanding_total|naira }}</b></div>
-        <div><small>Fee reconciled</small><b>{{ reconciled_percent }}%</b></div>
+        <div><small>Collected</small><b>{{ collected_percent|floatformat:"-1" }}%</b></div>
       </div>
       {% if pending_count %}<p class="sc-dhead-kicker"><a href="{% url 'payments:pending' %}" style="color:inherit;text-decoration:underline">{{ pending_count }} payment{{ pending_count|pluralize }} waiting to be checked</a></p>{% endif %}
     </section>
