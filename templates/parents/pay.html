@@ -30,7 +30,7 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
         <div class="sc-bar" role="img" aria-label="{{ card.percent }}% paid"><i style="width:{{ card.percent }}%"></i></div>
         <div class="sc-split"><span>Paid {{ card.paid|naira }}</span><span>Total {{ card.total|naira }}</span></div>
         {% if card.pending %}<p class="sc-note">{{ card.pending|naira }} is waiting for the school to check.</p>{% endif %}
-        {% if family %}<p class="sc-note">Pay code <b class="numeric">{{ card.child.pay_code }}</b></p>{% endif %}
+        {% if family %}<p class="sc-note">Pay code <b class="pay-code">{{ card.child.pay_code }}</b></p>{% endif %}
         {% if card.lines %}
           <details class="sc-note">
             <summary style="cursor:pointer;font-weight:700">The fees, in the order they're paid</summary>

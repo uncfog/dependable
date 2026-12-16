@@ -21,13 +21,13 @@
     <section class="card p-4" aria-labelledby="codes-heading">
       <h2 id="codes-heading" class="card-heading">{{ chosen.display_name }}{% if chosen.branch %} &middot; {{ chosen.branch.name }}{% endif %}</h2>
       <table class="w-full text-sm" data-no-cards>
-        <thead><tr class="text-left text-xs text-ink-600"><th class="py-2 font-semibold">Student</th><th class="py-2 font-semibold">Admission no.</th><th class="py-2 text-right font-semibold">Pay code</th></tr></thead>
+        <thead><tr class="text-left text-xs text-ink-600"><th class="py-2 font-semibold">Student</th><th class="py-2 font-semibold max-sm:hidden print:table-cell">Admission no.</th><th class="py-2 text-right font-semibold">Pay code</th></tr></thead>
         <tbody>
           {% for row in rows %}
             <tr class="border-t border-ink-200">
-              <td class="py-2.5 font-semibold text-ink-900">{{ row.student.formal_name }}</td>
-              <td class="numeric py-2.5 text-ink-600">{{ row.student.admission_number }}</td>
-              <td class="numeric py-2.5 text-right font-bold tracking-wider text-ink-900">{{ row.code }}</td>
+              <td class="py-2.5 pr-3 font-semibold text-ink-900">{{ row.student.formal_name }}{% if row.student.admission_number %}<span class="block text-xs font-normal text-ink-600 sm:hidden" data-noprint>{{ row.student.admission_number }}</span>{% endif %}</td>
+              <td class="numeric py-2.5 pr-3 text-ink-600 max-sm:hidden print:table-cell">{{ row.student.admission_number }}</td>
+              <td class="py-2.5 text-right text-ink-900"><span class="pay-code">{{ row.code }}</span></td>
             </tr>
           {% endfor %}
         </tbody>

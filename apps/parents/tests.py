@@ -625,6 +625,30 @@ class StaffSideTests(ParentAppTestCase):
         self.assertNotContains(response, self.code_of(self.ejiro), status_code=response.status_code)
 
 
+class PayCodeDisplayTests(ParentAppTestCase):
+    """Fix 12: a pay code is one unbroken, monospaced piece wherever staff read it."""
+
+    def test_codes_use_the_pay_code_style_and_phones_drop_the_admission_column(self):
+        self.client.force_login(self.bursar)
+        code = self.code_of(self.ejiro)
+        response = self.client.get(reverse("parent_app:pay_codes") + f"?class={self.p4.pk}")
+        self.assertContains(response, f'<span class="pay-code">{code}</span>', html=False)
+        self.assertContains(response, 'max-sm:hidden print:table-cell">Admission no.')
+        profile = self.client.get(self.ejiro.get_absolute_url())
+        self.assertContains(profile, f'class="pay-code', count=2)
+
+    def test_the_print_rules_keep_codes_whole_and_hide_the_app_shell(self):
+        from pathlib import Path
+
+        from django.conf import settings as dj
+
+        css = (Path(dj.BASE_DIR) / "assets" / "app.css").read_text()
+        rule = css[css.index(".pay-code {"):]
+        self.assertIn("white-space: nowrap", rule[:400])
+        self.assertIn("var(--font-mono)", rule[:400])
+        self.assertIn("[data-noprint] { display: none !important; }", css)
+
+
 @override_settings(PUBLIC_BASE_URL="https://www.schoolcord.test")
 class ShareWithParentsTests(ParentAppTestCase):
     """/parent-app/: links on the site's real address, Copy, WhatsApp and a poster."""

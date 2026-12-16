@@ -5705,3 +5705,23 @@ a.sc-row, button.sc-row { cursor: pointer; }
   .poster { width: 210mm; min-height: 297mm; height: 297mm; margin: 0; overflow: hidden; }
   .poster-step-n { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Pay codes (16 Dec review, fix 12): one line, never broken at the hyphen,
+   monospaced so 0/O and 1/I read apart, a little larger than the text around. */
+.pay-code {
+  font-family: var(--font-mono); font-weight: 600; font-size: 1.08em;
+  letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Printing from the staff app (16 Dec review, fix 12). An A4 sheet is narrower
+   than lg, so without this the phone shell prints: the bottom bar, the header's
+   buttons, toasts. Unlayered, because the redesign's display rules are too. */
+@media print {
+  .bottom-nav, .toast-region, .live-banner, .alerts-sheet,
+  .app-header .header-icon-btn, .app-header [data-print], .app-header .btn,
+  [data-noprint] { display: none !important; }
+  .app-header { position: static; box-shadow: none; }
+  body, .app-content { background: #ffffff !important; }
+  .pay-code { color: #000000; }
+  tr, .card, .hero-card { break-inside: avoid; }
+}
