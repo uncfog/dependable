@@ -33,7 +33,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.core.forms import StyledFormMixin
+from apps.core.forms import MoneyField, MoneyInput, StyledFormMixin
 from apps.fees.models import Term
 from apps.students.models import Student, StudentStatus
 
@@ -247,6 +247,7 @@ class PaymentForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = Payment
+        field_classes = {"amount": MoneyField}
         fields = [
             "student",
             "amount",
@@ -258,10 +259,7 @@ class PaymentForm(StyledFormMixin, forms.ModelForm):
             "note",
         ]
         widgets = {
-            "amount": forms.NumberInput(
-                attrs={"step": "0.01", "min": "0.01", "inputmode": "decimal",
-                       "placeholder": "50000"}
-            ),
+            "amount": MoneyInput(),
             # A typed day, dd/mm/yyyy, the way Nigerian receipts print it. The
             # calendar button beside it (payment_form.html) fills this same text.
             "date_paid": forms.DateInput(

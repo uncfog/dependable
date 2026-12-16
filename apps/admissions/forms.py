@@ -30,7 +30,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.academics.models import Class, Level
-from apps.core.forms import StyledFormMixin
+from apps.core.forms import MoneyField, MoneyInput, StyledFormMixin
 from apps.schools.models import Branch
 from apps.students.models import Sex, Student
 from apps.students.validators import (
@@ -576,9 +576,10 @@ class AdmissionPaymentForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = AdmissionPayment
         fields = ["amount", "method", "status", "received_on", "reference", "note"]
+        field_classes = {"amount": MoneyField}
         widgets = {
             "received_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "amount": forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal"}),
+            "amount": MoneyInput(),
             "reference": forms.TextInput(
                 attrs={"placeholder": "Teller or transfer reference"}
             ),
@@ -879,10 +880,9 @@ class WalkInForm(StyledFormMixin, forms.Form):
     )
 
     # -- the money --
-    amount = forms.DecimalField(
+    amount = MoneyField(
         required=False, min_value=0, max_digits=12, decimal_places=2,
         label="Amount paid",
-        widget=forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal"}),
     )
     method = forms.ChoiceField(
         choices=AdmissionPaymentMethod.choices,

@@ -8,7 +8,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.core.forms import StyledFormMixin
+from apps.core.forms import MoneyField, MoneyInput, StyledFormMixin
 
 from . import allocation
 from .models import PaymentLabel, PaymentStatus, PaymentTransaction
@@ -16,13 +16,10 @@ from .models import PaymentLabel, PaymentStatus, PaymentTransaction
 MINIMUM = Decimal("0.01")
 
 
-def _money_input() -> forms.NumberInput:
+def _money_input() -> MoneyInput:
     # The class by hand: the mixin styles fields that exist when the form is built,
     # and the per-child boxes are added after that.
-    return forms.NumberInput(attrs={
-        "class": "field-input", "step": "0.01", "min": "0.01", "inputmode": "decimal",
-        "placeholder": "0",
-    })
+    return MoneyInput(attrs={"class": "field-input"})
 
 
 def fingerprint(txn: PaymentTransaction) -> str:
@@ -48,7 +45,7 @@ class ShareForm(StyledFormMixin, forms.Form):
         self.fields["seen"].initial = fingerprint(txn)
         self.children = children
         for row in children:
-            self.fields[self._name(row)] = forms.DecimalField(
+            self.fields[self._name(row)] = MoneyField(
                 label=row.student.full_name, required=False, max_digits=12, decimal_places=2,
                 min_value=MINIMUM, widget=_money_input(),
             )

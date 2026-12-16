@@ -226,10 +226,10 @@
   document.querySelectorAll('[data-share-form]').forEach(function (form) {
     var start = parseFloat(form.dataset.left);
     var out = form.querySelector('[data-left-after]');
-    var inputs = form.querySelectorAll('input[type="number"]');
+    var inputs = form.querySelectorAll('input[data-money]');
     var used = function () {
       var total = 0;
-      inputs.forEach(function (input) { total += parseFloat(input.value) || 0; });
+      inputs.forEach(function (input) { total += parseFloat(String(input.value).replace(/[\s,\u20A6]/g, '')) || 0; });
       return total;
     };
     var show = function () {
@@ -244,7 +244,7 @@
         var input = button.parentElement.querySelector('input');
         input.value = '';
         var fill = Math.min(parseFloat(button.dataset.fill), Math.max(start - used(), 0));
-        input.value = fill > 0 ? fill.toFixed(2) : '';
+        input.value = fill > 0 ? (window.SchoolCordMoney ? SchoolCordMoney.format(fill.toFixed(2)) : fill.toFixed(2)) : '';
         show();
       });
     });

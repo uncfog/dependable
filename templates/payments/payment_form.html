@@ -299,7 +299,7 @@
       }
       if (!position || !amount) return;
       var owes = parseFloat(position.getAttribute('data-owes')) || 0;
-      var paying = parseFloat(amount.value) || 0;
+      var paying = parseFloat(String(amount.value).replace(/[\s,\u20A6]/g, '')) || 0;
       position.querySelector('[data-this-payment]').textContent = paying ? '\u2212' + naira(paying) : '\u2014';
       position.querySelector('[data-owes-after]').textContent = paying ? naira(Math.max(owes - paying, 0)) : '\u2014';
     }
@@ -308,7 +308,7 @@
       var confirming = !!(confirm && confirm.checked);
       if (button) {
         // Confirming says what it records: "Record ₦45,000", as the redesign draws it.
-        var paying = amount ? parseFloat(amount.value) || 0 : 0;
+        var paying = amount ? parseFloat(String(amount.value).replace(/[\s,\u20A6]/g, '')) || 0 : 0;
         button.textContent = confirming && paying
           ? 'Record ' + naira(paying)
           : button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');

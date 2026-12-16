@@ -47,7 +47,7 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
 
     <div class="sc-field">
       <label for="p-amt">Amount to pay (&#8358;)</label>
-      <input class="sc-input" id="p-amt" name="amount" inputmode="numeric" value="{{ amount }}" autocomplete="off">
+      <input class="sc-input" id="p-amt" name="amount" inputmode="decimal" value="{{ amount }}" autocomplete="off" data-money placeholder="e.g. 50,000">
     </div>
     <p class="sc-note">Part payments are allowed. The school decides which fees are paid first.{% if family %} A part payment is shared in proportion to what each child owes.{% endif %}</p>
 

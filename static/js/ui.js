@@ -984,7 +984,8 @@
         Array.prototype.forEach.call(inputs, function (input) {
           var row = input.closest('[data-repeat-row]');
           if (row && row.classList.contains('is-removed')) return;
-          var value = parseFloat(input.value);
+          // Money inputs carry commas as typed (js/money.js): "50,000".
+          var value = parseFloat(String(input.value).replace(/[\s,\u20A6]/g, ''));
           if (!isNaN(value)) sum += value;
         });
         // Match the server-side `naira` filter: kobo only when there are any.
