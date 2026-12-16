@@ -5665,3 +5665,43 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-shell-col .sc-okring { margin-top: 12px; }
 /* The phone home's navy header runs edge to edge under the shell's header bar. */
 .sc-home-head { margin: -1.5rem -1rem 0; }
+
+/* Parent app share page (16 Dec review, fix 11): each link with Copy beside it. */
+.share-link + .share-link { border-top: 1px solid var(--color-ink-200); padding-top: 1rem; }
+.share-link-row { display: flex; align-items: center; gap: .5rem; }
+.share-link-url {
+  flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; font-size: .875rem;
+  color: var(--color-ink-900); background: var(--color-ink-50); border: 1px solid var(--color-ink-200);
+  border-radius: .75rem; padding: .6rem .75rem;
+}
+.share-link-copy { flex-shrink: 0; min-height: 2.75rem; }
+
+/* The A4 poster for parents. Always light: it is printed on white paper. */
+.poster-body { background: #f3f6fb; color: #0f2547; font-family: var(--font-sans); margin: 0; }
+.poster-tools { display: flex; justify-content: center; gap: .75rem; padding: 1rem; }
+.poster {
+  box-sizing: border-box; width: min(210mm, 100%); min-height: 297mm; margin: 0 auto 2rem;
+  padding: 18mm 16mm; background: #fff; color: #0f2547; text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+}
+.poster-school { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.poster-school-name { font-size: 1.35rem; font-weight: 800; margin: 0; }
+.poster-title { font-size: 2.6rem; line-height: 1.1; font-weight: 800; margin: 1.4rem 0 .4rem; letter-spacing: -.02em; }
+.poster-lead { font-size: 1.1rem; color: #55657d; margin: 0; }
+.poster-qr { width: 80mm; max-width: 75%; margin: 1.4rem auto .8rem; }
+.poster-qr svg { display: block; width: 100%; height: auto; }
+.poster-url { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; margin: 0; }
+.poster-steps { list-style: none; padding: 0; margin: 1.6rem 0 0; display: grid; gap: .9rem; text-align: left; width: 100%; max-width: 150mm; }
+.poster-steps li { display: flex; gap: .9rem; align-items: flex-start; font-size: 1.1rem; line-height: 1.4; }
+.poster-step-n {
+  flex-shrink: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px;
+  background: #0f2547; color: #fff; font-weight: 800;
+}
+.poster-foot { margin-top: auto; padding-top: 1.4rem; font-size: .95rem; color: #55657d; }
+@media print {
+  @page { size: A4; margin: 0; }
+  .poster-body { background: #fff; }
+  .poster-tools { display: none; }
+  .poster { width: 210mm; min-height: 297mm; height: 297mm; margin: 0; overflow: hidden; }
+  .poster-step-n { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

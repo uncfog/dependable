@@ -580,7 +580,12 @@ school switches it off.
   `ParentLink`, `ParentDevice`, `SignInCode` and `ParentAppSettings.split_rule` keep their
   data but nothing reads them any more.
 - **Staff side** (`/parent-app/`, every school role reads it): parent payments waiting to
-  be checked, pay codes by class for fee slips, the links to give parents.
+  be checked, pay codes by class for fee slips, the links to give parents. Each link has
+  Copy and "Send to parents on WhatsApp" (a `wa.me/?text=` link with the school's
+  message), and "Print a poster" (`/parent-app/poster/`) prints an A4 page with the
+  link, a QR code drawn on the server with `segno`, and three steps. The links are built
+  from `PUBLIC_BASE_URL`, never the request's host; without it the page says so and
+  offers no WhatsApp or poster.
 - **Limits.** Pay-code look-ups and reports are rate limited (`signin.py`). Parents are
   not messaged when a payment is confirmed: the receipt shows it when they open it again.
 

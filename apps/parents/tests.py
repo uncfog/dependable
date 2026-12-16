@@ -625,6 +625,61 @@ class StaffSideTests(ParentAppTestCase):
         self.assertNotContains(response, self.code_of(self.ejiro), status_code=response.status_code)
 
 
+@override_settings(PUBLIC_BASE_URL="https://www.schoolcord.test")
+class ShareWithParentsTests(ParentAppTestCase):
+    """/parent-app/: links on the site's real address, Copy, WhatsApp and a poster."""
+
+    def test_links_use_the_site_address_never_the_request_host(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"), HTTP_HOST="preview.up.railway.app")
+        school_link = "https://www.schoolcord.test" + reverse("parents:school", args=[self.school.slug])
+        self.assertContains(response, f'data-copy="{school_link}"')
+        self.assertContains(response, "https://www.schoolcord.test" + reverse("parents:find_school"))
+        self.assertNotContains(response, "railway.app")
+
+    def test_each_link_has_a_whatsapp_message(self):
+        from urllib.parse import parse_qs, urlparse
+
+        from . import staff_views
+
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"))
+        self.assertContains(response, "Send to parents on WhatsApp", count=2)
+        link = staff_views.share_links(self.school)[0]
+        self.assertTrue(link["whatsapp"].startswith("https://wa.me/?text="))
+        text = parse_qs(urlparse(link["whatsapp"]).query)["text"][0]
+        self.assertEqual(
+            text,
+            f"You can now pay {self.school.name}'s school fees from home: {link['url']}. "
+            "Your child's pay code is on the fee slip, or ask the school office.",
+        )
+
+    def test_the_poster_has_the_link_a_qr_code_and_three_steps(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:poster"))
+        self.assertContains(response, "Pay school fees from home")
+        self.assertContains(response, self.school.name)
+        self.assertContains(response, "www.schoolcord.test" + reverse("parents:school", args=[self.school.slug]))
+        self.assertContains(response, "<svg")
+        self.assertContains(response, 'class="poster-step-n"', count=3)
+        index = self.client.get(reverse("parent_app:index"))
+        self.assertContains(index, reverse("parent_app:poster"))
+
+    @override_settings(PUBLIC_BASE_URL="")
+    def test_without_a_site_address_it_says_so_and_offers_no_whatsapp(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"))
+        self.assertContains(response, "PUBLIC_BASE_URL")
+        self.assertNotContains(response, "wa.me")
+        self.assertNotContains(response, reverse("parent_app:poster"))
+        self.assertNotContains(self.client.get(reverse("parent_app:poster")), "<svg")
+
+    def test_staff_without_the_parent_app_cannot_print_the_poster(self):
+        SchoolModule.all_objects.filter(school=self.school).update(enabled=False)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("parent_app:poster")).status_code, 403)
+
+
 class NotInTheBankTests(ParentAppTestCase):
     """Pending receipts' "Not in the bank": the parent is told, with the reason."""
 

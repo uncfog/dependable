@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money static %}
+{% block extra_head %}<script src="{% static 'js/sc.js' %}" defer></script>{% endblock %}
 {% comment %}
 The school's side of the parent app. Where parents go, whether they can pay, what
 parents have reported that waits for a check, and the payment rule.
@@ -45,16 +46,36 @@ parents have reported that waits for a check, and the payment rule.
 
   <section class="card p-4" aria-labelledby="share-heading">
     <h2 id="share-heading" class="card-heading">Share with parents</h2>
-    <dl class="space-y-3 text-sm">
-      <div>
-        <dt class="row-meta mt-0">Pay school fees</dt>
-        <dd class="numeric break-all font-bold text-ink-900">{{ parents_url }}</dd>
-      </div>
-      <div>
-        <dt class="row-meta mt-0">Straight to typing a pay code</dt>
-        <dd class="numeric break-all font-bold text-ink-900">{{ paycode_url }}</dd>
-      </div>
-    </dl>
+    {% if not site_address_set %}
+      <p class="note-banner mt-2 text-sm" role="status">The site's address is not set, so these links are incomplete. Ask whoever runs SchoolCord to set <span class="numeric">PUBLIC_BASE_URL</span>.</p>
+    {% endif %}
+    <ul class="mt-2 space-y-4">
+      {% for link in share_links %}
+        <li class="share-link" data-share-link>
+          <p class="row-title">{{ link.label }}</p>
+          <p class="row-meta mt-0">{{ link.hint }}</p>
+          <div class="share-link-row mt-2">
+            <span class="numeric share-link-url">{{ link.url }}</span>
+            <button type="button" class="btn btn-secondary share-link-copy" data-copy="{{ link.url }}" aria-label="Copy the link: {{ link.label }}">Copy</button>
+          </div>
+          {% if site_address_set %}
+            <a href="{{ link.whatsapp }}" class="btn btn-primary mt-2 w-full sm:w-auto" target="_blank" rel="noopener">Send to parents on WhatsApp</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if site_address_set %}
+      <a href="{% url 'parent_app:poster' %}" class="method-row mt-4" target="_blank" rel="noopener">
+        <span class="tile-icon tile-icon-lg" aria-hidden="true">
+          <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3M7 14h10v7H7z"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title">Print a poster</span>
+          <span class="row-meta">An A4 poster with your link, a QR code to scan and three steps, for the school gate or the office.</span>
+        </span>
+        {% include "partials/_chevron.html" %}
+      </a>
+    {% endif %}
   </section>
 
   <section class="card p-4" aria-labelledby="rules-heading">
