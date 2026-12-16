@@ -1,200 +1,120 @@
 {% extends "base.html" %}
 {% load money %}
+{% comment %}
+Pending receipts: money someone says came in, waiting for a person to find it in
+the school's bank account. One line says what to do; each card is the amount, the
+child, who it came from and the slip, then Found it (the check-and-confirm form,
+with its "I checked" tick), Not in the bank (voids it with the reason, which the
+parent's receipt then shows) and Details. Nothing here counts toward a balance.
+{% endcomment %}
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ payments|length }} receipt{{ payments|length|pluralize }} waiting
-    {% if pending_total %}
-      &middot; <span class="numeric">{{ pending_total|naira }}</span> not yet counted
-    {% endif %}
+    {{ payments|length }} waiting
+    {% if pending_total %}&middot; <span class="numeric">{{ pending_total|naira }}</span> not yet counted{% endif %}
   </p>
 {% endblock %}
 
 {% block page_actions %}
-  <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm">
-    All payments
-  </a>
+  <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm">All payments</a>
   {% if can_record %}
-    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">
-      Record a payment
-    </a>
+    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
   {% if shared_pending %}
-    <a href="{% url 'payments:shared_list' %}" class="card mb-5 block border-partial/30 bg-partial-soft px-5 py-4 text-sm text-partial-strong">
+    <a href="{% url 'payments:shared_list' %}" class="card mb-4 block border-partial/30 bg-partial-soft px-4 py-3 text-sm text-partial-strong">
       {{ shared_pending }} family payment{{ shared_pending|pluralize }} waiting to be checked. <span class="font-medium underline">Open</span>
     </a>
   {% endif %}
 
-  {% comment %}
-  The queue is where a person checks each slip -- nothing in the system reads
-  the picture. Said plainly at the top, because the failure this guards against
-  is a confirm pressed without looking.
-  {% endcomment %}
-  <div class="card mb-5 px-4 py-3 text-sm text-ink-600">
-    <p class="font-semibold text-ink-900">
-      This is where receipts are checked by a person.
-    </p>
-    <p class="mt-1">
-      Nothing here counts toward a balance yet. For each one, open the slip and
-      check that the name or admission number on it is the student it is
-      recorded against, and that the amount matches. Correct anything that is
-      wrong, then confirm — you will be asked to tick that you checked it.
-    </p>
+  <div class="card mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
+    <p class="font-semibold text-ink-900">Find each one in the school's bank account, then tap Found it.</p>
+    <details class="text-sm text-ink-600">
+      <summary class="auth-link cursor-pointer">How this works</summary>
+      <p class="mt-2 max-w-prose">
+        These receipts are checked by a person: nothing reads the slip for you, and
+        nothing here counts toward a balance yet. Open the school's bank app, find a
+        payment with this amount and reference, and check the name on the slip is the
+        child it is recorded against. Found it lets you correct anything, then confirm,
+        with a tick to say you checked. If it is not there, Not in the bank turns it
+        down with your reason, and a parent who reported it sees that reason.
+      </p>
+    </details>
   </div>
 
+  {% if source_filter %}
+    <p class="mb-3 text-sm text-ink-600">
+      Showing {% if source_filter == "parents" %}parents' reports{% else %}payments the school recorded{% endif %} only.
+      <a class="auth-link" href="{% url 'payments:pending' %}">Show all</a>
+    </p>
+  {% endif %}
+
   {% if payments %}
-    <div class="space-y-4">
+    <div class="space-y-3">
       {% for payment in payments %}
-        <article class="card overflow-hidden">
-          <div class="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-
-            <div class="min-w-0">
+        {% with report=payment.parent_reports.all.0 %}
+        <article class="card p-4" id="payment-{{ payment.pk }}">
+          <div class="flex items-start gap-3">
+            <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="numeric text-2xl font-semibold text-brand-900">
-                  {{ payment.amount|naira }}
-                </span>
-                <span class="status-pill {{ payment.pill_class }}">
-                  {{ payment.get_status_display }}
-                </span>
-                <span class="chip">{{ payment.get_label_display }}</span>
-                {% if payment.source == "parent" %}<span class="chip">From the parent app</span>{% endif %}
+                <span class="numeric text-xl font-extrabold text-ink-900">{{ payment.amount|naira }}</span>
+                {% if payment.has_attachment %}<span class="chip">Slip attached</span>{% else %}<span class="chip">No slip</span>{% endif %}
               </div>
-
-              <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                <div>
-                  <dt class="text-xs font-semibold text-ink-500">
-                    Recorded against
-                  </dt>
-                  <dd class="mt-0.5 text-sm">
-                    <a href="{{ payment.student.get_absolute_url }}"
-                       class="font-medium text-brand-800 hover:underline">
-                      {{ payment.student.formal_name }}
-                    </a>
-                    <span class="text-ink-500">
-                      &middot; {{ payment.student.school_class.display_name }}
-                    </span>
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-xs font-semibold text-ink-500">
-                    Paid on
-                  </dt>
-                  <dd class="mt-0.5 text-sm text-ink-900">
-                    {{ payment.date_paid|date:"j F Y" }}
-                    <span class="text-ink-500">&middot; {{ payment.get_method_display }}</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-xs font-semibold text-ink-500">
-                    Reference
-                  </dt>
-                  <dd class="numeric mt-0.5 text-sm text-ink-900">
-                    {{ payment.reference|default:"—" }}
-                  </dd>
-                </div>
-                <div>
-                  <dt class="text-xs font-semibold text-ink-500">
-                    Held since
-                  </dt>
-                  <dd class="mt-0.5 text-sm text-ink-900">
-                    {{ payment.created_at|date:"j M Y" }}
-                  </dd>
-                </div>
-                {% if payment.note %}
-                  <div class="sm:col-span-2">
-                    <dt class="text-xs font-semibold text-ink-500">
-                      Note
-                    </dt>
-                    <dd class="mt-0.5 text-sm text-ink-700">{{ payment.note }}</dd>
-                  </div>
-                {% endif %}
-              </dl>
-
-              <div class="mt-4 flex flex-wrap gap-2">
-                {% if can_record %}
-                  <a href="{% url 'payments:payment_update' payment.pk %}"
-                     class="btn btn-primary text-sm">Check and confirm</a>
-                {% endif %}
-                <a href="{{ payment.get_absolute_url }}" class="btn btn-ghost text-sm">
-                  Details
-                </a>
-              </div>
-            </div>
-
-            {# The slip itself, next to the figures it has to agree with. #}
-            <div class="sm:border-l sm:border-ink-200 sm:pl-4">
-              <p class="text-xs font-semibold text-ink-500">
-                Receipt
+              <p class="mt-1 text-sm text-ink-900">
+                <a href="{{ payment.student.get_absolute_url }}" class="font-semibold hover:underline">{{ payment.student.full_name }}</a>
+                <span class="text-ink-600">&middot; {{ payment.student.school_class.display_name }}</span>
               </p>
-              {% if payment.has_attachment %}
-                {% if payment.attachment_is_pdf %}
-                  <a href="{{ payment.receipt_file_url }}" target="_blank" rel="noopener"
-                     class="mt-2 flex min-h-touch items-center gap-2 rounded-md
-                            border border-ink-200 bg-ink-50 px-3 text-sm
-                            text-brand-800 hover:bg-ink-100">
-                    <svg class="size-5" fill="none" viewBox="0 0 24 24"
-                         stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125
-                               1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25M9
-                               16.5v.75m3-3v3M15 12v5.25m-4.5-15H5.625c-.621 0-1.125.504-1.125
-                               1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0
-                               1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                    </svg>
-                    Open the PDF
-                  </a>
-                {% else %}
-                  <a href="{{ payment.receipt_file_url }}" target="_blank" rel="noopener">
-                    {% comment %}
-                    The one screen with a real lazy-loading case: a queue of
-                    uploaded receipts, one per pending payment. `data-src` is
-                    picked up by the IntersectionObserver in js/ui.js, which
-                    starts the fetch a screen and a half early and fades each
-                    in. The <noscript> twin means a blocked script costs
-                    nothing at all.
-                    {% endcomment %}
-                    <img data-src="{{ payment.receipt_file_url }}" loading="lazy"
-                         decoding="async" alt="Receipt for {{ payment.amount }}"
-                         class="mt-2 max-h-56 w-full rounded-md border border-ink-200
-                                object-contain">
-                    <noscript>
-                      <img src="{{ payment.receipt_file_url }}"
-                           alt="Receipt for {{ payment.amount }}"
-                           class="mt-2 max-h-56 w-full rounded-md border border-ink-200
-                                  object-contain">
-                    </noscript>
-                  </a>
-                {% endif %}
-              {% else %}
-                <p class="mt-2 text-sm text-ink-500">
-                  No slip attached — confirm from what the bursary was told.
-                </p>
-              {% endif %}
+              <p class="row-meta">
+                From {% if report %}{{ report.payer_name|default:"a parent" }} (parent app){% elif payment.recorded_by %}{{ payment.recorded_by.get_full_name|default:payment.recorded_by.username }}{% else %}the office{% endif %}
+                &middot; {{ payment.date_paid|date:"j M" }}, {{ payment.get_method_display|lower }}
+              </p>
+              <p class="row-meta">Reference <span class="numeric text-ink-900">{{ payment.reference|default:"none given" }}</span></p>
+              {% if payment.note %}<p class="row-meta mt-1">{{ payment.note }}</p>{% endif %}
             </div>
+            {% if payment.has_attachment %}
+              <a href="{{ payment.receipt_file_url }}" target="_blank" rel="noopener" class="slip-thumb" aria-label="Open the slip for {{ payment.amount|naira }}">
+                {% if payment.attachment_is_pdf %}
+                  <span class="text-xs font-bold text-ink-600">PDF</span>
+                {% else %}
+                  <span class="slip-thumb-label">Slip</span>
+                  <img data-src="{{ payment.receipt_file_url }}" loading="lazy" decoding="async" alt="">
+                  <noscript><img src="{{ payment.receipt_file_url }}" alt=""></noscript>
+                {% endif %}
+              </a>
+            {% endif %}
+          </div>
+
+          <div class="mt-3 flex flex-wrap gap-2">
+            {% if can_record %}
+              <a href="{% url 'payments:payment_update' payment.pk %}" class="btn btn-primary text-sm">Found it</a>
+              <details class="not-in-bank">
+                <summary class="btn btn-secondary text-sm">Not in the bank</summary>
+                <form method="post" action="{% url 'payments:not_in_bank' payment.pk %}" class="mt-2 space-y-2">
+                  {% csrf_token %}
+                  <label class="field-label" for="nib-{{ payment.pk }}">What did you find?</label>
+                  <input id="nib-{{ payment.pk }}" name="reason" class="field-input" maxlength="200" required placeholder="e.g. No transfer of this amount on {{ payment.date_paid|date:'j M' }}">
+                  <button type="submit" class="btn btn-secondary text-sm" data-loading-text="Saving…">Turn it down</button>
+                  {% if report %}<p class="row-meta">The parent's receipt will say the school couldn't find it, with your reason.</p>{% endif %}
+                </form>
+              </details>
+            {% endif %}
+            <a href="{{ payment.get_absolute_url }}" class="btn btn-ghost text-sm">Details</a>
           </div>
         </article>
+        {% endwith %}
       {% endfor %}
     </div>
-
   {% else %}
     <div class="card empty-state">
-      <p class="text-base font-medium text-ink-700">Nothing waiting</p>
+      <p class="text-base font-medium text-ink-700">Nothing waiting to be checked</p>
       <p class="mx-auto mt-1 max-w-md text-sm">
-        Every receipt that has come in has been checked and confirmed. Payments
-        recorded straight as confirmed at the bursary window never appear here.
+        When a parent reports a transfer, or someone saves a payment for checking later, it waits here until it is found in the bank.
       </p>
       <div class="mt-5 flex flex-wrap justify-center gap-2">
-        {% if can_record %}
-          <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">
-            Record a payment
-          </a>
-        {% endif %}
-        <a href="{% url 'payments:index' %}" class="btn btn-secondary text-sm">
-          All payments
-        </a>
+        {% if can_record %}<a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>{% endif %}
+        <a href="{% url 'payments:index' %}" class="btn btn-secondary text-sm">All payments</a>
       </div>
     </div>
   {% endif %}

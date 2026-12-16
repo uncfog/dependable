@@ -1401,7 +1401,7 @@ which keeps the history and stops the billing.
 | --- | --- |
 | `/payments/` | Branch-wide list, filterable by label, status, method and date, with confirmed and pending totals for the filter. |
 | `/payments/record/` | Record a payment for one child or several, checked on a second step before it is saved. `/payments/new/`, `/payments/quick/` and `/payments/family/record/` redirect here. |
-| `/payments/pending/` | The receipt queue: the slip alongside the figures it has to agree with. |
+| `/payments/pending/` | Pending receipts: find each one in the school's bank account, then Found it (check and confirm) or Not in the bank (voids the pending payment with the reason, which a parent's receipt shows). `?from=school` or `?from=parents` narrows it. |
 | `/payments/outstanding/` | Retired. Redirects to the Students screen, whose class list shows who owes. |
 | `/payments/<id>/` | One payment, its attachment, its trail, and the balance it moved. |
 | `/payments/<id>/receipt/` | A printable receipt with the running balance. |

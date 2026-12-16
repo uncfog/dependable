@@ -15,10 +15,13 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django import forms
 from django.apps import apps as django_apps
 from django.contrib import messages as flash
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.generic import (
     DetailView,
@@ -31,7 +34,9 @@ from django.views.generic import (
 
 from apps.audit.recording import history_for
 from apps.core.files import DOCUMENT_TYPES, stream_stored_file
+from apps.core.forms import StyledFormMixin
 from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
+from apps.core.templatetags.money import naira
 from apps.fees.models import Term
 from apps.students import fees
 from apps.students.models import Student, StudentStatus
@@ -398,7 +403,8 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
             super()
             .get_queryset()
             .filter(status=PaymentStatus.PENDING)
-            .select_related("student", "student__school_class", "term")
+            .select_related("student", "student__school_class", "term", "recorded_by")
+            .prefetch_related("parent_reports")
             # Oldest first: a queue is worked from the front.
             .order_by("date_paid", "id")
         )
@@ -418,6 +424,7 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
             context["shared_pending"] = (
                 shared.transactions().filter(status=PaymentStatus.PENDING).count()
             )
+        context["source_filter"] = self.request.GET.get("from") if self.request.GET.get("from") in ("school", "parents") else ""
         context["page_title"] = "Pending receipts"
         return context
 
@@ -816,3 +823,52 @@ def _announce(request, payment: Payment, *, recorded: bool, confirmed: bool = Fa
         request,
         f"{_naira(payment.amount)} {verb} for {name}. {balance_note}",
     )
+
+
+class NotInBankForm(StyledFormMixin, forms.Form):
+    reason = forms.CharField(
+        label="What did you find?",
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. No transfer of this amount on 14 Dec"}),
+    )
+
+
+class NotInBankView(RecordPaymentsMixin, View):
+    """Pending receipts' "Not in the bank": the money was looked for and is not there.
+
+    Only a payment still waiting to be checked: it has never counted, so voiding it
+    moves no balance, which is why whoever may confirm it may also turn it down.
+    A confirmed payment still needs void_payments and the full void screen. A
+    parent's report goes as a whole (it is one transfer), and their receipt then
+    says the school couldn't find it, with the reason. The void is in the audit
+    log like any other.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        payment = get_object_or_404(Payment.objects.select_related("student"), pk=pk)
+        form = NotInBankForm(request.POST)
+        if payment.status != PaymentStatus.PENDING:
+            flash.info(request, "That payment is no longer waiting to be checked.")
+            return HttpResponseRedirect(reverse("payments:pending"))
+        if not form.is_valid():
+            flash.error(request, "Say what you found in the bank, so the parent and the office know why.")
+            return HttpResponseRedirect(reverse("payments:pending") + f"#payment-{payment.pk}")
+        reason = form.cleaned_data["reason"]
+        with transaction.atomic():
+            txn = payment.transaction
+            if txn is not None and txn.kind == TransactionKind.FAMILY:
+                allocation.void_transaction(txn, actor=request.user, reason=reason)
+                gone = list(txn.shares())
+            else:
+                gone = [payment]
+                for report in payment.parent_reports.all():
+                    gone += list(report.payments.filter(status=PaymentStatus.PENDING).exclude(pk=payment.pk))
+                for row in gone:
+                    locked = Payment.objects.select_for_update().get(pk=row.pk)
+                    if locked.status == PaymentStatus.PENDING:
+                        locked.void(by=request.user, reason=reason)
+        total = sum((row.amount for row in gone), ZERO)
+        flash.success(request, f"{naira(total)} marked as not in the bank. It will not count.")
+        return HttpResponseRedirect(reverse("payments:pending"))

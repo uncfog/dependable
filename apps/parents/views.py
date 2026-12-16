@@ -394,7 +394,7 @@ def _joined(names) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def receipt_wording(*, status, names, amount, words, cleared) -> tuple[str, str]:
+def receipt_wording(*, status, names, amount, words, cleared, reason="") -> tuple[str, str]:
     """The receipt's title and line. Nothing reads as received until the school
     confirms it: a pending transfer says what will be true once it does.
 
@@ -402,6 +402,10 @@ def receipt_wording(*, status, names, amount, words, cleared) -> tuple[str, str]
     """
     who = _joined(names)
     if status == ParentPaymentStatus.VOID:
+        if reason:
+            return ("The school couldn't find this payment",
+                    f"The school couldn't find this payment: {reason}. "
+                    "Ask the school office about it, with the reference below.")
         return ("The school couldn't find this transfer",
                 "Ask the school office about it, with the reference below.")
     if cleared:
@@ -449,6 +453,7 @@ class ReceiptView(ParentPage):
             status=status, names=[p.student.full_name for p in payments],
             amount=report.amount, words=term_words(term),
             cleared=bool(rows) and all(row["left"] <= ZERO for row in rows),
+            reason=next((p.void_reason for p in payments if p.void_reason), ""),
         )
         return self.render(request, {
             "whatsapp_url": _whatsapp_share(report, payments),

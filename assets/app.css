@@ -3903,6 +3903,18 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 
 /* --- Rows: to-dos, list cards, method rows -------------------------------- */
+/* Pending receipts: the slip as a small thumbnail that opens the gated file. */
+.slip-thumb {
+  display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem;
+  overflow: hidden; border: 1px solid var(--color-ink-200); border-radius: 12px;
+  background-color: var(--color-ink-50);
+}
+.slip-thumb > * { grid-area: 1 / 1; }
+.slip-thumb img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.slip-thumb-label { font-size: 0.75rem; font-weight: 700; color: var(--color-ink-600); }
+.not-in-bank > summary { list-style: none; }
+.not-in-bank > summary::-webkit-details-marker { display: none; }
+.not-in-bank[open] { flex-basis: 100%; }
 /* The home's task cards: what waits to be checked, with its amount. */
 .task-card {
   display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem;

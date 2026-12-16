@@ -18,6 +18,7 @@ urlpatterns = [
     path("<int:pk>/recorded/", record_views.RecordedView.as_view(), name="recorded"),
     # Before the <int:pk> patterns, so these words are never read as ids.
     path("pending/", views.PendingQueueView.as_view(), name="pending"),
+    path("<int:pk>/not-in-bank/", views.NotInBankView.as_view(), name="not_in_bank"),
     path("daily/", views.DailyPaymentsView.as_view(), name="daily"),
     path("position/", views.StudentPositionView.as_view(), name="student_position"),
     path("students/search/", views.StudentSearchView.as_view(), name="student_search"),
