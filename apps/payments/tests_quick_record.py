@@ -38,10 +38,10 @@ class DashboardHeaderTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:bursar_dashboard"))
         html = response.content.decode()
-        self.assertIn("You see the whole term", html)
-        self.assertIn("First term", html)
-        self.assertIn("2025/2026 session", html)
-        self.assertIn("Collected", html)
+        # The term is named once, with its session: "First term · 2025/2026".
+        self.assertNotIn("You see the whole term", html)
+        self.assertIn("First term &middot; 2025/2026", html)
+        self.assertIn("% collected", html)
         self.assertNotIn("reconciled", html.lower())
         rows = response.context["owed_rows"]
         # Most owed first; Ada, who paid 20,000, is last of the JSS 1 children.

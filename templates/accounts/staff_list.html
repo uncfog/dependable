@@ -182,12 +182,7 @@ they recorded still carry their name.
   somebody else. See README, "Creating real accounts".
   {% endcomment %}
   {% if "manage_staff" in capabilities %}
-    <p class="mt-4 text-sm text-ink-600">
-      New accounts set their own password from the emailed link, so nobody else
-      ever knows it. Everyone changes their own name, email and password under
-      <a href="{% url 'accounts:settings' %}"
-         class="font-medium text-brand-700 hover:underline">Account settings</a>.
-    </p>
+    <p class="mt-4 text-sm text-ink-600">Invited staff set their own password.</p>
   {% endif %}
   {% if can_deactivate %}
     <p class="mt-2 text-sm text-ink-600">

@@ -96,6 +96,7 @@ const PAIRS = [
   ['mint-ink', 'ink-50', 4.5, 'mint link on the page ground (sign-in)'],
   ['mint-ink', 'mint-soft', 4.5, 'mint glyph on its soft tile'],
   ['mint', 'panel', 3.0, 'mint progress on the navy hero (non-text)'],
+  ['mint', 'panel', 4.5, 'mint text on the navy term card ("53% collected")'],
   ['lime', 'panel', 3.0, 'lime rail and accent on the blue band (non-text)'],
 
   // Payment status pills -- the soft/strong pair is the whole contract.

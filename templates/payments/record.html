@@ -254,7 +254,6 @@ still works.
       <div data-reference {% if form.method.value == "cash" %}hidden{% endif %}>
         <label for="{{ form.reference.id_for_label }}" class="field-label">{{ form.reference.label }}</label>
         {{ form.reference }}
-        <p class="field-hint">Needed for a transfer or POS, so a second entry of it is caught.</p>
         {% for error in form.reference.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       </div>
       <p class="field-hint" data-cash-note {% if form.method.value != "cash" %}hidden{% endif %}>Cash gets its own numbered receipt.</p>

@@ -125,7 +125,6 @@ See payments.views.DailyPaymentsView.
   {% else %}
     <div class="card empty-state">
       <p class="text-base font-medium text-ink-700">No payments {% if is_today %}yet today{% else %}on {{ day|date:"j F Y" }}{% endif %}</p>
-      <p class="mt-2 text-sm text-ink-500">Payments show here on the day they were paid, as soon as they are recorded.</p>
     </div>
   {% endif %}
 </div>

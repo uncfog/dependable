@@ -66,12 +66,12 @@ def share_links(school):
     if school:
         links.append({
             "label": f"Pay {school.name}'s fees",
-            "hint": "Opens your school's page, ready for a pay code.",
+            "hint": "Your school only",
             "url": site_link("parents:school", school.slug),
         })
     links.append({
         "label": "Pay school fees (any school)",
-        "hint": "Parents pick the school first.",
+        "hint": "Parents pick the school",
         "url": site_link("parents:find_school"),
     })
     for link in links:

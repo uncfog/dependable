@@ -601,7 +601,7 @@ class StaffSideTests(ParentAppTestCase):
     def test_the_bursar_reads_the_page_and_the_pay_codes(self):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("parent_app:index"))
-        self.assertContains(response, "Payment rules")
+        self.assertContains(response, "How parent payments are applied")
         self.assertContains(response, "in proportion to what each owes")
         response = self.client.get(reverse("parent_app:pay_codes"))
         self.assertContains(response, self.code_of(self.ejiro))
@@ -693,7 +693,9 @@ class ShareWithParentsTests(ParentAppTestCase):
     def test_without_a_site_address_it_says_so_and_offers_no_whatsapp(self):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("parent_app:index"))
-        self.assertContains(response, "PUBLIC_BASE_URL")
+        # Says so in the school's words, never the server setting's name.
+        self.assertContains(response, "These links aren't ready yet")
+        self.assertNotContains(response, "PUBLIC_BASE_URL")
         self.assertNotContains(response, "wa.me")
         self.assertNotContains(response, reverse("parent_app:poster"))
         self.assertNotContains(self.client.get(reverse("parent_app:poster")), "<svg")
