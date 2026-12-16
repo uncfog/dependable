@@ -60,6 +60,29 @@ from .rows import TransactionRow
 ZERO = Decimal("0")
 
 
+def day_heading(day, today) -> str:
+    """Today, Yesterday, or "Mon 14 Dec" (with the year when it is not this one)."""
+    if day == today:
+        return "Today"
+    if (today - day).days == 1:
+        return "Yesterday"
+    return day.strftime("%a %-d %b") + ("" if day.year == today.year else f" {day.year}")
+
+
+def by_day(rows) -> list[dict]:
+    """The phone list's rows under date headings, in the order they came."""
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    days: list[dict] = []
+    for row in rows:
+        day = row.txn.date_paid
+        if not days or days[-1]["date"] != day:
+            days.append({"date": day, "heading": day_heading(day, today), "rows": []})
+        days[-1]["rows"].append(row)
+    return days
+
+
 class ViewPaymentsMixin(CapabilityRequiredMixin):
     capability = Capability.VIEW_PAYMENTS
 
@@ -242,6 +265,7 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["rows"] = self.rows(context["transactions"])
+        context["days"] = by_day(context["rows"])
         # The children's rows behind the list, for anything that asks per child.
         context["payments"] = self._filtered()
         context["filter_form"] = self.get_filter_form()

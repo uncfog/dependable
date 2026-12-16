@@ -61,6 +61,43 @@ class TransactionRow:
     # What the template reads, the same whichever kind of row it is.
 
     @property
+    def name(self) -> str:
+        """The first line on a phone: the child (or the family), without the class."""
+        if self.payment is not None:
+            return self.payment.student.full_name
+        return self.title
+
+    @property
+    def meta(self) -> str:
+        """The second line on a phone, before the receipt number: class · method."""
+        parts = []
+        if self.payment is not None and self.payment.student.school_class_id:
+            parts.append(self.payment.student.school_class.display_name)
+        parts.append(self.txn.get_method_display())
+        return " · ".join(parts)
+
+    @property
+    def receipt(self) -> str:
+        """RCP-000048 or TXN-…, kept whole on one line."""
+        return self.number.removeprefix("Receipt ")
+
+    @property
+    def status_word(self) -> str:
+        """Waiting, Confirmed or Voided: the word beside the dot."""
+        return {
+            PaymentStatus.PENDING: "Waiting",
+            PaymentStatus.CONFIRMED: "Confirmed",
+            PaymentStatus.VOID: "Voided",
+        }.get(self.txn.status, self.txn.get_status_display())
+
+    @property
+    def dot_class(self) -> str:
+        return {
+            PaymentStatus.PENDING: "status-dot-partial",
+            PaymentStatus.CONFIRMED: "status-dot-paid",
+        }.get(self.txn.status, "")
+
+    @property
     def status(self) -> str:
         return self.txn.status
 

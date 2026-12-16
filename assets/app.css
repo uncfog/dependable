@@ -3915,6 +3915,18 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 
 /* --- Rows: to-dos, list cards, method rows -------------------------------- */
+/* Payments on a phone: two lines, nothing truncated, status as a dot and a word. */
+.pay-row {
+  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem;
+  min-height: 2.75rem; color: var(--color-ink-900);
+}
+.pay-row + .pay-row { border-top: 1px solid var(--color-ink-200); }
+.pay-row-top, .pay-row-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.pay-row .row-meta { overflow-wrap: anywhere; }
+.pay-status { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
+.pay-status-pending { color: var(--color-partial-strong); }
+.pay-status-confirmed { color: var(--color-paid-strong, var(--color-mint-ink)); }
+.pay-status-void { color: var(--color-ink-600); text-decoration: line-through; }
 /* Pending receipts: the slip as a small thumbnail that opens the gated file. */
 .slip-thumb {
   display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem;
