@@ -139,9 +139,9 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 
 ## 7. Sign-in and sign-up
 
-On a phone, sign-in and sign-up sit on the pale ground with no navy band, no shader and no card, as the redesign draws them. Each starts with `.auth-top`: a back arrow, the step label and a single sun/moon button (or Help, or Skip). The brand mark and the tagline sit on the page. From `lg` up the split panel stays (navy shader, form in its card), with the same form inside.
+Log in (`registration/login.html`), sign-up (`core/signup.html` + `core/_panel_signup.html`), Add your school and the landing page all use the sc-* page (`sc/base.html`): the pale phone column (centred on a dark desk from 700px up), a round white back button, the round white logo mark, mint pill buttons (`sc-pill sc-pill-mint`) and navy underlined links (`sc-link`). Public pages have no theme switch (16 Dec review, fix 13): they follow the device. The password-reset screens still use `_auth_base.html`.
 
-- **Sign-in** (`registration/_panel_login.html`): "Welcome back", then "Email or username", "Password" with a "Forgot password?" link, a full-width "Sign in" pill, and "New school? Register your school". It stays email/username plus password. There is no SMS code, no PIN, no keypad and no fingerprint: the owner chose to keep passwords.
+- **Sign-in** (`registration/login.html`): "Welcome back", then "Email or username", "Password" with a "Forgot password?" link, a full-width "Sign in" pill, and "New school? Register your school". It stays email/username plus password. There is no SMS code, no PIN, no keypad and no fingerprint: the owner chose to keep passwords.
 - **Sign-up** (`core/_panel_signup.html`) is one form and one POST, split into fieldsets that `initSignupSteps` in `ui.js` shows one at a time, with a stepper and "Step N of 4":
   1. Register your school: email and the required `accept_terms`.
   2. About your school:
@@ -157,7 +157,7 @@ On a phone, sign-in and sign-up sit on the pale ground with no navy band, no sha
   - `?welcome=1` draws the stepper and a Skip link, and sets `data-tour-hold` so the guided tour waits for the next page.
   - It is reached later from Me › School account. The same fields are in School settings and on the platform school page.
   - Town shows under the school name on receipts.
-- Keep both auth panels in the DOM and keep the `data-auth-*` hooks that `ui.js` (`initAuthSwitch`) uses. Both panels have a field named `password`, so scope selectors to `[data-signup-form]`.
+- Scope sign-up selectors to `[data-signup-form]`. The form's widgets keep StyledFormMixin's classes; `.sc-form` in app.css draws them as sc inputs.
 - Tests to keep green: `apps/core/tests_auth.py`, `tests_signup_steps.py`, `tests_responsive.py` (the sign-in page renders no bottom bar), and the e2e `SignupStepperTests`.
 
 ## 8. Desktop

@@ -1,0 +1,10 @@
+{% comment %}
+A Django form field on an sc-* screen: label, widget, hint and errors. The widget
+keeps StyledFormMixin's classes; `.sc-form` in app.css draws them as sc-input.
+{% endcomment %}
+<div class="sc-field">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% if field.help_text %}<p class="sc-note" style="margin-top:0">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="sc-err" style="margin-top:0">{{ error }}</p>{% endfor %}
+</div>

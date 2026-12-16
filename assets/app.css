@@ -5725,3 +5725,29 @@ a.sc-row, button.sc-row { cursor: pointer; }
   .pay-code { color: #000000; }
   tr, .card, .hero-card { break-inside: avoid; }
 }
+
+/* Sign-up on the sc-* page (16 Dec review, fix 13): the same look as Log in and
+   Add your school. The form's widgets keep StyledFormMixin's classes, so they
+   are drawn as sc-input here. */
+.sc-form { display: flex; flex-direction: column; flex: 1; }
+.sc-form .sc-top { padding-bottom: 6px; }
+.sc-steplabel { flex: 1; text-align: center; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--sc-grey); margin: 0; }
+.sc-top-spacer { width: var(--sc-icon-btn); flex: 0 0 auto; }
+.sc-stepper { margin-bottom: 18px; }
+.sc-stepper > i { background-color: var(--sc-line); }
+.sc-stepper > i.is-done { background-color: var(--sc-mint); }
+.sc-signup-brand { margin: 6px 0 10px; }
+.sc-signup-brand .sc-wm { font-size: 20px; }
+.sc-logo-ring { border: 1.5px solid var(--sc-line); }
+.sc-form .field-input {
+  width: 100%; height: var(--sc-h-input); border-radius: var(--sc-r-input);
+  background: var(--sc-surface); border: 1.5px solid var(--sc-line); color: var(--sc-ink);
+  font: inherit; font-size: 16px; font-weight: 500; padding: 0 18px; outline: none; box-shadow: none;
+}
+.sc-form .field-input::placeholder { color: var(--sc-placeholder); }
+.sc-form .field-input:focus { border-color: var(--sc-ink); }
+.sc-form .field-input[aria-invalid="true"] { border-color: var(--sc-err); }
+.sc-check { display: flex; align-items: flex-start; gap: 12px; margin-top: 18px; font-size: 15px; line-height: 1.45; color: var(--sc-ink); }
+.sc-check input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; accent-color: var(--sc-navy); }
+.sc-signup-cta { margin-top: 24px; }
+.sc-form .sc-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }

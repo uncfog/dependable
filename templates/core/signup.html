@@ -1,6 +1,11 @@
-{% extends "registration/_auth_switch.html" %}
+{% extends "sc/base.html" %}
 {% comment %}
-Create a school account. The sibling of registration/login.html -- same shell,
-same two panels, different one showing first.
+Create a school account. The same page as Log in and Add your school (sc/base.html):
+the pale column, the round white back button, mint pill buttons and navy links.
+16 Dec review, fix 13: it used to wear the older split auth panel, with its own
+logo tile, navy buttons and a dark-mode switch.
 {% endcomment %}
 {% block title %}Create your school account{% endblock %}
+{% block sc_screen %}
+  {% include "core/_panel_signup.html" %}
+{% endblock %}

@@ -556,12 +556,32 @@ class PlanBeforeOnboardingTests(TestCase):
         page = self.client.get(reverse("billing:checkout"))
         self.assertNotContains(page, "Continue to set up your school")
 
-    def test_the_sign_in_pages_wear_the_landing_look(self):
-        # Log in is the prototype's own screen now (see LoginScreenTests).
-        for url in (self.url, reverse("password_reset")):
+    def test_the_password_reset_pages_wear_the_landing_look(self):
+        # Log in and sign-up are the prototype's own screens now (LoginScreenTests,
+        # SignupLooksLikeAddYourSchoolTests).
+        body = self.client.get(reverse("password_reset")).content.decode()
+        self.assertIn("sc-auth", body)
+        self.assertIn("data-sc-wash", body)
+        self.assertIn("sc-auth-card", body)
+        self.assertIn("js/vendor/23rd/shader-gradient-vanilla.js", body)
+
+    def test_signup_looks_like_add_your_school(self):
+        """16 Dec review, fix 13: the same page as Log in and Add your school."""
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('class="sc-phone', body)
+        self.assertIn('class="sc-back"', body)
+        self.assertIn("sc-logo", body)
+        self.assertIn("sc-pill sc-pill-mint", body)
+        self.assertIn('class="sc-link"', body)
+        self.assertIn("Step 1 of 4", body)
+        self.assertIn("data-stepper-part", body)
+        self.assertNotIn("data-theme-toggle", body)
+        self.assertNotIn("auth-shell", body)
+
+    def test_public_pages_have_no_theme_switch(self):
+        for url in (self.url, reverse("password_reset"), reverse("core:privacy"),
+                    reverse("core:about"), reverse("core:landing"), reverse("leads:add_school"),
+                    reverse("login")):
             with self.subTest(url=url):
                 body = self.client.get(url).content.decode()
-                self.assertIn("sc-auth", body)
-                self.assertIn("data-sc-wash", body)
-                self.assertIn("sc-auth-card", body)
-                self.assertIn("js/vendor/23rd/shader-gradient-vanilla.js", body)
+                self.assertNotIn("theme-toggle", body)

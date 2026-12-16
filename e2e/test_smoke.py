@@ -590,7 +590,7 @@ class SignupStepperTests(BrowserTestCase):
         self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
         form.locator('[name="school_name"]').fill("Stepper Academy")
         form.locator('[name="full_name"]').fill("Ada Stepper")
-        page.locator('label.choice-chip-fill:has-text("Primary")').click()
+        page.locator('[data-signup-step="2"] label.sc-chip:has-text("Primary")').click()
         page.locator('[data-signup-step="2"] [data-signup-next]').click()
 
         form.locator('[name="password"]').fill("a-long-and-unusual-passphrase-42")
