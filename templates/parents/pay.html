@@ -1,7 +1,10 @@
 {% extends "sc/base.html" %}
 {% load money %}
 {% comment %}
-Pay (prototype screen 4). One card per child whose code was typed: what is due,
+Pay (prototype screen 4), in the order the 16 Dec review asked for: the child's
+card, "+ Pay for another child", the school's account with Copy buttons, "How
+much are you paying?", name and phone, an optional screenshot, then "I've made
+the transfer", which stays at the bottom of the screen. One card per child whose code was typed: what is due,
 paid of total, and the fees in the order the school has them paid. One amount
 for all; a part payment for several children is shared in proportion to what
 each owes (services.plan_shares). The school's real bank details, the code for
@@ -42,22 +45,23 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
     {% endfor %}
 
     {% if not max_children %}
-      <button class="sc-pill sc-pill-outline" style="margin-top:14px" type="submit" name="action" value="add" formnovalidate>Add another child</button>
+      <p style="margin-top:10px"><button class="sc-linkbtn" type="submit" name="action" value="add" formnovalidate>+ Pay for another child</button></p>
     {% endif %}
 
-    <div class="sc-field">
-      <label for="p-amt">Amount to pay (&#8358;)</label>
-      <input class="sc-input" id="p-amt" name="amount" inputmode="decimal" value="{{ amount }}" autocomplete="off" data-money placeholder="e.g. 50,000">
-    </div>
-    <p class="sc-note">Part payments are allowed. The school decides which fees are paid first.{% if family %} A part payment is shared in proportion to what each child owes.{% endif %}</p>
-
+    <h2 class="sc-section-title">Transfer to the school's account</h2>
     <div class="sc-card">
       <div class="sc-kv"><span>Account name</span><b>{{ school.bank_account_name|default:school.name }}</b></div>
       <div class="sc-kv"><span>Bank</span><b>{{ school.bank_name }}</b></div>
       <div class="sc-kv"><span>Account no.</span><b class="sc-copy"><span class="numeric">{{ school.bank_account_number }}</span> <button class="sc-mini" type="button" data-copy="{{ school.bank_account_number }}">Copy</button></b></div>
-      <div class="sc-kv"><span>{% if narration.kind == 'reference' %}Reference{% else %}Pay code{% endif %}</span><b class="sc-copy"><span class="numeric">{{ narration.text }}</span> <button class="sc-mini" type="button" data-copy="{{ narration.text }}">Copy</button></b></div>
+      <div class="sc-kv"><span>Narration</span><b class="sc-copy"><span class="numeric">{{ narration.text }}</span> <button class="sc-mini" type="button" data-copy="{{ narration.text }}">Copy</button></b></div>
     </div>
-    <p class="sc-note">Transfer from any bank and put the {% if narration.kind == 'reference' %}reference{% else %}pay code{% endif %} in the narration, so the payment lands on your {% if family %}children's records{% else %}child's record{% endif %}.</p>
+    <p class="sc-note">Transfer from any bank and put this {% if narration.kind == 'reference' %}reference{% else %}pay code{% endif %} in the narration, so the payment lands on your {% if family %}children's records{% else %}child's record{% endif %}.</p>
+
+    <div class="sc-field">
+      <label for="p-amt">How much are you paying?</label>
+      <input class="sc-input" id="p-amt" name="amount" inputmode="decimal" value="{{ amount }}" autocomplete="off" data-money placeholder="e.g. 50,000">
+    </div>
+    <p class="sc-note">Part payments are allowed. The school decides which fees are paid first.{% if family %} A part payment is shared in proportion to what each child owes.{% endif %}</p>
 
     <div class="sc-field">
       <label for="p-name">Your name</label>
@@ -75,7 +79,9 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
     </details>
 
     <p class="sc-err" role="alert">{{ error|default:'' }}</p>
-    <button class="sc-pill sc-pill-mint" type="submit" name="action" value="pay" style="margin-top:6px">I've made the transfer</button>
+    <div class="sc-sticky-cta">
+      <button class="sc-pill sc-pill-mint" type="submit" name="action" value="pay">I've made the transfer</button>
+    </div>
   </form>
   <div class="sc-gap"></div>
 {% endblock %}

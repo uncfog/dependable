@@ -698,3 +698,18 @@ class NotInTheBankTests(ParentAppTestCase):
         self.assertEqual(response.status_code, 404)
         payment.refresh_from_db()
         self.assertEqual(payment.status, PaymentStatus.PENDING)
+
+
+
+class PayScreenOrderTests(ParentAppTestCase):
+    def test_the_screen_reads_in_the_order_a_parent_acts(self):
+        self.enter(self.ejiro)
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        order = ["Ejiro Okafor", "+ Pay for another child", "Transfer to the school's account",
+                 "1234567890", "How much are you paying?", "Your name", "Your phone number",
+                 "Add a screenshot", "I've made the transfer"]
+        found = [html.find(text) for text in order]
+        self.assertNotIn(-1, found, dict(zip(order, found)))
+        self.assertEqual(found, sorted(found))
+        self.assertIn('class="sc-sticky-cta"', html)
+        self.assertEqual(html.count("data-copy="), 2)

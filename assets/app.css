@@ -5538,6 +5538,15 @@ select.sc-input {
   background-repeat: no-repeat; background-position: right 16px center;
 }
 .sc-input::placeholder { color: var(--sc-placeholder); }
+/* Parent pay: the main button stays in reach while the form scrolls. */
+.sc-sticky-cta {
+  position: sticky; bottom: 0; z-index: 5; margin: 6px -4px 0; padding: 10px 4px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--sc-bg) 30%);
+}
+.sc-linkbtn {
+  min-height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--sc-fg); text-decoration: underline;
+}
 .sc-input:focus { border-color: var(--sc-ink); }
 .sc-input[aria-invalid="true"] { border-color: var(--sc-err); }
 .sc-code-input { text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
