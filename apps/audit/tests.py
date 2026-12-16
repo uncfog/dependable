@@ -14,6 +14,7 @@ from apps.core.roles import Role
 from apps.core.tenancy import scope_to
 from apps.fees.models import FeeComponent, FeeStructure, Term, TermSequence
 from apps.payments.models import Payment
+from apps.payments.tests_record import record_payment
 from apps.schools import teardown
 from apps.schools.models import Branch, School, SchoolModule, SchoolStatus
 from apps.students.models import Sex, Student
@@ -66,6 +67,14 @@ class AuditTestCase(TestCase):
             amount=Decimal(amount), **extra,
         )
 
+    def price_the_term(self):
+        """The record screen takes no more than a child owes, so give Ada a fee."""
+        structure = FeeStructure.all_objects.create(school_class=self.klass, term=self.term)
+        FeeComponent.all_objects.create(
+            fee_structure=structure, name="Fees", amount=Decimal("50000")
+        )
+        AuditEvent.all_objects.all()._raw_delete(using="default")
+
     def events(self, action=None):
         rows = AuditEvent.all_objects.order_by("pk")
         return rows.filter(action=action) if action else rows
@@ -82,8 +91,9 @@ class AuditTestCase(TestCase):
 
 class MoneyIsRecordedTests(AuditTestCase):
     def test_recording_a_payment_says_who_and_how_much(self):
+        self.price_the_term()
         self.client.force_login(self.bursar)
-        self.client.post(reverse("payments:record"), self.payment_form())
+        record_payment(self.client, [self.student], amount="1000")
 
         event = self.events("payment.created").get()
         payment = Payment.all_objects.get()
@@ -257,8 +267,9 @@ class NobodyRewritesItTests(AuditTestCase):
             AuditEvent.all_objects.update(action="tampered")
 
     def test_it_outlives_the_person_who_did_it(self):
+        self.price_the_term()
         self.client.force_login(self.bursar)
-        self.client.post(reverse("payments:record"), self.payment_form(amount="77"))
+        record_payment(self.client, [self.student], amount="77")
         Payment.all_objects.filter(recorded_by=self.bursar).delete()
 
         self.bursar.delete()

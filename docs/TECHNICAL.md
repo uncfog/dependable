@@ -486,14 +486,39 @@ worked out, and no figure can be counted twice.
   against a sibling's debt. Campus staff see their own campus's children and a note that
   others exist.
 - **Off by default.** The `families` module is enabled per school, and covers
-  `/families/` and `/payments/family/`. Individual payments don't depend on it. Bursars
-  can read families; owners and principals can change them.
-- **The screens (`apps/payments/shared_views.py`).** A bursar records the money, then
-  shares it on the next page. All of a form's shares save or none do. A page opened
-  before the shares changed is refused, which also stops a second press repeating them.
-  What is left waits under Family payments, and the Payments page says when anything
-  is. Voiding or moving a share, or voiding the whole payment, needs `void_payments`.
-  One sheet covers the sum the parent handed over, and each child still has a receipt.
+  `/families/`. Paying for several children at once does not depend on it: the record
+  screen shares one payment between any children picked. With families on, the payment
+  belongs to the family when every child picked is in the same one, and the screen
+  suggests the family's other children (never anyone matched by surname). Bursars can
+  read families; owners and principals can change them.
+- **Recording (`apps/payments/record.py`, `record_views.py`, `/payments/record/`).**
+  One screen for one child or several. It replaced `/payments/new/`, `/payments/quick/`
+  and `/payments/family/record/`, which redirect to it permanently, keeping `?student=`
+  and `?family=`.
+  - *Step 1.* Pick the children (search by name, admission number, class or parent name,
+    this campus only; an owner searches every campus), the amount, Cash / Transfer / POS
+    (nothing preselected; Transfer and POS need a reference), and under More details the
+    date, what it is for, a note and a slip. With two or more children, "Share it": In
+    proportion (default), Oldest debt first, Equally or Custom, by `plan_split`. A share
+    may not exceed what that child owes less money already waiting to be checked, and the
+    shares must add up to the amount, unless an owner ticks "keep the rest as credit".
+  - *Step 2.* The server shows what will be saved, then "Yes, it's in the bank. Record it"
+    (cash: "Yes, I received it") or "Save for checking later" (pending). The details
+    travel in a signed token; a token is used once per session, and a page whose
+    children's balances changed since it was opened is refused.
+  - *Duplicates* (`duplicates.find_duplicate`). Among the school's non-void payments,
+    parent reports included: the same reference (upper case, spaces and dashes removed),
+    or for one child the same child and amount within 3 days. The screen shows the
+    match. A pending parent report can be confirmed instead. "Record anyway" needs a
+    reason, logged as `payment.duplicate_recorded`. The two-minute guard stays beneath.
+  - One child is a one-child transaction; several are one transaction and its shares,
+    saved together through `allocation.receive` and `allocate`.
+- **The screens (`apps/payments/shared_views.py`).** A shared payment's page shows its
+  shares, and money left unshared (from before the record screen shared it at once) can
+  still be shared there. All of a form's shares save or none do. A page opened before the
+  shares changed is refused, which also stops a second press repeating them. Voiding or
+  moving a share, or voiding the whole payment, needs `void_payments`. One sheet covers
+  the sum the parent handed over, and each child still has a receipt.
 - **Checking it.** `check_payment_transactions` exits 1 if anything disagrees.
 
 ### The parent app (`apps/parents/`)

@@ -1,6 +1,6 @@
 ---
 name: schoolcord-ui
-description: Build or restyle SchoolCord screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and docked bottom bar, the phone home for owner, principal, bursar and platform owner, the Record Payment hub, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
+description: Build or restyle SchoolCord screens in this repo (Django templates, assets/app.css, static/js). Covers the navy-and-mint app style, the phone header and docked bottom bar, the phone home for owner, principal, bursar and platform owner, the Record a payment screen, Fees by class, Me and All services, list and form patterns, and the sign-in page. Use for any template, layout, styling, login, dashboard or mobile-navigation change, and whenever docs/design-references or the design canvas is mentioned.
 ---
 
 # SchoolCord UI
@@ -57,7 +57,7 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 These are `dashboard_school.html`, `dashboard_branch.html` and `dashboard_bursar.html`, each including `core/_phone_home.html` (`lg:hidden`). Desktop keeps the band, the status tiles and Quick access. In order:
 
 1. **Greeting**: an initial avatar, "Hi, {first name}" and a role chip. There are no profile photos yet.
-2. **Hero card** (`.hero-card`): "Collected this term" with an eye that hides the amounts, plus an outlined "Record Payment" pill linking to `payments:new`. Below that: the collected figure, "Outstanding", a mint progress bar, and "{n}% collected · {n} receipts to check". A darker footer, "Last transactions", shows two recent payments and a "See all" link.
+2. **Hero card** (`.hero-card`): "Collected this term" with an eye that hides the amounts, plus an outlined "Record Payment" pill linking to `payments:record`. Below that: the collected figure, "Outstanding", a mint progress bar, and "{n}% collected · {n} receipts to check". A darker footer, "Last transactions", shows two recent payments and a "See all" link.
    - The eye is `data-amount-toggle` in `ui.js`. It toggles `amounts-hidden` on the nearest `[data-amounts]`, which swaps each `.amount-real` for its `.amount-mask`, and is remembered per device. Amounts show by default.
 3. **Action card**: up to four mint tiles (`.action-card` / `.action-tile` / `.action-icon`), from `PHONE_ACTIONS`: Students, Remind, Families, Receipts.
 4. **Service grid**: round tiles (`.service-card` / `.service-tile` / `.service-icon`) from `PHONE_SERVICES`, always ending in More, which links to `core:services`.
@@ -69,11 +69,10 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 
 ## 5. Screens and patterns
 
-- **Record Payment hub** (`payments:new`, `templates/payments/record_hub.html`):
-  - A "Who is paying?" GET search, or a "Paying for" card once a student is picked.
-  - A "Check {n} receipts" row when receipts are pending.
-  - Method rows from `RECORD_METHODS`: Cash, Transfer, POS / Card and Upload slip (`slip` is a transfer with the receipt asked for first). Bulk Import shows as "soon".
-  - Each row opens `payments:record?method=…&student=…`. The form preselects the method, confirms straight away for cash and POS, holds transfer and slip for checking, and offers "Full balance" and "Half" chips.
+- **Record a payment** (`payments:record`, `templates/payments/record.html`, `static/js/record.js`): the one record screen, for one child or several (it replaced the hub, the quick form and Record family payment; their old addresses redirect).
+  - Step 1: "Who is it for?" (search, a `.record-child` card per child with Remove, sibling suggestions only from the family, "+ Another child in the same payment"), the amount (`data-money`), "Share it" `.pill-tabs.share-modes` once there are two children, Cash / Transfer / POS chips with none preselected, the reference (hidden for cash), and More details (date, what for, note, slip) folded.
+  - Step 2 is rendered by the server: what will be saved, any duplicate, then "Yes, it's in the bank. Record it" (cash: "Yes, I received it") or "Save for checking later".
+  - The rules are in `apps/payments/record.py`; the script only previews them.
 - **Fees by class** (`reports:by_class`): a `.page-hero`, a `.pill-tabs` sort (lowest first, or class order) and `.list-card` rows with a `.bar-track`. Tone is paid from 80%, partial from 65%, overdue below that. Figures come from `reporting.collection_by_class`, which shares its grouping with the collections report.
 - **Me** (`core:me`) and **All services** (`core:services`), in `apps/core/account_views.py`, are built from the resolved sidebar only.
 - **Reusable pieces:** `.list-card` + `.list-row` (with `.row-title` and `.row-meta`), `.method-row`, `.tile-icon`, `.section-label`, `.pill-btn`, `.pill-tabs` / `.pill-tab[aria-current]`, `.page-hero`, `.profile-head`, `.note-banner`, `.filter-chip`, `.seg`, `.money-field`, `.btn-full`.
@@ -93,7 +92,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Family profile** (`families:detail`): `families/_profile_phone.html`, laid out like the student profile: identity, navy card with what the children owe and Record family payment, tiles (Payments, Children, Add child, Edit), parent card, children rows (Remove for `manage_families`) and a payment history that merges family payments with each child's own (`FamilyDetailView` `history`). Desktop cards are `max-lg:hidden`; Add a child is shared.
 - **No Outstanding page** (the owner's decision): who owes is on the Students class list. `/payments/outstanding/` redirects there, and Families took its tile in the phone home's action card.
 - **Notifications:** each item has a tinted tile by kind; on phones the list is cards, unread on `mint-soft`.
-- **Record a payment form:** a "Paying for" card when a student is chosen, the reference label follows the method, and confirming reads "Record ₦X".
+- **Correcting a payment** (`payments:payment_update`, Pending receipts and Edit): the older form with the datalist picker and the balance panel.
 - **Promote a class** (`students:promote`, `manage_students`): pick a class, check the suggested next class (or Graduated), untick anyone repeating, confirm. The rules are in `apps/students/promotion.py`; don't bypass them:
   - It runs only when the campus's **1st Term is current**. Class-per-term records follow a student's class for the current term only, so promoting earlier would re-price the term that is ending.
   - Each child moves at most once per term (`PromotionMove` is unique per student and term).
@@ -101,10 +100,9 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
   - Graduating marks students Graduated and removes their new-term enrolment. Anyone with a payment or adjustment in that term is refused.
   - Unpaid fees carry over automatically as arrears.
   - Undo (`students:promote_undo`) works while the term is current and nobody in the promotion has changed since.
-- **Record family payment** (`payments:shared_record`) records the payment and splits it between the ticked children in one step: Oldest first / Equally / Custom.
-  - The rules are in `allocation.plan_split` and `children_for_split`. A child's "owed" there excludes money already pending, which matches `allocate`.
+- **Sharing one payment between children** happens on the record screen: In proportion (default), Oldest debt first, Equally or Custom.
+  - The rules are in `allocation.plan_split` and `split_children`. A child's "owed" there excludes money already pending, which matches `allocate`.
   - The payment and its shares are saved in one transaction.
-  - Ticking nobody records the payment unshared, to be shared later on `shared_detail`.
   - The page's script previews the split with the same rules; the server decides.
 - **Payments** (`payments:index`):
   - Filters: class, status, and term. Term defaults to "This term" (each campus's current term); "All terms" and single terms are also offered.
@@ -129,7 +127,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 
 ## 6. What exists and what does not
 
-**Built** (link where the role gets them): Parent app (module `parents`, on by default, listed to parents once the bank account is verified: the parents' own screens at `/parents/` in `templates/parents/`, one phone-width column with no staff shell, from the "SCHOOLCORD Parent App" canvas; the school's side at `parent_app:index` and `parent_app:pay_codes`; see docs/TECHNICAL.md), Students, Payments, Record Payment hub, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
+**Built** (link where the role gets them): Parent app (module `parents`, on by default, listed to parents once the bank account is verified: the parents' own screens at `/parents/` in `templates/parents/`, one phone-width column with no staff shell, from the "SCHOOLCORD Parent App" canvas; the school's side at `parent_app:index` and `parent_app:pay_codes`; see docs/TECHNICAL.md), Students, Payments, Record a payment, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
 
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SchoolCord; the owner dropped it for now.

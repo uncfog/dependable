@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from .forms import picker_label
 from .models import Payment, PaymentLabel, PaymentMethod, PaymentStatus
+from .tests_record import record_payment
 from .tests import FIFTY_K, PaymentsTestCase
 
 PNG = b"\x89PNG\r\n\x1a\n fake"
@@ -88,9 +89,10 @@ class BalanceLookupTests(PaymentsTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response["Location"])
 
-    def test_the_record_form_wires_the_panel_to_the_lookup(self):
+    def test_the_correction_form_wires_the_panel_to_the_lookup(self):
+        payment = self.pay(self.ada, "1000", status=PaymentStatus.PENDING)
         self.client.force_login(self.bursar)
-        response = self.client.get(reverse("payments:record"))
+        response = self.client.get(reverse("payments:payment_update", args=[payment.pk]))
         self.assertContains(response, 'id="position-panel"')
         self.assertContains(response, f'data-position-url="{self.url}"')
 
@@ -98,8 +100,9 @@ class BalanceLookupTests(PaymentsTestCase):
         # The pilot bug: once the form was bound, the picker's value was its
         # text, which the panel could not resolve, so it fell back to the prompt.
         self.pay(self.ada, "20000")
+        held = self.pay(self.bola, "1000", status=PaymentStatus.PENDING)
         self.client.force_login(self.bursar)
-        response = self.client.post(reverse("payments:record"), {
+        response = self.client.post(reverse("payments:payment_update", args=[held.pk]), {
             "student": picker_label(self.ada),
             "amount": "",  # invalid, so the form comes back
             "date_paid": timezone.localdate().isoformat(),
@@ -115,7 +118,8 @@ class BalanceLookupTests(PaymentsTestCase):
         response = self.client.get(
             reverse("payments:record"), {"student": self.ada.pk}
         )
-        self.assertEqual(response.context["position"].outstanding, FIFTY_K)
+        self.assertContains(response, self.ada.full_name)
+        self.assertContains(response, "₦50,000")
 
 
 class ReceiptLinkTests(PaymentsTestCase):
@@ -138,23 +142,16 @@ class ReceiptLinkTests(PaymentsTestCase):
 
     def test_a_freshly_uploaded_receipt_opens_from_the_confirmation(self):
         self.client.force_login(self.bursar)
-        response = self.client.post(reverse("payments:record"), {
-            "student": self.ada.admission_number,
-            "amount": "20000",
-            "date_paid": timezone.localdate().isoformat(),
-            "label": PaymentLabel.SCHOOL_FEES,
-            "method": PaymentMethod.TRANSFER,
-            "confirm_now": "on",
-            "receipt_checked": "on",
-            "receipt": slip(),
-        }, follow=True)
+        response = record_payment(
+            self.client, [self.ada], amount="20,000", method="transfer",
+            reference="FT1", receipt=slip(), save_extra={"receipt_checked": "on"},
+        )
 
         payment = Payment.all_objects.get()
         gated = reverse("payments:receipt_file", args=[payment.pk])
-        # Landed on the receipt page, which links to the slip.
-        self.assertEqual(
-            response.redirect_chain[-1][0], reverse("payments:receipt", args=[payment.pk])
-        )
+        self.assertRedirects(response, reverse("payments:recorded", args=[payment.pk]))
+        # The receipt it leads to links to the slip.
+        response = self.client.get(reverse("payments:receipt", args=[payment.pk]))
         self.assertContains(response, gated)
         self.assertContains(response, "View receipt")
 

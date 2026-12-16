@@ -47,6 +47,7 @@ from .models import (
     PaymentSource,
     PaymentStatus,
 )
+from .tests_record import record_payment
 
 User = get_user_model()
 
@@ -602,28 +603,46 @@ class ViewPermissionTests(PaymentsTestCase):
 # ===========================================================================
 
 
+class PickerTests(PaymentsTestCase):
+    """The student picker on the correction form (Pending receipts, Edit)."""
+
+    def form(self, student):
+        with scope_to(school_id=self.alpha.pk, branch_id=self.north.pk, role=Role.BURSAR):
+            form = PaymentForm(data={
+                "student": student, "amount": "20000",
+                "date_paid": timezone.localdate().isoformat(),
+                "label": PaymentLabel.SCHOOL_FEES, "method": PaymentMethod.CASH,
+            })
+            form.is_valid()
+            return form
+
+    def test_the_picker_accepts_the_full_datalist_label(self):
+        form = self.form(f"{self.ada.admission_number} — Ada Obi (JSS 1A)")
+        self.assertEqual(form.cleaned_data.get("student"), self.ada)
+
+    def test_an_unknown_admission_number_is_a_field_error(self):
+        self.assertIn("student", self.form("NOPE/999").errors)
+
+
 class RecordingTests(PaymentsTestCase):
-    def post(self, **overrides):
+    """The record screen end to end; its details are in tests_record.py."""
+
+    def post(self, action="confirm", **overrides):
         data = {
-            "student": self.ada.admission_number,
-            "amount": "20000",
-            "date_paid": timezone.localdate().isoformat(),
-            "label": PaymentLabel.SCHOOL_FEES,
-            "method": PaymentMethod.TRANSFER,
+            "amount": "20,000",
+            "method": "transfer",
             "reference": "FT123456789",
-            "note": "",
-            "confirm_now": "on",
         }
         data.update(overrides)
-        return self.client.post(reverse("payments:record"), data)
+        return record_payment(self.client, [self.ada], action=action, **data)
 
-    def test_a_bursar_records_a_confirmed_payment_and_lands_on_the_receipt(self):
+    def test_a_bursar_records_a_confirmed_payment_and_sees_it_recorded(self):
         self.client.force_login(self.bursar)
         response = self.post()
 
         payment = Payment.all_objects.get()
         self.assertRedirects(
-            response, reverse("payments:receipt", args=[payment.pk])
+            response, reverse("payments:recorded", args=[payment.pk])
         )
         self.assertEqual(payment.status, PaymentStatus.CONFIRMED)
         self.assertEqual(payment.amount, Decimal("20000"))
@@ -633,47 +652,20 @@ class RecordingTests(PaymentsTestCase):
         self.assertEqual(payment.confirmed_by, self.bursar)
         self.assertEqual(self.position(self.ada).outstanding, Decimal("30000"))
 
-    def test_holding_a_payment_as_pending_leaves_the_balance_alone(self):
+    def test_saving_for_checking_later_leaves_the_balance_alone(self):
         self.client.force_login(self.bursar)
-        response = self.post(confirm_now="")
+        self.post(action="later")
 
         payment = Payment.all_objects.get()
-        self.assertRedirects(response, reverse("payments:pending"))
         self.assertEqual(payment.status, PaymentStatus.PENDING)
         self.assertEqual(self.position(self.ada).outstanding, FIFTY_K)
-
-    def test_the_picker_accepts_the_full_datalist_label(self):
-        self.client.force_login(self.bursar)
-        self.post(student=f"{self.ada.admission_number} — Ada Obi (JSS 1A)")
-
-        self.assertEqual(Payment.all_objects.get().student, self.ada)
-
-    def test_an_unknown_admission_number_is_a_field_error(self):
-        self.client.force_login(self.bursar)
-        response = self.post(student="NOPE/999")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Payment.all_objects.exists())
-        self.assertIn("student", response.context["form"].errors)
 
     def test_a_receipt_can_be_attached(self):
         self.client.force_login(self.bursar)
         upload = SimpleUploadedFile(
             "slip.png", b"\x89PNG\r\n\x1a\n fake", content_type="image/png"
         )
-        self.client.post(
-            reverse("payments:record"),
-            {
-                "student": self.ada.admission_number,
-                "amount": "20000",
-                "date_paid": timezone.localdate().isoformat(),
-                "label": PaymentLabel.SCHOOL_FEES,
-                "method": PaymentMethod.TRANSFER,
-                "receipt": upload,
-                "confirm_now": "on",
-                "receipt_checked": "on",
-            },
-        )
+        self.post(receipt=upload, save_extra={"receipt_checked": "on"})
 
         payment = Payment.all_objects.get()
         self.assertTrue(payment.has_attachment)
@@ -682,22 +674,14 @@ class RecordingTests(PaymentsTestCase):
 
     def test_an_executable_masquerading_as_a_receipt_is_refused(self):
         self.client.force_login(self.bursar)
-        response = self.client.post(
-            reverse("payments:record"),
-            {
-                "student": self.ada.admission_number,
-                "amount": "20000",
-                "date_paid": timezone.localdate().isoformat(),
-                "label": PaymentLabel.SCHOOL_FEES,
-                "method": PaymentMethod.CASH,
-                "receipt": SimpleUploadedFile(
-                    "payload.exe", b"MZ", content_type="application/octet-stream"
-                ),
-                "confirm_now": "on",
-            },
+        response = self.post(
+            method="cash", reference="",
+            receipt=SimpleUploadedFile(
+                "payload.exe", b"MZ", content_type="application/octet-stream"
+            ),
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(Payment.all_objects.exists())
         self.assertIn("receipt", response.context["form"].errors)
 
@@ -705,7 +689,7 @@ class RecordingTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.post(amount="0")
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(Payment.all_objects.exists())
 
     def test_recording_needs_a_current_term(self):
@@ -715,7 +699,7 @@ class RecordingTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.post()
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(Payment.all_objects.exists())
         self.assertTrue(response.context["form"].non_field_errors())
 

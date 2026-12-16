@@ -3,7 +3,7 @@
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ txn.family.name }} &middot; {{ txn.date_paid|date:"j F Y" }}
+    {{ txn.display_name }} &middot; {{ txn.date_paid|date:"j F Y" }}
   </p>
 {% endblock %}
 
@@ -160,7 +160,7 @@
     <dl class="grid gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2">
       <div>
         <dt class="text-xs font-semibold text-ink-500">Family</dt>
-        <dd class="mt-1 text-sm"><a href="{{ txn.family.get_absolute_url }}" class="font-medium text-brand-800 hover:underline">{{ txn.family.name }}</a></dd>
+        <dd class="mt-1 text-sm">{% if txn.family_id %}<a href="{{ txn.family.get_absolute_url }}" class="font-medium text-brand-800 hover:underline">{{ txn.display_name }}</a>{% else %}{{ txn.display_name }}{% endif %}</dd>
       </div>
       <div>
         <dt class="text-xs font-semibold text-ink-500">Paid by</dt>

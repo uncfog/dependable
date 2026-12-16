@@ -5025,6 +5025,13 @@ h2.auth-title {
 .pill-tab-radio input:focus-visible + span { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 .share-row[hidden] { display: none; }
 
+/* --- Record a payment: one card per child picked --------------------------- */
+.pill-tabs.share-modes { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
+@media (min-width: 640px) { .pill-tabs.share-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.share-modes .pill-tab-radio span { padding-inline: 0.5rem; white-space: nowrap; }
+.record-child { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem; border: 1.5px solid var(--color-mint-ink); border-radius: 18px; background-color: var(--color-surface); }
+[data-share-card][hidden], [data-reference][hidden], [data-search-box][hidden], [data-siblings][hidden], [data-results][hidden], [data-share-custom][hidden] { display: none; }
+
 /* --- Payments: the select pills and the term picker ------------------------- */
 .select-pill {
   width: 100%;

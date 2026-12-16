@@ -1,23 +1,55 @@
 {% extends "base.html" %}
 {% load money %}
 {% comment %}
-"Checked, then receipted" (prototype screen 11). The receipt itself, to print or
-save as PDF, is the existing payments:receipt page.
+"Checked, then receipted" (prototype screen 11), the record screen's last step. For a
+payment shared between children it shows each child's share and links each child's
+receipt. Saved for checking, it says so: nothing counts until someone confirms it.
+The receipt itself, to print or save as PDF, is the payments:receipt page.
 {% endcomment %}
-{% block back_href %}{% url 'payments:quick' %}{% endblock %}
+{% block back_href %}{% url 'payments:record' %}{% endblock %}
 {% block content %}
 <div class="sc-shell-col">
-  {% include "sc/_okring.html" %}
-  <h1 class="sc-h sc-center">Checked, then receipted</h1>
-  <p class="sc-lede sc-center">{% if left %}Recorded against {{ payment.student.full_name }}'s name. {{ left|naira }} still owed.{% else %}{{ payment.student.full_name }}'s {{ term_word }} fees are paid.{% endif %}</p>
-  <div class="sc-card">
-    <div class="sc-kv"><span>Student</span><b>{{ payment.student.full_name }}</b></div>
-    <div class="sc-kv"><span>Class</span><b>{{ payment.student.school_class.display_name }}</b></div>
-    <div class="sc-kv"><span>Amount</span><b>{{ payment.amount|naira }}</b></div>
-    <div class="sc-kv"><span>Balance now</span><b>{% if left %}{{ left|naira }}{% else %}Fully paid{% endif %}</b></div>
-  </div>
+  {% if pending %}{% include "sc/_okring.html" with wait=True %}{% else %}{% include "sc/_okring.html" %}{% endif %}
+  <h1 class="sc-h sc-center">{% if pending %}Saved for checking{% else %}Checked, then receipted{% endif %}</h1>
+  <p class="sc-lede sc-center">
+    {% if pending %}
+      {{ total|naira }} waits in Pending receipts. It counts toward {% if shared %}the children's balances{% else %}{{ payment.student.first_name }}'s balance{% endif %} once someone confirms it.
+    {% elif shared %}
+      {{ total|naira }} shared between {{ rows|length }} children.
+    {% elif left %}
+      Recorded against {{ payment.student.full_name }}'s name. {{ left|naira }} still owed.
+    {% else %}
+      {{ payment.student.full_name }}'s {{ term_word }} fees are paid.
+    {% endif %}
+  </p>
+  {% if shared %}
+    {% for row in rows %}
+      <div class="sc-card">
+        <div class="sc-kv"><span>Child</span><b>{{ row.payment.student.full_name }}</b></div>
+        <div class="sc-kv"><span>Class</span><b>{{ row.payment.student.school_class.display_name }}</b></div>
+        <div class="sc-kv"><span>Share</span><b>{{ row.payment.amount|naira }}</b></div>
+        <div class="sc-kv"><span>Balance now</span><b>{% if row.left %}{{ row.left|naira }}{% else %}Fully paid{% endif %}</b></div>
+        {% if not pending %}<div class="sc-kv"><span>Receipt</span><b><a class="sc-link" href="{% url 'payments:receipt' row.payment.pk %}">{{ row.payment.receipt_number }}</a></b></div>{% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="sc-card">
+      <div class="sc-kv"><span>Student</span><b>{{ payment.student.full_name }}</b></div>
+      <div class="sc-kv"><span>Class</span><b>{{ payment.student.school_class.display_name }}</b></div>
+      <div class="sc-kv"><span>Amount</span><b>{{ payment.amount|naira }}</b></div>
+      <div class="sc-kv"><span>Balance now</span><b>{% if left %}{{ left|naira }}{% else %}Fully paid{% endif %}</b></div>
+      {% if not pending %}<div class="sc-kv"><span>Receipt</span><b><a class="sc-link" href="{% url 'payments:receipt' payment.pk %}">{{ payment.receipt_number }}</a></b></div>{% endif %}
+    </div>
+  {% endif %}
   <div class="sc-stack sc-push">
-    <a class="sc-pill sc-pill-outline" href="{% url 'payments:receipt' payment.pk %}">Print or save as PDF</a>
+    {% if pending %}
+      <a class="sc-pill sc-pill-outline" href="{% url 'payments:pending' %}">Pending receipts</a>
+    {% elif shared %}
+      <a class="sc-pill sc-pill-outline" href="{% url 'payments:shared_receipt' txn.pk %}">Print one receipt for the whole payment</a>
+    {% else %}
+      <a class="sc-pill sc-pill-outline" href="{% url 'payments:receipt' payment.pk %}">Print or save as PDF</a>
+    {% endif %}
+    <a class="sc-pill sc-pill-outline" href="{% url 'payments:record' %}">Record another</a>
     <a class="sc-pill sc-pill-navy" href="{{ home_href }}">Close</a>
   </div>
 </div>

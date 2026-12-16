@@ -22,9 +22,10 @@ from apps.core.roles import Role
 from apps.schools.models import SchoolModule
 from apps.students.models import Sex
 
-from .forms import picker_label, picker_options, student_from_picker
+from .forms import PaymentForm, picker_label, picker_options, student_from_picker
 from .models import Payment, PaymentStatus
 from .tests import PaymentsTestCase
+from .tests_record import record_payment
 
 
 def form_data(student_value, **overrides) -> dict:
@@ -54,18 +55,17 @@ class SharedAdmissionNumberTests(PaymentsTestCase):
         with self.as_user(user or self.owner):
             return next(o for o in picker_options() if name in o)
 
-    def record_as_owner(self, value):
-        self.client.force_login(self.owner)
-        return self.client.post(reverse("payments:record"), form_data(value))
+    def form_as(self, user, value):
+        """The picker belongs to the correction form (Pending receipts, Edit)."""
+        with self.as_user(user):
+            form = PaymentForm(data=form_data(value))
+            form.is_valid()
+            return form
 
-    def test_each_child_is_credited_when_their_own_option_is_chosen(self):
+    def test_each_child_is_chosen_when_their_own_option_is_picked(self):
         for student, name in ((self.ada, "Ada"), (self.zed, "Zed")):
-            response = self.record_as_owner(self.option_for(name))
-            self.assertEqual(response.status_code, 302)
-            payment = Payment.all_objects.order_by("-pk").first()
-            self.assertEqual(payment.student, student)
-            self.assertEqual(payment.branch, student.branch)
-            Payment.all_objects.filter(pk=payment.pk).delete()
+            form = self.form_as(self.owner, self.option_for(name))
+            self.assertEqual(form.cleaned_data.get("student"), student)
 
     def test_the_options_name_the_campus_only_when_it_is_needed(self):
         ada, zed = self.option_for("Ada"), self.option_for("Zed")
@@ -74,12 +74,10 @@ class SharedAdmissionNumberTests(PaymentsTestCase):
         self.assertNotIn("North", self.option_for("Bola"))
 
     def test_a_bare_shared_number_is_refused_rather_than_guessed(self):
-        response = self.record_as_owner("N/001")
+        form = self.form_as(self.owner, "N/001")
 
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Payment.all_objects.exists())
-        self.assertIn("student", response.context["form"].errors)
-        self.assertContains(response, "share")
+        self.assertIn("student", form.errors)
+        self.assertIn("share", str(form.errors["student"]))
 
     def test_the_balance_panel_will_not_guess_either(self):
         with self.as_user(self.owner):
@@ -87,10 +85,9 @@ class SharedAdmissionNumberTests(PaymentsTestCase):
             self.assertEqual(student_from_picker(self.option_for("Zed")), self.zed)
 
     def test_a_campus_that_can_see_one_of_them_still_types_the_bare_number(self):
-        self.client.force_login(self.bursar)
-        self.client.post(reverse("payments:record"), form_data("N/001"))
+        form = self.form_as(self.bursar, "N/001")
 
-        self.assertEqual(Payment.all_objects.get().student, self.ada)
+        self.assertEqual(form.cleaned_data.get("student"), self.ada)
 
     def test_a_platform_account_is_not_given_another_schools_child(self):
         from apps.schools.models import Branch, School
@@ -121,15 +118,10 @@ class NumericAdmissionNumberTests(PaymentsTestCase):
     def test_a_typed_number_is_never_read_as_a_database_id(self):
         """Refusing the form must not swap the typed child for another one."""
         typed = self.make_student(str(self.bola.pk), "Efe", "Ona", self.jss1)
-        self.client.force_login(self.bursar)
-
-        response = self.client.post(
-            reverse("payments:record"),
-            form_data(typed.admission_number, amount="-1"),
-        )
-
-        self.assertEqual(response.status_code, 200)
-        value = response.context["form"]["student"].value()
+        with self.as_user(self.bursar):
+            form = PaymentForm(data=form_data(typed.admission_number, amount="-1"))
+            self.assertFalse(form.is_valid())
+            value = form["student"].value()
         self.assertEqual(value, typed.admission_number)
         self.assertNotIn("Bola", value)
 
@@ -205,14 +197,21 @@ class ConfirmedMoneyIsLockedTests(PaymentsTestCase):
 
 
 class DuplicateSubmissionTests(PaymentsTestCase):
-    def record(self, **overrides):
-        self.client.force_login(self.bursar)
-        return self.client.post(
-            reverse("payments:record"),
-            form_data(self.ada.admission_number, **overrides),
+    """The two-minute guard behind the record screen's duplicate check.
+
+    A second confirm step for the same money is warned about; these press
+    "Record anyway" with a reason to reach the guard underneath.
+    """
+
+    def record(self, user=None, **overrides):
+        self.client.force_login(user or self.bursar)
+        data = {"amount": "5,000", "method": "cash"}
+        data.update(overrides)
+        return record_payment(
+            self.client, [self.ada], save_extra={"duplicate_reason": "Checked"}, **data
         )
 
-    def test_the_same_form_sent_twice_records_one_payment(self):
+    def test_the_same_payment_sent_twice_records_one(self):
         first = self.record()
         second = self.record()
 
@@ -222,23 +221,19 @@ class DuplicateSubmissionTests(PaymentsTestCase):
 
     def test_the_second_press_is_told_what_happened(self):
         self.record()
-        response = self.client.post(
-            reverse("payments:record"),
-            form_data(self.ada.admission_number),
-            follow=True,
-        )
+        response = self.client.get(self.record()["Location"])
 
         self.assertContains(response, "already recorded")
 
     def test_a_different_amount_is_a_different_payment(self):
         self.record()
-        self.record(amount="6000")
+        self.record(amount="6,000")
 
         self.assertEqual(Payment.all_objects.count(), 2)
 
     def test_a_different_reference_is_a_different_payment(self):
-        self.record(reference="A")
-        self.record(reference="B")
+        self.record(method="transfer", reference="A")
+        self.record(method="transfer", reference="B")
 
         self.assertEqual(Payment.all_objects.count(), 2)
 
@@ -258,10 +253,7 @@ class DuplicateSubmissionTests(PaymentsTestCase):
 
     def test_two_people_recording_the_same_sum_are_not_merged(self):
         self.record()
-        self.client.force_login(self.principal)
-        self.client.post(
-            reverse("payments:record"), form_data(self.ada.admission_number)
-        )
+        self.record(user=self.principal)
 
         self.assertEqual(Payment.all_objects.count(), 2)
 

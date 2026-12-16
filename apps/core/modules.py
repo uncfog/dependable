@@ -141,10 +141,13 @@ MODULES += (
     Module(
         key="families",
         label="Families",
-        description="Group children into households, so one payment can be shared "
-                    "between siblings. Each child keeps their own record and balance. "
-                    "Off until a school is ready to use it.",
-        paths=("/families/", "/payments/family/"),
+        description="Group children into households, and suggest brothers and sisters "
+                    "when a payment is recorded. Each child keeps their own record and "
+                    "balance. Off until a school is ready to use it.",
+        # Only the family pages. A payment shared between several children is
+        # recorded on the one record screen whether or not the school has families,
+        # so its pages under /payments/family/ stay open to every school.
+        paths=("/families/",),
         capabilities=("view_families", "manage_families"),
         default_on=False,
     ),

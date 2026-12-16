@@ -37,7 +37,14 @@ class TransactionRow:
             )
         # A family payment. Count each child once, however many shares they have.
         kids = len({p.student_id for p in children if p.status != PaymentStatus.VOID})
-        name = txn.family.name if txn.family_id else (txn.payer_name or "Family payment")
+        firsts = []
+        for p in children:
+            if p.status != PaymentStatus.VOID and p.student.first_name not in firsts:
+                firsts.append(p.student.first_name)
+        name = (
+            txn.family.name if txn.family_id
+            else txn.payer_name or (" & ".join(firsts) if 0 < len(firsts) <= 3 else "Shared payment")
+        )
         if kids:
             title = f"{name} · {kids} child{'ren' if kids != 1 else ''}"
         else:

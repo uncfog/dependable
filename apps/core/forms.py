@@ -4,6 +4,9 @@ one form that creates a tenant from nothing.
 
 from __future__ import annotations
 
+import re
+from decimal import Decimal, InvalidOperation
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -77,6 +80,64 @@ class BankCheckMixin:
         if self._bank_changed:
             school.bank_verified_at = self._bank_verified_at
         return school
+
+
+class MoneyInput(forms.TextInput):
+    """A naira amount, typed with commas as you go (``static/js/money.js``).
+
+    A text box rather than ``type=number``, which refuses the commas and on some
+    phones the naira sign. The script shows "50,000"; the server takes that or
+    plain digits (:class:`MoneyField`). The placeholder is an example in grey,
+    never something that could pass for a value.
+    """
+
+    input_type = "text"
+
+    def __init__(self, attrs=None):
+        base = {
+            "inputmode": "decimal",
+            "autocomplete": "off",
+            "data-money": "",
+            "placeholder": "e.g. 50,000",
+        }
+        base.update(attrs or {})
+        super().__init__(base)
+
+    def format_value(self, value):
+        """A saved amount shows as the script would have typed it: 50,000."""
+        if value in (None, ""):
+            return None
+        try:
+            amount = Decimal(str(value).replace(",", ""))
+        except InvalidOperation:
+            return str(value)
+        if amount == amount.to_integral_value():
+            return f"{amount:,.0f}"
+        return f"{amount:,.2f}"
+
+
+def clean_money_text(value) -> str:
+    """"₦ 50,000.00" -> "50000.00". Anything else is left for the field to refuse."""
+    return re.sub(r"[\s,₦]", "", str(value or ""))
+
+
+class MoneyField(forms.DecimalField):
+    """A ``DecimalField`` that takes "₦50,000" as well as "50000"."""
+
+    widget = MoneyInput
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("max_digits", 12)
+        kwargs.setdefault("decimal_places", 2)
+        super().__init__(*args, **kwargs)
+
+    def to_python(self, value):
+        return super().to_python(clean_money_text(value) if value is not None else value)
+
+    def widget_attrs(self, widget):
+        # Not DecimalField's step/min: those belong to number inputs, and "min" on a
+        # text box only confuses a screen reader.
+        return {}
 
 
 class StyledFormMixin:

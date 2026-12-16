@@ -1022,7 +1022,7 @@ PHONE_SERVICES = (
 )
 #: Where a tile's own gate is not a sidebar row, the sidebar row it rides on.
 PHONE_GATES = {
-    "payments:new": None,  # Asked of the capability directly; see phone_home.
+    "payments:record": None,  # Asked of the capability directly; see phone_home.
     "payments:daily": "payments:index",
     "reports:by_class": "reports:index",
     "messaging:fee_reminder": "messaging:index",
@@ -1047,7 +1047,7 @@ def phone_home(request, status=None) -> dict:
             href = reverse(url_name)
         except NoReverseMatch:
             return None
-        if url_name == "payments:new":
+        if url_name == "payments:record":
             return href if "record_payments" in capabilities else None
         if url_name == "messaging:fee_reminder" and "send_messages" not in capabilities:
             return None
@@ -1085,9 +1085,9 @@ def phone_home(request, status=None) -> dict:
         "phone_services": services,
         "owing_count": owing,
         "remind_href": remind_href if owing else None,
-        "record_hub_href": permitted("payments:new"),
+        "record_hub_href": permitted("payments:record"),
         # The prototype's "Record a payment" (screen 9): the short form.
-        "quick_record_href": reverse("payments:quick") if "record_payments" in capabilities else None,
+        "quick_record_href": reverse("payments:record") if "record_payments" in capabilities else None,
         **still_owed(request, capabilities),
         **term_heading(),
     }
