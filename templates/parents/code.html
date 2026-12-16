@@ -1,9 +1,14 @@
 {% extends "sc/base.html" %}
 {% comment %}
-Enter the pay code (replaces the prototype's "Which child are you paying for?",
-screen 3). The school gives each child a code, on the fee slip or by WhatsApp.
-Nothing about any child shows until a code matches. Codes already added on this
-visit (brothers and sisters) are listed so the parent can carry on to pay.
+Find your child (replaces the prototype's "Which child are you paying for?",
+screen 3). The default asks for the parent's phone number and the child's first
+name: the number the school has on file, so nothing about any child shows to a
+stranger who only knows the number. Brothers and sisters with the same number
+come along to the pay screen, where any can be removed.
+
+`how` is "phone" or "code". The pay code (fee slip or WhatsApp) is the other way
+in, at ?with=code, and the only one at /parents/code/ where no school is picked.
+Children already added on this visit are listed so the parent can carry on.
 {% endcomment %}
 {% block sc_screen %}
   <div class="sc-top">
@@ -11,17 +16,39 @@ visit (brothers and sisters) are listed so the parent can carry on to pay.
     {% include "sc/_chat.html" %}
   </div>
   {% if school %}<p class="sc-note" style="margin-top:4px">{{ school.name }}{% if school.town %}, {{ school.town }}{% endif %}</p>{% endif %}
-  <h1 class="sc-h">{% if children %}Add another child{% else %}Enter your child's pay code{% endif %}</h1>
-  <p class="sc-lede">It's on your child's fee slip, or the school office can send it to you on WhatsApp.</p>
-  <form method="post" novalidate>
-    {% csrf_token %}
-    <div class="sc-field">
-      <label for="code">Pay code</label>
-      <input class="sc-input sc-code-input" id="code" name="code" value="{{ typed|default:'' }}" placeholder="CD-XXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="e-code"{% endif %}>
-    </div>
-    <p class="sc-err" id="e-code" role="alert">{{ error|default:'' }}</p>
-    <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child</button>
-  </form>
+
+  {% if how == "phone" %}
+    <h1 class="sc-h">{% if children %}Add another child{% else %}Find your child{% endif %}</h1>
+    <p class="sc-lede">Use the phone number the school has for you.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="how" value="phone">
+      <div class="sc-field">
+        <label for="phone">Your phone number</label>
+        <input class="sc-input" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{ phone_typed|default:'' }}" placeholder="0803 123 4567" required{% if error %} aria-invalid="true" aria-describedby="e-find"{% endif %}>
+      </div>
+      <div class="sc-field">
+        <label for="first_name">Your child's first name</label>
+        <input class="sc-input" id="first_name" name="first_name" value="{{ first_name|default:'' }}" autocomplete="off" autocapitalize="words" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="e-find"{% endif %}>
+      </div>
+      <p class="sc-err" id="e-find" role="alert">{{ error|default:'' }}</p>
+      <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child</button>
+    </form>
+  {% else %}
+    <h1 class="sc-h">{% if children %}Add another child{% else %}Enter your child's pay code{% endif %}</h1>
+    <p class="sc-lede">It's on your child's fee slip.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="how" value="code">
+      <div class="sc-field">
+        <label for="code">Pay code</label>
+        <input class="sc-input sc-code-input" id="code" name="code" value="{{ typed|default:'' }}" placeholder="CD-XXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="e-code"{% endif %}>
+      </div>
+      <p class="sc-err" id="e-code" role="alert">{{ error|default:'' }}</p>
+      <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child</button>
+    </form>
+  {% endif %}
+
   {% if children %}
     <div class="sc-card sc-card-list">
       {% for student in children %}
@@ -33,6 +60,15 @@ visit (brothers and sisters) are listed so the parent can carry on to pay.
     </div>
     <a class="sc-pill sc-pill-outline" style="margin-top:14px" href="{% url 'parents:pay' %}">Back to paying</a>
   {% endif %}
-  <p class="sc-note">No code? The school office can give it to you.</p>
+
+  {% if school %}
+    {% if how == "phone" %}
+      <p class="sc-note"><a class="sc-link" href="?with=code">Use a pay code instead</a></p>
+    {% else %}
+      <p class="sc-note"><a class="sc-link" href="{% url 'parents:school' school.slug %}">Use your phone number instead</a></p>
+    {% endif %}
+  {% else %}
+    <p class="sc-note">No code? The school office can give it to you.</p>
+  {% endif %}
   <div class="sc-gap"></div>
 {% endblock %}

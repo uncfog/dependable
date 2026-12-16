@@ -1,12 +1,14 @@
 """The parent pay flow (design/schoolcord-prototype.html, screens 2 to 5).
 
-1 Pick your child's school → 2 Enter the pay code from the fee slip (more codes for
-brothers and sisters, on the same visit) → 3 Pay: the school's bank details, the
+1 Pick your child's school → 2 Find your child: the parent's phone number and the
+child's first name (brothers and sisters with the same number come too), or the
+pay code from the fee slip → 3 Pay: the school's bank details, the
 code for the narration, the parent's name and phone, "I've made the transfer" →
 4 The receipt, pending until the school confirms the money arrived.
 
-Parents have no account and no sign-in. A child is found only by the pay code the
-school gave the family, and only that child's name, class and balance are shown.
+Parents have no account and no sign-in. A child is found by the number the school
+has on file plus the child's first name, or by the pay code the school gave the
+family, and only that family's children are shown.
 No page lists a school's children. Codes are looked up under rate limits by
 address, by visit and by phone (``signin.PAYCODE_*``).
 
@@ -45,6 +47,11 @@ RECEIPTS_KEY = "parent_receipts"
 MAX_CHILDREN = 8
 
 WRONG_CODE = "We couldn't find that code. Check your child's fee slip or ask the school office."
+NO_MATCH = (
+    "We couldn't find your child with that number and name. Use the number the "
+    "school has for you, or ask the school office."
+)
+BAD_PHONE = "Enter a phone number like 0803 123 4567."
 TOO_MANY = "Too many codes tried. Wait a while and try again, or ask the school office."
 
 
@@ -119,6 +126,37 @@ def _session_key(request) -> str:
     if not request.session.session_key:
         request.session.save()
     return request.session.session_key
+
+
+def look_up_phone(request, school, phone_typed: str, first_name: str):
+    """The children found by the parent's phone and one child's first name.
+
+    Returns ``(children, error, status)``. Every attempt counts against the same
+    address and visit limits as a pay code, and against the number itself, so
+    names cannot be guessed against one parent's number. The proven child comes
+    first, then their brothers and sisters at the school who still owe something:
+    children with the same number on file, or in a family the school linked
+    (``siblings_for``).
+    """
+    phone = signin.valid_phone(phone_typed)
+    if not phone:
+        return [], BAD_PHONE, 400
+    allowed = (
+        signin.PAYCODE_CLIENT.allow(client_ip(request))
+        and signin.PAYCODE_SESSION.allow(_session_key(request))
+        and signin.FIND_PHONE.allow(phone)
+    )
+    if not allowed:
+        return [], TOO_MANY, 429
+    found = services.find_by_phone(school, phone=phone, first_name=first_name)
+    if not found:
+        return [], NO_MATCH, 404
+    children = list(found)
+    siblings = [s for s in services.siblings_for(found[0], phone) if s not in children]
+    # Only brothers and sisters who still owe something come along: a paid-up
+    # child on the pay screen is one more thing to remove.
+    children += [child.student for child in services.balances(siblings) if child.owed > ZERO]
+    return children[:MAX_CHILDREN], "", 200
 
 
 def look_up_code(request, code: str):
@@ -196,10 +234,14 @@ class FindSchoolView(ParentPage):
 
 
 class SchoolCodeView(ParentPage):
-    """The code from the fee slip, at the school the parent picked."""
+    """Find your child at the school the parent picked.
+
+    By the parent's phone number and the child's first name, or, with
+    ``?with=code``, by the pay code from the fee slip.
+    """
 
     template_name = "parents/code.html"
-    page_title = "Enter your child's pay code"
+    page_title = "Find your child"
 
     def _school(self, slug) -> School:
         school = services.school_by_slug(slug)
@@ -209,6 +251,9 @@ class SchoolCodeView(ParentPage):
 
     def _context(self, request, school, **extra):
         current, children = basket(request)
+        payer = request.session.get(PAYER_KEY) or {}
+        extra.setdefault("how", "code" if request.GET.get("with") == "code" else "phone")
+        extra.setdefault("phone_typed", payer.get("phone_typed", ""))
         return {
             "school": school,
             "children": children if current == school else [],
@@ -221,6 +266,8 @@ class SchoolCodeView(ParentPage):
 
     def post(self, request, slug):
         school = self._school(slug)
+        if request.POST.get("how") == "phone":
+            return self._by_phone(request, school)
         code = request.POST.get("code", "")[:40]
         student, error, status = look_up_code(request, code)
         if student is not None and student.school_id != school.pk:
@@ -228,9 +275,32 @@ class SchoolCodeView(ParentPage):
             student, error, status = None, WRONG_CODE, 404
         if student is None:
             return self.render(
-                request, self._context(request, school, error=error, typed=code), status=status,
+                request, self._context(request, school, how="code", error=error, typed=code),
+                status=status,
             )
         add_to_basket(request, student)
+        return redirect("parents:pay")
+
+    def _by_phone(self, request, school):
+        phone_typed = request.POST.get("phone", "").strip()[:20]
+        first_name = request.POST.get("first_name", "").strip()[:80]
+        children, error, status = look_up_phone(request, school, phone_typed, first_name)
+        if not children:
+            return self.render(
+                request,
+                self._context(request, school, how="phone", error=error,
+                              phone_typed=phone_typed, first_name=first_name),
+                status=status,
+            )
+        for child in children:
+            add_to_basket(request, child)
+        # The number they found their child with is the one they pay from, most
+        # likely: it fills the pay screen's phone field, which they can change.
+        payer = request.session.get(PAYER_KEY) or {}
+        if not payer.get("phone"):
+            request.session[PAYER_KEY] = {
+                **payer, "phone": signin.valid_phone(phone_typed), "phone_typed": phone_typed,
+            }
         return redirect("parents:pay")
 
 
@@ -241,7 +311,7 @@ class PayCodeView(ParentPage):
     page_title = "Enter your child's pay code"
 
     def get(self, request):
-        return self.render(request, {"school": None})
+        return self.render(request, {"school": None, "how": "code"})
 
     def post(self, request):
         code = request.POST.get("code", "")[:40]
@@ -255,7 +325,9 @@ class PayCodeView(ParentPage):
             )
             student, status = None, 409
         if student is None:
-            return self.render(request, {"school": None, "error": error, "typed": code}, status=status)
+            return self.render(
+                request, {"school": None, "how": "code", "error": error, "typed": code}, status=status,
+            )
         add_to_basket(request, student)
         return redirect("parents:pay")
 

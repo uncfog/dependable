@@ -51,7 +51,7 @@ def parent_message(school, link: str) -> str:
     name = school.name if school else "the school"
     return (
         f"You can now pay {name}'s school fees from home: {link}. "
-        "Your child's pay code is on the fee slip, or ask the school office."
+        "Find your child with the phone number the school has for you."
     )
 
 

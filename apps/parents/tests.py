@@ -346,6 +346,106 @@ class PayCodeEntryTests(ParentAppTestCase):
         self.assertEqual(response.status_code, 404)
 
 
+@override_settings(RATE_LIMITS_ENABLED=True)
+class PhoneLookupTests(ParentAppTestCase):
+    """Finding a child by the parent's phone number and the child's first name."""
+
+    def setUp(self):
+        cache.clear()
+        # Tunde is another family's child, on another number.
+        Student.all_objects.filter(pk=self.other.pk).update(parent_phone="08099990000")
+
+    def tearDown(self):
+        cache.clear()
+
+    def find(self, phone="0803 111 2345", first_name="Ejiro", client=None, ip="10.0.0.1"):
+        client = client or self.client
+        return client.post(
+            reverse("parents:school", args=[self.school.slug]),
+            {"how": "phone", "phone": phone, "first_name": first_name}, REMOTE_ADDR=ip,
+        )
+
+    def test_the_school_page_asks_for_the_phone_first(self):
+        response = self.client.get(reverse("parents:school", args=[self.school.slug]))
+        self.assertContains(response, "Find your child")
+        self.assertContains(response, 'name="phone"')
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, "Use a pay code instead")
+        coded = self.client.get(reverse("parents:school", args=[self.school.slug]), {"with": "code"})
+        self.assertContains(coded, 'name="code"')
+        self.assertContains(coded, "Use your phone number instead")
+
+    def test_phone_and_first_name_find_the_child_and_their_brothers_and_sisters(self):
+        response = self.find(phone="+234 803 111 2345", first_name="ejiro")
+        self.assertRedirects(response, reverse("parents:pay"))
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        self.assertIn("Ejiro Okafor", html)
+        self.assertIn("Chioma Okafor", html)
+        self.assertNotIn("Tunde", html)
+        # The number fills the pay screen's phone field.
+        self.assertIn('value="+234 803 111 2345"', html)
+
+    def test_a_brother_or_sister_who_owes_nothing_stays_off(self):
+        Payment.all_objects.create(
+            school=self.school, branch=self.branch, student=self.chioma, term=self.term,
+            amount=D("50000"), status=PaymentStatus.CONFIRMED,
+        )
+        self.find(first_name="Ejiro")
+        _, children = views.basket(SimpleNamespace(session=self.client.session))
+        self.assertEqual(children, [self.ejiro])
+        # Asked for by name, a paid-up child still opens.
+        self.find(first_name="Chioma")
+        _, children = views.basket(SimpleNamespace(session=self.client.session))
+        self.assertIn(self.chioma, children)
+
+    def test_the_child_found_comes_first(self):
+        self.find(first_name="Chioma")
+        _, children = views.basket(SimpleNamespace(session=self.client.session))
+        self.assertEqual(children[0], self.chioma)
+
+    def test_the_second_number_on_file_counts(self):
+        Student.all_objects.filter(pk=self.other.pk).update(parent_phone_alt="0812 000 1111")
+        response = self.find(phone="08120001111", first_name="Tunde")
+        self.assertRedirects(response, reverse("parents:pay"))
+
+    def test_the_number_alone_shows_nothing(self):
+        response = self.find(first_name="Wrong")
+        self.assertEqual(response.status_code, 404)
+        html = unescape(response.content.decode())
+        self.assertIn("We couldn't find your child with that number and name.", html)
+        for name in ("Ejiro", "Chioma", "Okafor"):
+            self.assertNotIn(name, html)
+
+    def test_a_name_with_the_wrong_number_shows_nothing(self):
+        self.assertEqual(self.find(phone="08099990000", first_name="Ejiro").status_code, 404)
+
+    def test_another_schools_child_is_not_found_here(self):
+        Student.all_objects.filter(pk=self.stranger.pk).update(parent_phone="08077776666")
+        self.assertEqual(self.find(phone="08077776666", first_name="Amaka").status_code, 404)
+
+    def test_a_child_who_left_is_not_found(self):
+        Student.all_objects.filter(pk=self.ejiro.pk).update(status="withdrawn")
+        self.assertEqual(self.find().status_code, 404)
+
+    def test_a_number_that_is_not_one_says_so(self):
+        response = self.find(phone="12345")
+        self.assertContains(response, "Enter a phone number like", status_code=400)
+
+    def test_names_cannot_be_guessed_against_one_number(self):
+        for attempt in range(8):
+            self.assertEqual(
+                self.find(first_name=f"Guess{attempt}", client=Client(), ip=f"10.1.0.{attempt}").status_code,
+                404,
+            )
+        # A ninth try at that number is refused, from anywhere, even with the right name.
+        self.assertEqual(self.find(client=Client(), ip="10.2.0.1").status_code, 429)
+
+    def test_it_counts_against_the_visits_limit_too(self):
+        for _ in range(10):
+            self.find(phone=f"080{_:08d}", first_name="X")
+        self.assertEqual(self.find().status_code, 429)
+
+
 class PayingTests(ParentAppTestCase):
     def test_the_pay_screen_reads_the_schools_own_bank_details(self):
         self.enter(self.ejiro)
@@ -675,7 +775,7 @@ class ShareWithParentsTests(ParentAppTestCase):
         self.assertEqual(
             text,
             f"You can now pay {self.school.name}'s school fees from home: {link['url']}. "
-            "Your child's pay code is on the fee slip, or ask the school office.",
+            "Find your child with the phone number the school has for you.",
         )
 
     def test_the_poster_has_the_link_a_qr_code_and_three_steps(self):

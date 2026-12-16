@@ -271,6 +271,33 @@ def phone_on_file(student, phone: str) -> bool:
     }
 
 
+def find_by_phone(school, *, phone: str, first_name: str) -> list[Student]:
+    """Active children at ``school`` with ``phone`` on file and that first name.
+
+    The way a parent finds their child without a pay code. The number alone is
+    not enough, because anyone can know a parent's number: the child's first name
+    must match too, so a stranger with the number learns nothing. Either of the
+    child's two numbers on file counts. A child with two first names ("Mary Ada")
+    is found by either. Nothing is returned for a partial match.
+    """
+    phone = normalise_phone(phone)
+    typed = _words(first_name)
+    if len(phone) < 10 or not typed:
+        return []
+    # Narrowed in the database by the last four digits, then compared in full,
+    # because a number on file may be stored as "0803 111 2345" or "+234...".
+    tail = phone[-4:]
+    rows = (
+        Student.all_objects.filter(school=school, status=StudentStatus.ACTIVE)
+        .filter(Q(parent_phone__endswith=tail) | Q(parent_phone_alt__endswith=tail))
+        .select_related("school_class", "school", "branch")
+    )
+    return [
+        row for row in rows
+        if phone_on_file(row, phone) and typed & _words(row.first_name)
+    ]
+
+
 def siblings_for(student, number: str) -> list[Student]:
     """More of this parent's children at the same school, without a second check.
 
