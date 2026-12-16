@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% comment %}
+Parent phone numbers. Parents find their child by the number on file, so this is
+where those numbers are put right: first the parents who asked to be added (from
+the parent side, when their number found nothing), each with the likeliest
+children and one tap to save the number as that child's second number; then every
+child neither of whose numbers is a Nigerian mobile, each with a field to fix it.
+Editing needs edit_parent_phones; anyone with the parent app can read it.
+{% endcomment %}
+
+{% block back_href %}{% url 'parent_app:index' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+
+  {% if asking %}
+    <section class="card p-4" aria-labelledby="asking-heading">
+      <h2 id="asking-heading" class="card-heading">Asking to be added</h2>
+      <ul class="mt-1 divide-y divide-ink-200">
+        {% for item in asking %}
+          {% with req=item.request %}
+          <li class="py-3" data-number-request="{{ req.pk }}">
+            <p class="row-title">{{ req.child_name }}{% if req.school_class %} &middot; {{ req.school_class.display_name }}{% endif %}</p>
+            <p class="row-meta"><span class="numeric">{{ req.phone_display }}</span> &middot; {{ req.created_at|timesince }} ago</p>
+            {% if can_edit %}
+              <div class="mt-2 flex flex-wrap gap-2">
+                {% for student in item.candidates %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save">
+                    <input type="hidden" name="request" value="{{ req.pk }}">
+                    <input type="hidden" name="student" value="{{ student.pk }}">
+                    <button type="submit" class="btn btn-primary btn-sm">Save to {{ student.full_name }}{% if not req.school_class %} ({{ student.school_class.display_name }}){% endif %}</button>
+                  </form>
+                {% empty %}
+                  <p class="row-meta w-full">No child matches. Find them in Students.</p>
+                {% endfor %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="dismiss">
+                  <input type="hidden" name="request" value="{{ req.pk }}">
+                  <button type="submit" class="btn btn-ghost btn-sm">Dismiss</button>
+                </form>
+              </div>
+            {% endif %}
+          </li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="card p-4" aria-labelledby="unreachable-heading">
+    <h2 id="unreachable-heading" class="card-heading">{% if unreachable %}{{ unreachable|length }} child{{ unreachable|length|pluralize:"ren" }} can't be found by phone{% else %}Every child can be found by phone{% endif %}</h2>
+    {% if unreachable %}
+      <p class="row-meta">No mobile number on file.</p>
+      <ul class="mt-1 divide-y divide-ink-200">
+        {% for student in unreachable %}
+          <li class="py-3" data-unreachable="{{ student.pk }}">
+            <p class="row-title"><a href="{{ student.get_absolute_url }}" class="hover:underline">{{ student.full_name }}</a></p>
+            <p class="row-meta">{{ student.school_class.display_name }} &middot; {% if student.parent_phone %}<span class="numeric">{{ student.parent_phone }}</span>{% else %}No number{% endif %}</p>
+            {% if can_edit %}
+              <form method="post" class="mt-2 flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="fix">
+                <input type="hidden" name="student" value="{{ student.pk }}">
+                <label class="sr-only" for="phone-{{ student.pk }}">Parent's phone for {{ student.full_name }}</label>
+                <input class="field-input min-w-0 flex-1" id="phone-{{ student.pk }}" name="phone" type="tel" inputmode="tel" placeholder="0803 123 4567" value="{{ student.fix_typed }}"{% if student.fix_error %} aria-invalid="true" aria-describedby="phone-err-{{ student.pk }}"{% endif %}>
+                <button type="submit" class="btn btn-primary shrink-0">Save</button>
+              </form>
+              {% if student.fix_error %}<p class="field-error" id="phone-err-{{ student.pk }}">{{ student.fix_error }}</p>{% endif %}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -57,6 +57,7 @@ ACTION_LABELS = {
     "handover.cancelled": "Role handover cancelled",
     "handover.declined": "Role handover declined",
     "handover.completed": "Role handed over",
+    "student.parent_phone_changed": "Parent phone changed",
 }
 
 

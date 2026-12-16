@@ -1,0 +1,45 @@
+{% extends "sc/base.html" %}
+{% comment %}
+"Ask the school to add my number": shown after a phone look-up found nothing.
+The child's name, class and the parent's number go to the campus's bursar, who
+saves the number to the child with one tap (Parent app › Parent phone numbers).
+Nothing about any child is shown here, sent or not.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:school' school.slug as back %}{% include "sc/_back.html" with href=back %}
+    {% include "sc/_chat.html" %}
+  </div>
+  <p class="sc-note" style="margin-top:4px">{{ school.name }}{% if school.town %}, {{ school.town }}{% endif %}</p>
+  {% if sent %}
+    <h1 class="sc-h">Sent to the school</h1>
+    <p class="sc-lede">Once they add your number, find your child again.</p>
+    <a class="sc-pill sc-pill-mint" style="margin-top:18px" href="{% url 'parents:school' school.slug %}">Back</a>
+  {% else %}
+    <h1 class="sc-h">Ask the school to add your number</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="sc-field">
+        <label for="child_name">Your child's full name</label>
+        <input class="sc-input" id="child_name" name="child_name" value="{{ child_name }}" autocomplete="off" autocapitalize="words" required{% if errors.child_name %} aria-invalid="true" aria-describedby="e-child"{% endif %}>
+        {% if errors.child_name %}<p class="sc-err" id="e-child">{{ errors.child_name }}</p>{% endif %}
+      </div>
+      <div class="sc-field">
+        <label for="school_class">Class</label>
+        <select class="sc-input" id="school_class" name="school_class" required{% if errors.school_class %} aria-invalid="true" aria-describedby="e-class"{% endif %}>
+          <option value="">Pick a class</option>
+          {% for klass in classes %}<option value="{{ klass.pk }}"{% if chosen == klass.pk|stringformat:"s" %} selected{% endif %}>{{ klass.display_name }}</option>{% endfor %}
+        </select>
+        {% if errors.school_class %}<p class="sc-err" id="e-class">{{ errors.school_class }}</p>{% endif %}
+      </div>
+      <div class="sc-field">
+        <label for="phone">Your phone number</label>
+        <input class="sc-input" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="{{ phone_typed }}" placeholder="0803 123 4567" required{% if errors.phone %} aria-invalid="true" aria-describedby="e-phone"{% endif %}>
+        {% if errors.phone %}<p class="sc-err" id="e-phone">{{ errors.phone }}</p>{% endif %}
+      </div>
+      {% if errors.form %}<p class="sc-err" role="alert">{{ errors.form }}</p>{% endif %}
+      <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:18px">Send to the school</button>
+    </form>
+  {% endif %}
+  <div class="sc-gap"></div>
+{% endblock %}

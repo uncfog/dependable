@@ -45,6 +45,13 @@ PAYCODE_CLIENT = Limit("parent-paycode-client", 30, HOUR)
 #: parent has given it: an address can be changed, these are harder to.
 PAYCODE_SESSION = Limit("parent-paycode-session", 10, 15 * MINUTE)
 PAYCODE_PHONE = Limit("parent-paycode-phone", 15, HOUR)
+#: Phone-and-first-name look-ups for one number: the number is what a stranger
+#: might know, so guessing names against it is held tighter than the code limits.
+FIND_PHONE = Limit("parent-find-phone", 8, HOUR)
+#: "Ask the school to add my number" requests, by number and by address: each one
+#: lands on a bursar's list, so a few an hour is plenty for a real parent.
+ASK_PHONE = Limit("parent-ask-phone", 3, HOUR)
+ASK_CLIENT = Limit("parent-ask-client", 10, HOUR)
 #: "I've made the transfer" reports, by phone and by address.
 REPORT_PHONE = Limit("parent-report-phone", 10, HOUR)
 REPORT_CLIENT = Limit("parent-report-client", 40, HOUR)

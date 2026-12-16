@@ -30,7 +30,7 @@ import secrets
 from django.db import models
 from django.utils import timezone
 
-from apps.core.models import TimeStampedModel
+from apps.core.models import TenantScopedModel, TimeStampedModel
 
 #: No 0/O, 1/I/L: a pay code is read off a fee slip and typed into a narration box.
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -273,3 +273,54 @@ class ParentPayment(TimeStampedModel):
             ParentPaymentStatus.PARTLY: "status-partial",
             ParentPaymentStatus.PENDING: "status-pending",
         }.get(self.status, "status-void")
+
+
+class NumberRequestStatus(models.TextChoices):
+    OPEN = "open", "Waiting"
+    SAVED = "saved", "Number saved"
+    DISMISSED = "dismissed", "Dismissed"
+
+
+class NumberRequest(TenantScopedModel):
+    """"Ask the school to add my number": a parent whose phone found no child.
+
+    Sent from the parent's side with no sign-in, so it names a child only as the
+    parent typed it. Nothing here is shown back to the parent, and nothing on the
+    child's record changes until a member of staff matches it to a child and
+    saves the number (as the second number, ``Student.parent_phone_alt``).
+
+    The campus comes from the class the parent picked, so each campus's bursar
+    sees their own; a request with no class is school-wide.
+    """
+
+    child_name = models.CharField(max_length=160)
+    school_class = models.ForeignKey(
+        "academics.Class", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="number_requests",
+    )
+    #: Local form, ``08031234567``.
+    phone = models.CharField(max_length=20)
+    status = models.CharField(
+        max_length=12, choices=NumberRequestStatus.choices, default=NumberRequestStatus.OPEN,
+    )
+    #: The child the number was saved to.
+    student = models.ForeignKey(
+        "students.Student", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="number_requests",
+    )
+    handled_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta(TenantScopedModel.Meta):
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.child_name} · {self.phone}"
+
+    @property
+    def phone_display(self) -> str:
+        from apps.students.validators import format_phone
+
+        return format_phone(self.phone)

@@ -78,6 +78,10 @@ class Capability(str, Enum):
     # between children is the proprietor's, like the rest of the school's setup.
     VIEW_PARENT_APP = "view_parent_app"
     MANAGE_PARENT_APP = "manage_parent_app"
+    # Fixing a child's parent phone numbers, and saving a number a parent asked
+    # to be added. Narrower than MANAGE_STUDENTS on purpose: parents find their
+    # child by that number, and the bursar is who they call when it fails.
+    EDIT_PARENT_PHONES = "edit_parent_phones"
     # Which features a school has. The platform's decision and nobody else's:
     # a proprietor who could switch on their own paid add-ons would be writing
     # their own invoice. Granted only in _PLATFORM below, and it is the one
@@ -125,6 +129,7 @@ _LEADERSHIP = frozenset(
         Capability.VIEW_FAMILIES,
         Capability.MANAGE_FAMILIES,
         Capability.VIEW_PARENT_APP,
+        Capability.EDIT_PARENT_PHONES,
     }
 )
 
@@ -211,6 +216,9 @@ _BURSAR = frozenset(
         Capability.RECORD_ADMISSION_PAYMENTS,
         Capability.VIEW_FAMILIES,
         Capability.VIEW_PARENT_APP,
+        # Only the two phone numbers on a child's record, for parents who
+        # cannot find their child by phone. Not the rest of the roster.
+        Capability.EDIT_PARENT_PHONES,
     }
 )
 

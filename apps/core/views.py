@@ -40,7 +40,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import NoReverseMatch, reverse, reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.generic import DetailView, FormView, TemplateView, UpdateView, View
 
@@ -922,7 +922,8 @@ def recent_payments(request) -> list:
     a school that has switched the payments module off. Scoping is the tenant
     manager's job, as everywhere else: an owner sees every campus, a principal
     or bursar their own. Voided rows are left out; the feed is money coming in,
-    and a reversal is something the payments page shows in context.
+    and a reversal is something the payments page shows in context. Payments
+    waiting for a check are left out too for anyone who checks them.
 
     Ordered by the model's own ordering (date paid, then entry), so the feed's
     top rows are the same as the first rows behind "See all".
@@ -931,11 +932,12 @@ def recent_payments(request) -> list:
         return []
     from apps.payments.models import Payment, PaymentStatus
 
-    return list(
-        Payment.objects.exclude(status=PaymentStatus.VOID)
-        .select_related("student")
-        .order_by("-date_paid", "-id")[:RECENT_PAYMENTS_LIMIT]
-    )
+    shown = Payment.objects.exclude(status=PaymentStatus.VOID)
+    if has_capability(request.user, Capability.RECORD_PAYMENTS):
+        # Whoever checks payments has them in "Waiting for you" beside this feed,
+        # so they are not listed twice (the 16 Dec review of repeats).
+        shown = shown.exclude(status=PaymentStatus.PENDING)
+    return list(shown.select_related("student").order_by("-date_paid", "-id")[:RECENT_PAYMENTS_LIMIT])
 
 
 #: How many receipts the owner's "Waiting for you" list names. The full count is in
@@ -961,125 +963,16 @@ def waiting_receipts(request) -> list:
     )
 
 
-#: The phone overview's quick-access tiles. Each colour marks the section it opens.
-QUICK_ACCESS = (
-    ("Daily payments", "payments:daily", "blue", "calendar"),
-    ("Students", "students:student_list", "purple", "person"),
-    ("Payments", "payments:index", "green", "lines"),
-    ("Families", "families:list", "purple", "family"),
-    ("Family payments", "payments:shared_list", "green", "wallet"),
-    ("Fee structures", "fees:structure_list", "amber", "naira"),
-    ("Reports", "reports:index", "blue", "bars"),
-)
+def phone_home(request) -> dict:
+    """The phone home's to-dos and lists, for an owner, principal or bursar.
 
-
-def quick_access(request) -> list[dict]:
-    """The tiles this account may open: the sidebar already decided, so ask it."""
+    The home used to carry two rows of shortcut tiles. They repeated the bottom
+    bar and All services, so they went (the 16 Dec review of repeats).
+    """
     from .context_processors import tenancy
 
-    allowed = {
-        item.href
-        for section in tenancy(request)["nav_sections"]
-        for item in section.items
-        if item.available
-    }
-    tiles = []
-    for label, url_name, tint, icon in QUICK_ACCESS:
-        href = reverse(url_name)
-        if url_name == "payments:daily":
-            # Not a sidebar entry, so asked directly: anyone who can see payments.
-            permitted = has_capability(request.user, Capability.VIEW_PAYMENTS)
-        else:
-            permitted = href in allowed
-        if permitted:
-            tiles.append({"label": label, "href": href, "tint": tint, "icon": icon})
-    return tiles
-
-
-#: The phone home's two rows of shortcuts, as the redesign draws them. Each is
-#: (label, url name, glyph path on the 24px grid). The four in a mint tile are the
-#: day's actions; the round ones below are the rest of the school at a glance,
-#: ending in All services. Every tile is offered only where the sidebar would be.
-PHONE_ACTIONS = (
-    ("Students", "students:student_list",
-     "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"
-     "M21 20v-1a4 4 0 0 0-3-3.9"),
-    ("Remind", "messaging:fee_reminder", "M4 18l1.2-3.6A8 8 0 1 1 9 18.8L4 20zM12 8v4M12 15h.01"),
-    ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
-    ("Receipts", "payments:index", "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"),
-)
-PHONE_SERVICES = (
-    ("Fees by Class", "reports:by_class", "M3 4h18v16H3zM3 10h18M9 10v10"),
-    ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
-    ("Staff & Roles", "staff:list", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"),
-    ("Fee list", "fees:structure_list", "M3 7h18v12H3zM3 11h18M7 15h3"),
-)
-#: Where a tile's own gate is not a sidebar row, the sidebar row it rides on.
-PHONE_GATES = {
-    "payments:record": None,  # Asked of the capability directly; see phone_home.
-    "payments:daily": "payments:index",
-    "reports:by_class": "reports:index",
-    "messaging:fee_reminder": "messaging:index",
-}
-
-
-def phone_home(request, status=None) -> dict:
-    """The phone home's tiles and to-dos, for an owner, principal or bursar."""
-    from .context_processors import tenancy
-
-    ctx = tenancy(request)
-    allowed = {
-        item.href
-        for section in ctx["nav_sections"]
-        for item in section.items
-        if item.available
-    }
-    capabilities = ctx["capabilities"]
-
-    def permitted(url_name: str) -> str | None:
-        try:
-            href = reverse(url_name)
-        except NoReverseMatch:
-            return None
-        if url_name == "payments:record":
-            return href if "record_payments" in capabilities else None
-        if url_name == "messaging:fee_reminder" and "send_messages" not in capabilities:
-            return None
-        gate = PHONE_GATES.get(url_name, url_name)
-        try:
-            gate_href = reverse(gate)
-        except NoReverseMatch:
-            return None
-        return href if gate_href in allowed else None
-
-    def tiles(source, limit):
-        found = []
-        for label, url_name, icon in source:
-            href = permitted(url_name)
-            if href and href not in {tile["href"] for tile in found}:
-                found.append({"label": label, "href": href, "icon": icon})
-        return found[:limit]
-
-    actions = tiles(PHONE_ACTIONS, 4)
-    services = tiles(PHONE_SERVICES, 7)
-    services.append({
-        "label": "More",
-        "href": reverse("core:services"),
-        "icon": "M5 12h.01M12 12h.01M19 12h.01",
-    })
-
-    owing = 0
-    if status:
-        owing = sum(
-            bucket["count"] for bucket in status.get("buckets", []) if bucket["key"] != "paid"
-        )
-    remind_href = permitted("messaging:fee_reminder")
+    capabilities = tenancy(request)["capabilities"]
     return {
-        "phone_actions": actions,
-        "phone_services": services,
-        "owing_count": owing,
-        "remind_href": remind_href if owing else None,
-        "record_hub_href": permitted("payments:record"),
         "quick_record_href": reverse("payments:record") if "record_payments" in capabilities else None,
         # Charge on POS shows only once card payments through SchoolCord exist.
         "pos_charge_href": None,
@@ -1181,7 +1074,8 @@ def who_owes(request, capabilities) -> dict:
 
 
 def home_tasks(request, capabilities) -> dict:
-    """The task cards under the term card: money waiting to be checked.
+    """The task cards under the term card: money waiting to be checked, and
+    parents asking for their number to be added (the parent app).
 
     Payments the school recorded and parents' reports are counted apart, because
     they are checked differently: a report is the parent's word, nothing more.
@@ -1199,16 +1093,28 @@ def home_tasks(request, capabilities) -> dict:
         tasks.append({
             "title": f"{ours['n']} payment{'s' if ours['n'] != 1 else ''} to check",
             "amount": ours["total"] or ZERO,
-            "meta": "Find each one in the bank, then tap Found it.",
+            "meta": "Recorded at the school",
             "href": queue + "?from=school",
         })
     if reports["n"]:
         tasks.append({
             "title": f"{reports['n']} parent report{'s' if reports['n'] != 1 else ''} waiting",
             "amount": reports["total"] or ZERO,
-            "meta": "Parents say they paid. Check the bank before it counts.",
+            "meta": "Reported by parents",
             "href": queue + "?from=parents",
         })
+    if "edit_parent_phones" in capabilities:
+        from apps.parents.models import NumberRequest, NumberRequestStatus
+
+        asking = NumberRequest.objects.filter(status=NumberRequestStatus.OPEN).count()
+        if asking:
+            tasks.append({
+                "title": f"{asking} parent{'s' if asking != 1 else ''} asking to be added",
+                "amount": None,
+                "meta": "Their number found no child",
+                "icon": "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2",
+                "href": reverse("parent_app:phones"),
+            })
     return {"tasks": tasks}
 
 
@@ -1241,8 +1147,18 @@ def owner_overview(request, capabilities) -> dict:
             | Q(action="school.changed", changes__has_any_keys=[
                 "bank_name", "bank_account_number", "bank_account_name", "bank_verified_at",
             ])
-        ).order_by("-created_at", "-pk")[:5]
+        ).order_by("-created_at", "-pk")[:15]
     )
+    # One row per payment: a voided payment shows once, as voided, not also as
+    # "Recorded" underneath. Newest first, so the first event seen is the latest.
+    seen, latest = set(), []
+    for event in events:
+        key = (event.action.split(".")[0], event.target_id)
+        if key[0] == "payment" and key in seen:
+            continue
+        seen.add(key)
+        latest.append(event)
+    events = latest[:5]
     payment_ids = [int(e.target_id) for e in events if e.action.startswith("payment.") and e.target_id.isdigit()]
     payments = {
         p.pk: p for p in Payment.all_objects.filter(pk__in=payment_ids).select_related("student")
@@ -1318,7 +1234,6 @@ def overview_figures(request, terms, expected_total) -> dict:
             if expected_total else Decimal("0.0")
         ),
         "waiting_receipts": waiting_receipts(request),
-        "quick_access": quick_access(request),
     }
 
 
@@ -1405,7 +1320,7 @@ class SchoolDashboardView(RoleDashboardMixin, TemplateView):
         # has come in, what is waiting for a check and what is still owed.
         terms = list(current_terms.values())
         context.update(overview_figures(self.request, terms, expected_fees(terms)))
-        context.update(phone_home(self.request, context.get("status")))
+        context.update(phone_home(self.request))
         context["page_title"] = "Overview"
         return context
 
@@ -1463,7 +1378,7 @@ class BranchDashboardView(RoleDashboardMixin, TemplateView):
         context["recent_payments"] = recent_payments(self.request)
         terms = [term] if term is not None else []
         context.update(overview_figures(self.request, terms, expected_fees(terms)))
-        context.update(phone_home(self.request, context.get("status")))
+        context.update(phone_home(self.request))
         context["page_title"] = "Overview"
         return context
 
@@ -1539,7 +1454,7 @@ class BursarDashboardView(RoleDashboardMixin, TemplateView):
         context["status"] = status_breakdown(term)
         terms = [term] if term is not None else []
         context.update(overview_figures(self.request, terms, expected_total))
-        context.update(phone_home(self.request, context.get("status")))
+        context.update(phone_home(self.request))
         context["page_title"] = "Overview"
         return context
 

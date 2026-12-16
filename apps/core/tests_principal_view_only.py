@@ -271,8 +271,10 @@ class BursarUnchangedTests(SetupFixtures):
                 Capability.RECORD_PAYMENTS,
                 Capability.VIEW_ADMISSION_PAYMENTS,
                 Capability.RECORD_ADMISSION_PAYMENTS,
-                # The parent app's page and pay codes (module "parents").
+                # The parent app's page and pay codes (module "parents"), and
+                # fixing the parent phone numbers parents find their child by.
                 Capability.VIEW_PARENT_APP,
+                Capability.EDIT_PARENT_PHONES,
             }),
         )
 

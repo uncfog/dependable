@@ -124,30 +124,25 @@ class MeAndServicesTests(PaymentsTestCase):
 
 
 class PhoneHomeTests(PaymentsTestCase):
-    def test_the_hero_card_and_tiles_are_on_the_bursars_home(self):
+    def test_the_term_card_and_no_repeats_on_the_bursars_home(self):
         self.pay(self.ada, "20000")
+        self.pay(self.ada, "1000", status=PaymentStatus.PENDING)
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:bursar_dashboard"))
 
-        # The prototype's dashboard header replaced the hero card.
         self.assertContains(response, 'class="sc-dhead sc-home-head"')
-        self.assertContains(response, "You see the whole term")
         self.assertContains(response, "Who still owes")
         self.assertContains(response, f'href="{reverse("payments:record")}">Record a payment')
-        labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertEqual(labels[0], "Students")
-        self.assertNotIn("Record", labels)
-        services = [tile["label"] for tile in response.context["phone_services"]]
-        self.assertNotIn("Family payments", services)
-        self.assertNotIn("Daily payments", services)
-        # The Outstanding page is gone: the Students class list shows who owes.
-        self.assertNotIn("Outstanding", labels)
-        self.assertNotIn("Outstanding", services)
-        # Families moved up to the action row, so it is never in the grid.
-        self.assertNotIn("Families", services)
-        self.assertEqual(response.context["phone_services"][-1]["href"],
-                         reverse("core:services"))
         self.assertContains(response, "Hi, ")
+        # The 16 Dec review of repeats: the payments to check are a task card
+        # only, not also a link in the term card; the collected share is said
+        # once, beside the bar; no shortcut tiles copy the bottom bar.
+        self.assertContains(response, "1 payment to check", count=1)
+        self.assertNotContains(response, "waiting to be checked")
+        self.assertNotContains(response, "<small>Collected</small>")
+        self.assertNotContains(response, 'class="action-card"')
+        self.assertNotContains(response, 'class="service-card"')
+        self.assertNotIn("phone_actions", response.context)
 
     def test_pending_receipts_become_a_to_do(self):
         self.pay(self.ada, "1000", status=PaymentStatus.PENDING)
@@ -164,5 +159,36 @@ class PhoneHomeTests(PaymentsTestCase):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(reverse(name))
-                self.assertContains(response, 'class="action-card"')
-                self.assertIn("owing_count", response.context)
+                self.assertContains(response, 'class="sc-dhead sc-home-head"')
+                self.assertContains(response, "Who still owes")
+
+
+class RepeatsReviewTests(PaymentsTestCase):
+    """The 16 Dec review of repeated information on the home screens."""
+
+    def test_the_bursar_gets_no_setup_card(self):
+        # The four setup steps are the owner's; the card used to show blank
+        # counts ("Finish setting up — of done") because nothing filled it in.
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("core:bursar_dashboard"))
+        self.assertNotContains(response, "Finish setting up")
+
+    def test_a_voided_payment_shows_once_in_recent_activity(self):
+        payment = self.pay(self.ada, "5000")
+        payment.status = PaymentStatus.VOID
+        payment.save()
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("core:school_dashboard"))
+        titles = [item["title"] for item in response.context["activity"]]
+        name = self.ada.full_name
+        self.assertIn(f"Voided for {name}", titles)
+        self.assertNotIn(f"Recorded for {name}", titles)
+
+    def test_the_owners_waiting_row_is_not_repeated_by_task_cards(self):
+        self.pay(self.ada, "1000", status=PaymentStatus.PENDING, recorded_by=self.owner)
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("core:school_dashboard"))
+        # An owner who records payments gets the task card, so the This week
+        # card drops its own "Waiting to be checked" row.
+        self.assertContains(response, "1 payment to check")
+        self.assertNotContains(response, "Waiting to be checked")

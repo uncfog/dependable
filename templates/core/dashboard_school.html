@@ -55,14 +55,11 @@ campuses themselves lives at /branches/.
 
   {% if has_current_term %}{% include "core/_status_tiles.html" %}{% endif %}
 
-  <div class="max-lg:hidden">{% include "core/_quick_access.html" %}</div>
-
   {% if branches_without_a_term %}
     <div class="note-banner">
       <span>
         <strong>No current term at {{ branches_without_a_term|join:", " }}.</strong>
-        Nothing there can be priced or billed until one is set, and those campuses
-        contribute nothing to any figure above.
+        Set one to bill fees there.
       </span>
       <a href="{% url 'fees:term_list' %}" class="btn btn-primary btn-sm">Set a term</a>
     </div>
@@ -96,11 +93,7 @@ campuses themselves lives at /branches/.
           Add your school logo
           {% include "partials/_tile_arrow.html" %}
         </p>
-        <p class="mt-0.5 text-sm text-ink-600">
-          It appears in the sidebar and on every payment receipt a parent is
-          handed. Until then, {{ current_school.name }} shows as
-          &ldquo;{{ current_school.initial }}&rdquo;.
-        </p>
+        <p class="mt-0.5 text-sm text-ink-600">For your receipts and the app.</p>
       </div>
     </a>
   {% endif %}

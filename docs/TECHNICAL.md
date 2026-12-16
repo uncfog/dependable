@@ -541,13 +541,43 @@ school switches it off.
   account with Korapay; a dry run unless `--commit`.
 - **The flow** (no account, no sign-in; the design is `design/schoolcord-prototype.html`):
   splash (`/`) → **Pick your child's school** (`/parents/schools/`, a real search; no
-  match shows "Not on SchoolCord yet?") → **Enter your child's pay code**
-  (`/parents/schools/<slug>/`) → **Pay** (`/parents/pay/`: the child card, the amount,
+  match shows "Not on SchoolCord yet?") → **Find your child**
+  (`/parents/schools/<slug>/`: the parent's phone number and the child's first name,
+  or a pay code at `?with=code`) → **Pay** (`/parents/pay/`: the child card, the amount,
   the school's own bank details with copy buttons, the narration, the payer's name and
   phone, "I've made the transfer") → **Receipt** (`/parents/receipts/<PP-…>/`, readable
   only from the browser that made it). `/parents/code/` takes a code with no school
   picked first. The receipt has **Share on WhatsApp** (a `wa.me` link; SchoolCord sends
   nothing).
+- **Finding a child by phone** (`services.find_by_phone`, `views.look_up_phone`): the
+  number must be one of the child's two numbers on file (`parent_phone`,
+  `parent_phone_alt`, any written form) and the first name must match one word of the
+  child's first name, case ignored. The number alone shows nothing, so a stranger who
+  knows a parent's number learns nothing. The child found comes first, then brothers
+  and sisters who still owe something (`siblings_for`: the same number on file, or a
+  family the school linked); paid-up ones stay off. Any miss reads "We couldn't find
+  your child with that number and name…", never which half was wrong. Every attempt
+  counts against the pay-code limits for the address and the visit, and against the
+  number (`signin.FIND_PHONE`, 8 an hour), so names cannot be guessed against one
+  parent's number. The number found with fills the pay screen's phone field.
+- **When the number finds nothing**, the page offers **Ask the school to add my number**
+  (`/parents/schools/<slug>/add-my-number/`, `views.AskNumberView`): the child's
+  name, their class (the school's classes with pupils) and the parent's number,
+  pre-filled from the failed look-up. It saves a `NumberRequest` (campus from the
+  class) and notifies the campus's bursars, or its principal and the owners if it has
+  none (`services.tell_bursar_about`, kind `parent_number`). The parent is told only
+  "Sent to the school", whatever the name matched. Limited per number (3 an hour)
+  and per address (10); the same open request twice is one row.
+- **Parent phone numbers** (staff, `parent_app:phones`): the Parent app page has a
+  card counting children no parent can find by phone (neither number on file is a
+  Nigerian mobile, `services.unreachable`). The page lists parents asking to be
+  added, each with up to three likely children (`services.request_candidates`) and
+  "Save to {child}", which saves the number as the child's second number (the first
+  if they have none) and closes the request; then every unreachable child with a field
+  to fix the first number. Saving needs `edit_parent_phones`, which owners,
+  principals and bursars hold (only these two fields, not the roster). Each change is
+  audit-logged as `student.parent_phone_changed`. Open requests are also a task card
+  on the home ("{n} parents asking to be added").
 - **Pay codes** are found, never browsed: no page lists pupils. New codes are
   `CD-` + 7 characters from an alphabet with no look-alikes (`new_pay_code_body`); old
   5-character codes still work. `services.normalise_code` ignores case, spaces, dashes

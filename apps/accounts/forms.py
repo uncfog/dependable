@@ -57,10 +57,6 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
         self.fields["first_name"].label = "First name"
         self.fields["last_name"].label = "Surname"
         self.fields["job_title"].label = "Job title"
-        self.fields["job_title"].help_text = (
-            "What you do here, in your school's own words. It appears beside "
-            "your name and never affects what you can see."
-        )
         # A blank display name leaves the shell falling back to the username,
         # which is derived from an email address and reads like one.
         self.fields["first_name"].required = True
@@ -88,7 +84,6 @@ class EmailChangeForm(StyledFormMixin, forms.Form):
 
     email = forms.EmailField(
         label="New email address",
-        help_text="You can sign in with it, and password-reset emails are sent to it.",
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
     current_password = forms.CharField(

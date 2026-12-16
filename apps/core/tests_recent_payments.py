@@ -136,15 +136,14 @@ class TenantScopingTests(RecentPaymentsTestCase):
 
 
 class OrderingTests(RecentPaymentsTestCase):
-    def test_newest_first_with_pending_shown_and_voided_left_out(self):
+    def test_newest_first_with_pending_and_voided_left_out(self):
+        # Whoever checks payments has the pending ones in "Waiting for you"
+        # beside the feed, so the feed does not list them a second time.
         response = self.feed_on(self.principal, "core:branch_dashboard")
-        self.assertEqual(
-            self.pks(response),
-            [self.north_pending.pk, self.north_new.pk, self.north_old.pk],
-        )
-        self.assertContains(response, "Pending")
+        self.assertEqual(self.pks(response), [self.north_new.pk, self.north_old.pk])
         self.assertContains(response, "Confirmed")
         self.assertNotIn(self.north_void.pk, self.pks(response))
+        self.assertIn(self.north_pending, response.context["waiting_receipts"])
 
     def test_same_day_payments_put_the_later_entry_first(self):
         today = timezone.localdate()
