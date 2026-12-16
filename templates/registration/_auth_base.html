@@ -126,14 +126,7 @@ Pages fill:
       {% block auth_footer %}{% endblock %}
       </div>
 
-      {% comment %}
-      The signed-out screens have no shell header to hang the theme switch on,
-      and this is where a first-time user meets the product -- so it sits under
-      the form rather than being unavailable until after sign-in.
-      {% endcomment %}
-      <div class="mt-10 flex justify-center">
-        {% include "partials/_theme_toggle.html" %}
-      </div>
+      {# Public pages have no theme switch (16 Dec review, fix 13): they follow the device. #}
 
     </div>
   </div>

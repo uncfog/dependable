@@ -125,12 +125,11 @@ class EveryPaymentHasATransactionTests(AllocationTestCase):
         self.assertEqual(txn.unallocated, D("0"))
 
     def test_the_screen_gets_one_too(self):
+        from .tests_record import record_payment
+
         self.client.force_login(self.bursar)
-        self.client.post(
-            reverse("payments:record"),
-            {"student": "A1", "amount": "5000", "label": "school_fees", "method": "cash",
-             "date_paid": timezone.localdate().isoformat(), "confirm_now": "on"},
-        )
+        child = Student.all_objects.get(admission_number="A1")
+        record_payment(self.client, [child], amount="5,000")
 
         self.assertEqual(Payment.all_objects.get().transaction.amount, D("5000"))
 

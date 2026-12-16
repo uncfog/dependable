@@ -41,6 +41,7 @@ ACTION_LABELS = {
     "payment.unconfirmed": "Taken back to pending",
     "payment.voided": "Voided",
     "payment.deleted": "Deleted",
+    "payment.duplicate_recorded": "Recorded although it looked like a duplicate",
     "paymenttransaction.created": "Recorded",
     "paymenttransaction.changed": "Corrected",
     "paymenttransaction.confirmed": "Confirmed",

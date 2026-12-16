@@ -1144,9 +1144,6 @@
       padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
     }
 
-    .toast-region {
-      bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
-    }
 
     .row-actions {
       bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom)) !important;
@@ -2333,6 +2330,21 @@
   .toast.is-in {
     transform: translateY(0);
     opacity: 1;
+  }
+
+  /* On a phone, toasts drop from the top, under the header, where the eye
+     already is and where they cannot cover the bottom bar or a form's button
+     (the 16 Dec review). */
+  @media (max-width: 1023.98px) {
+    .toast-region {
+      top: calc(4rem + env(safe-area-inset-top));
+      bottom: auto;
+      flex-direction: column;
+      padding-top: 0.5rem;
+      padding-bottom: 0;
+    }
+    .toast { transform: translateY(-140%); }
+    .toast.is-in { transform: translateY(0); }
   }
 
   /* The icon. Never grows, never shrinks, always square.
@@ -3903,6 +3915,39 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 
 /* --- Rows: to-dos, list cards, method rows -------------------------------- */
+/* Payments on a phone: two lines, nothing truncated, status as a dot and a word. */
+.pay-row {
+  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem;
+  min-height: 2.75rem; color: var(--color-ink-900);
+}
+.pay-row + .pay-row { border-top: 1px solid var(--color-ink-200); }
+.pay-row-top, .pay-row-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.pay-row .row-meta { overflow-wrap: anywhere; }
+.pay-status { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
+.pay-status-pending { color: var(--color-partial-strong); }
+.pay-status-confirmed { color: var(--color-paid-strong, var(--color-mint-ink)); }
+.pay-status-void { color: var(--color-ink-600); text-decoration: line-through; }
+/* Pending receipts: the slip as a small thumbnail that opens the gated file. */
+.slip-thumb {
+  display: grid; place-items: center; flex: none; width: 4.5rem; height: 4.5rem;
+  overflow: hidden; border: 1px solid var(--color-ink-200); border-radius: 12px;
+  background-color: var(--color-ink-50);
+}
+.slip-thumb > * { grid-area: 1 / 1; }
+.slip-thumb img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.slip-thumb-label { font-size: 0.75rem; font-weight: 700; color: var(--color-ink-600); }
+.not-in-bank > summary { list-style: none; }
+.not-in-bank > summary::-webkit-details-marker { display: none; }
+.not-in-bank[open] { flex-basis: 100%; }
+/* The home's task cards: what waits to be checked, with its amount. */
+.task-card {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem;
+  padding: 0.875rem 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px;
+  background-color: var(--color-surface); color: var(--color-ink-900);
+}
+.task-card:hover { border-color: var(--color-ink-300); }
+/* A dot that states, not one that pulses: lists of past events. */
+.status-dot-still::after { display: none; }
 .todo-card { padding: 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px; background-color: var(--color-surface); }
 .todo-title { font-size: 1rem; font-weight: 700; color: var(--color-ink-900); }
 .todo-row { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
@@ -4936,11 +4981,7 @@ h2.auth-title {
   .sc-auth-card .field-input { min-height: 3.25rem; border-radius: 14px; background-color: var(--color-surface); }
 }
 
-/* A page with a pinned button and no bottom bar (`no-bottom-nav`): its toasts
-   sit above the button rather than over it. */
-@media (max-width: 1023.98px) {
-  body:has(.no-bottom-nav) .toast-region { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
-}
+/* (Toasts on a phone now sit at the top, so a pinned button is never covered.) */
 
 /* --- Find a student: the class picker ------------------------------------ */
 .class-chip {
@@ -5024,6 +5065,13 @@ h2.auth-title {
 .pill-tabs:has(.pill-tab-radio) { background-color: var(--color-ink-100); border-color: transparent; }
 .pill-tab-radio input:focus-visible + span { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 .share-row[hidden] { display: none; }
+
+/* --- Record a payment: one card per child picked --------------------------- */
+.pill-tabs.share-modes { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
+@media (min-width: 640px) { .pill-tabs.share-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.share-modes .pill-tab-radio span { padding-inline: 0.5rem; white-space: nowrap; }
+.record-child { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem; border: 1.5px solid var(--color-mint-ink); border-radius: 18px; background-color: var(--color-surface); }
+[data-share-card][hidden], [data-reference][hidden], [data-search-box][hidden], [data-siblings][hidden], [data-results][hidden], [data-share-custom][hidden] { display: none; }
 
 /* --- Payments: the select pills and the term picker ------------------------- */
 .select-pill {
@@ -5490,6 +5538,15 @@ select.sc-input {
   background-repeat: no-repeat; background-position: right 16px center;
 }
 .sc-input::placeholder { color: var(--sc-placeholder); }
+/* Parent pay: the main button stays in reach while the form scrolls. */
+.sc-sticky-cta {
+  position: sticky; bottom: 0; z-index: 5; margin: 6px -4px 0; padding: 10px 4px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--sc-bg) 30%);
+}
+.sc-linkbtn {
+  min-height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--sc-fg); text-decoration: underline;
+}
 .sc-input:focus { border-color: var(--sc-ink); }
 .sc-input[aria-invalid="true"] { border-color: var(--sc-err); }
 .sc-code-input { text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
@@ -5608,3 +5665,89 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-shell-col .sc-okring { margin-top: 12px; }
 /* The phone home's navy header runs edge to edge under the shell's header bar. */
 .sc-home-head { margin: -1.5rem -1rem 0; }
+
+/* Parent app share page (16 Dec review, fix 11): each link with Copy beside it. */
+.share-link + .share-link { border-top: 1px solid var(--color-ink-200); padding-top: 1rem; }
+.share-link-row { display: flex; align-items: center; gap: .5rem; }
+.share-link-url {
+  flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; font-size: .875rem;
+  color: var(--color-ink-900); background: var(--color-ink-50); border: 1px solid var(--color-ink-200);
+  border-radius: .75rem; padding: .6rem .75rem;
+}
+.share-link-copy { flex-shrink: 0; min-height: 2.75rem; }
+
+/* The A4 poster for parents. Always light: it is printed on white paper. */
+.poster-body { background: #f3f6fb; color: #0f2547; font-family: var(--font-sans); margin: 0; }
+.poster-tools { display: flex; justify-content: center; gap: .75rem; padding: 1rem; }
+.poster {
+  box-sizing: border-box; width: min(210mm, 100%); min-height: 297mm; margin: 0 auto 2rem;
+  padding: 18mm 16mm; background: #fff; color: #0f2547; text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+}
+.poster-school { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.poster-school-name { font-size: 1.35rem; font-weight: 800; margin: 0; }
+.poster-title { font-size: 2.6rem; line-height: 1.1; font-weight: 800; margin: 1.4rem 0 .4rem; letter-spacing: -.02em; }
+.poster-lead { font-size: 1.1rem; color: #55657d; margin: 0; }
+.poster-qr { width: 80mm; max-width: 75%; margin: 1.4rem auto .8rem; }
+.poster-qr svg { display: block; width: 100%; height: auto; }
+.poster-url { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; margin: 0; }
+.poster-steps { list-style: none; padding: 0; margin: 1.6rem 0 0; display: grid; gap: .9rem; text-align: left; width: 100%; max-width: 150mm; }
+.poster-steps li { display: flex; gap: .9rem; align-items: flex-start; font-size: 1.1rem; line-height: 1.4; }
+.poster-step-n {
+  flex-shrink: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px;
+  background: #0f2547; color: #fff; font-weight: 800;
+}
+.poster-foot { margin-top: auto; padding-top: 1.4rem; font-size: .95rem; color: #55657d; }
+@media print {
+  @page { size: A4; margin: 0; }
+  .poster-body { background: #fff; }
+  .poster-tools { display: none; }
+  .poster { width: 210mm; min-height: 297mm; height: 297mm; margin: 0; overflow: hidden; }
+  .poster-step-n { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Pay codes (16 Dec review, fix 12): one line, never broken at the hyphen,
+   monospaced so 0/O and 1/I read apart, a little larger than the text around. */
+.pay-code {
+  font-family: var(--font-mono); font-weight: 600; font-size: 1.08em;
+  letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Printing from the staff app (16 Dec review, fix 12). An A4 sheet is narrower
+   than lg, so without this the phone shell prints: the bottom bar, the header's
+   buttons, toasts. Unlayered, because the redesign's display rules are too. */
+@media print {
+  .bottom-nav, .toast-region, .live-banner, .alerts-sheet,
+  .app-header .header-icon-btn, .app-header [data-print], .app-header .btn,
+  [data-noprint] { display: none !important; }
+  .app-header { position: static; box-shadow: none; }
+  body, .app-content { background: #ffffff !important; }
+  .pay-code { color: #000000; }
+  tr, .card, .hero-card { break-inside: avoid; }
+}
+
+/* Sign-up on the sc-* page (16 Dec review, fix 13): the same look as Log in and
+   Add your school. The form's widgets keep StyledFormMixin's classes, so they
+   are drawn as sc-input here. */
+.sc-form { display: flex; flex-direction: column; flex: 1; }
+.sc-form .sc-top { padding-bottom: 6px; }
+.sc-steplabel { flex: 1; text-align: center; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--sc-grey); margin: 0; }
+.sc-top-spacer { width: var(--sc-icon-btn); flex: 0 0 auto; }
+.sc-stepper { margin-bottom: 18px; }
+.sc-stepper > i { background-color: var(--sc-line); }
+.sc-stepper > i.is-done { background-color: var(--sc-mint); }
+.sc-signup-brand { margin: 6px 0 10px; }
+.sc-signup-brand .sc-wm { font-size: 20px; }
+.sc-logo-ring { border: 1.5px solid var(--sc-line); }
+.sc-form .field-input {
+  width: 100%; height: var(--sc-h-input); border-radius: var(--sc-r-input);
+  background: var(--sc-surface); border: 1.5px solid var(--sc-line); color: var(--sc-ink);
+  font: inherit; font-size: 16px; font-weight: 500; padding: 0 18px; outline: none; box-shadow: none;
+}
+.sc-form .field-input::placeholder { color: var(--sc-placeholder); }
+.sc-form .field-input:focus { border-color: var(--sc-ink); }
+.sc-form .field-input[aria-invalid="true"] { border-color: var(--sc-err); }
+.sc-check { display: flex; align-items: flex-start; gap: 12px; margin-top: 18px; font-size: 15px; line-height: 1.45; color: var(--sc-ink); }
+.sc-check input { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; accent-color: var(--sc-navy); }
+.sc-signup-cta { margin-top: 24px; }
+.sc-form .sc-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }

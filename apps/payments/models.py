@@ -214,6 +214,27 @@ class PaymentTransaction(BranchScopedModel):
     def is_shared(self) -> bool:
         return self.kind == TransactionKind.FAMILY
 
+    @property
+    def display_name(self) -> str:
+        """Whose money it was: the family's name, or the children's when it has none.
+
+        A payment shared between several children needs no family: the record screen
+        shares one between any children the school picks.
+        """
+        if self.family_id:
+            return self.family.name
+        if self.payer_name:
+            return self.payer_name
+        names = [
+            p.student.first_name
+            for p in Payment.all_objects.filter(transaction=self).exclude(
+                status=PaymentStatus.VOID
+            ).select_related("student").order_by("pk")
+        ]
+        if not names:
+            return "Shared payment"
+        return " & ".join(names) if len(names) <= 3 else f"{len(names)} children"
+
     def get_absolute_url(self) -> str:
         return reverse("payments:shared_detail", args=[self.pk])
 

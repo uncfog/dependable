@@ -16,10 +16,10 @@ from decimal import Decimal
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from .models import Payment, PaymentLabel, PaymentMethod, PaymentStatus
 from .tests import FIFTY_K, PaymentsTestCase
+from .tests_record import record_payment, review
 
 PNG = b"\x89PNG\r\n\x1a\n fake"
 
@@ -141,24 +141,26 @@ class ReceiptCheckTests(PaymentsTestCase):
 
     # --- Recording a new payment ---------------------------------------------
 
-    def record(self, **extra):
-        data = {
-            "student": self.ada.admission_number,
-            "amount": "20000",
-            "date_paid": timezone.localdate().isoformat(),
-            "label": PaymentLabel.SCHOOL_FEES,
-            "method": PaymentMethod.TRANSFER,
-            "confirm_now": "on",
-        }
+    def record(self, action="confirm", save_extra=None, **extra):
+        data = {"amount": "20,000", "method": "transfer", "reference": "FT1"}
         data.update(extra)
-        return self.client.post(reverse("payments:record"), data)
+        return record_payment(
+            self.client, [self.ada], action=action, save_extra=save_extra, **data
+        )
 
     def test_recording_a_confirmed_payment_with_a_slip_needs_the_check(self):
         self.client.force_login(self.bursar)
         response = self.record(receipt=slip())
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("receipt_checked", response.context["form"].errors)
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'name="receipt_checked"', status_code=400)
         self.assertFalse(Payment.all_objects.exists())
+
+    def test_the_check_on_the_record_screen_is_never_ticked_for_you(self):
+        self.client.force_login(self.bursar)
+        response = review(self.client, [self.ada], method="transfer", reference="FT1",
+                          receipt=slip())
+        self.assertContains(response, 'name="receipt_checked"')
+        self.assertNotContains(response, 'name="receipt_checked" checked')
 
     def test_recording_a_confirmed_payment_with_no_slip_needs_no_check(self):
         self.client.force_login(self.bursar)
@@ -166,19 +168,12 @@ class ReceiptCheckTests(PaymentsTestCase):
         self.assertEqual(Payment.all_objects.get().status, PaymentStatus.CONFIRMED)
 
     def test_holding_a_new_slip_as_pending_needs_no_check(self):
-        """Sending it to the queue is how you defer the check to a person."""
+        """Saving it for checking later is how you defer the check to a person."""
         self.client.force_login(self.bursar)
-        data = {"receipt": slip()}
-        response = self.client.post(reverse("payments:record"), {
-            "student": self.ada.admission_number,
-            "amount": "20000",
-            "date_paid": timezone.localdate().isoformat(),
-            "label": PaymentLabel.SCHOOL_FEES,
-            "method": PaymentMethod.TRANSFER,
-            **data,
-        })
-        self.assertRedirects(response, reverse("payments:pending"))
-        self.assertEqual(Payment.all_objects.get().status, PaymentStatus.PENDING)
+        response = self.record(action="later", receipt=slip())
+        payment = Payment.all_objects.get()
+        self.assertRedirects(response, reverse("payments:recorded", args=[payment.pk]))
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
 
     # --- What the screens say ------------------------------------------------
 

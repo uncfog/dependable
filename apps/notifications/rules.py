@@ -10,9 +10,15 @@ A recorded payment writes two events: its ``PaymentTransaction`` and its
 child); shared family payments from the transaction (it is one sum, however
 many children it covers). Each payment is told about once.
 
-Who is told: when something is done successfully, everyone who works at that
-campus hears about it straight away (and the owners, who look after every
-campus), except the person who did it. They already have the success message
+What is told straight away (the 16 Dec review): money waiting to be checked
+(including parents' reports), voids, changes to where parents pay and its
+verification, new staff, and the school's own status. A payment recorded or
+checked as confirmed is not: it goes into each person's daily summary
+(reminders.daily_summary, about 6pm Lagos), so a busy day is one notice, not
+fifty.
+
+Who is told: everyone who works at that campus (and the owners, who look after
+every campus), except the person who did it. They already have the success message
 on their own screen. Things about one person's account (a role change, two-step
 sign-in, ownership) stay with that person and the owners.
 
@@ -105,28 +111,19 @@ def _payment_created(event):
             url=url, school_id=payment.school_id, branch_id=payment.branch_id,
             event=event, exclude=event.actor,
         )
-    elif payment.status == PaymentStatus.CONFIRMED:
-        notify(
-            campus_everyone(payment.school_id, payment.branch_id),
-            kind=Kind.PAYMENT_RECORDED, title=f"{what} recorded",
-            body=f"Recorded and checked by {_who(event)}.",
-            url=url, school_id=payment.school_id, branch_id=payment.branch_id,
-            event=event, exclude=event.actor,
-        )
+    # Confirmed straight away: told in the daily summary instead.
 
 
 def _payment_status(event, *, voided: bool):
     payment = _payment(event)
     if payment is None:
         return
+    if not voided:
+        return  # a checked payment is in the daily summary
     what = f"{naira(payment.amount)} for {payment.student.full_name}"
-    if voided:
-        reason = (payment.void_reason or "").strip()
-        title, kind = f"{what} was voided", Kind.PAYMENT_VOIDED
-        body = f"Voided by {_who(event)}." + (f" Reason: {reason}" if reason else "")
-    else:
-        title, kind = f"{what} was checked", Kind.PAYMENT_CHECKED
-        body = f"Checked against the bank by {_who(event)}. It now counts toward the balance."
+    reason = (payment.void_reason or "").strip()
+    title, kind = f"{what} was voided", Kind.PAYMENT_VOIDED
+    body = f"Voided by {_who(event)}." + (f" Reason: {reason}" if reason else "")
     notify(
         campus_everyone(payment.school_id, payment.branch_id),
         kind=kind, title=title, body=body,
@@ -156,27 +153,18 @@ def _transaction_created(event):
             url=url, school_id=txn.school_id, branch_id=txn.branch_id,
             event=event, exclude=event.actor,
         )
-    elif txn.status == PaymentStatus.CONFIRMED:
-        notify(
-            campus_everyone(txn.school_id, txn.branch_id),
-            kind=Kind.PAYMENT_RECORDED, title=f"{_shared_label(txn)} recorded",
-            body=f"Recorded and checked by {_who(event)}.",
-            url=url, school_id=txn.school_id, branch_id=txn.branch_id,
-            event=event, exclude=event.actor,
-        )
+    # Confirmed straight away: told in the daily summary instead.
 
 
 def _transaction_status(event, *, voided: bool):
     txn = _transaction(event)
     if txn is None:
         return
-    if voided:
-        reason = (txn.void_reason or "").strip()
-        title, kind = f"{_shared_label(txn)} was voided", Kind.PAYMENT_VOIDED
-        body = f"Voided by {_who(event)}." + (f" Reason: {reason}" if reason else "")
-    else:
-        title, kind = f"{_shared_label(txn)} was checked", Kind.PAYMENT_CHECKED
-        body = f"Checked against the bank by {_who(event)}."
+    if not voided:
+        return  # a checked payment is in the daily summary
+    reason = (txn.void_reason or "").strip()
+    title, kind = f"{_shared_label(txn)} was voided", Kind.PAYMENT_VOIDED
+    body = f"Voided by {_who(event)}." + (f" Reason: {reason}" if reason else "")
     notify(
         campus_everyone(txn.school_id, txn.branch_id),
         kind=kind, title=title, body=body,
@@ -296,15 +284,27 @@ def _bank_account(event):
     from apps.core.branding import PRODUCT_NAME
     from apps.schools.models import School
 
-    change = (event.changes or {}).get("bank_verified_at")
-    if not change:
-        return
-    before, after = change
+    changes = event.changes or {}
     school = School.all_objects.filter(pk=event.school_id).first()
     if school is None:
         return
     people = owners(school.pk) + campus_staff_all(school.pk, (Role.BURSAR,))
     url = reverse("core:payment_account")
+    if "status" in changes:
+        _school_status(event, school)
+    details = [key for key in ("bank_name", "bank_account_number", "bank_account_name")
+               if key in changes]
+    if details:
+        notify(people, kind=Kind.BANK_ACCOUNT,
+               title="Where parents pay was changed",
+               body=f"By {_who(event)}: now {school.bank_name or 'no bank'} "
+                    f"{(school.bank_account_number or '')[-4:].rjust(10, '•')}. "
+                    "If you did not expect this, check it at once.",
+               url=url, school_id=school.pk, event=event, exclude=event.actor)
+    change = changes.get("bank_verified_at")
+    if not change:
+        return
+    before, after = change
     if after and not before:
         notify(people, kind=Kind.BANK_ACCOUNT,
                title="Your bank account is verified",
@@ -317,6 +317,18 @@ def _bank_account(event):
                body=f"Parents can still find {school.name}, but can't pay through "
                     f"{PRODUCT_NAME} until {PRODUCT_NAME} confirms the account.",
                url=url, school_id=school.pk, event=event, exclude=event.actor)
+
+
+def _school_status(event, school):
+    """Paused, past due or restored: the owners hear at once, since it decides
+    whether staff can work at all."""
+    before, after = event.changes["status"]
+    label = dict(school._meta.get_field("status").choices).get(after, after)
+    notify(owners(school.pk), kind=Kind.SCHOOL_STATUS,
+           title=f"{school.name} is now {str(label).lower()}",
+           body=f"Changed by {_who(event)}.",
+           url=reverse("accounts:settings"), school_id=school.pk, event=event,
+           exclude=event.actor)
 
 
 def _handover(event):

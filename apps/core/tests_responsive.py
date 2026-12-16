@@ -177,16 +177,17 @@ class StudentSearchTests(ResponsiveTestCase):
         self.student("N/1", "Twin", "Eze", klass=self.south_class)
         chosen = next(r for r in self.results(self.owner, "N/1") if "Twin" in r)
 
-        response = self.client.post(
-            reverse("payments:record"),
-            {"student": chosen, "amount": "100", "date_paid": "2026-01-05",
-             "label": "school_fees", "method": "cash", "confirm_now": "on"},
-        )
+        # The picker is the correction form's (Pending receipts, Edit payment).
+        from apps.core.tenancy import scope_to
+        from apps.payments.forms import PaymentForm
 
-        self.assertEqual(response.status_code, 302)
-        from apps.payments.models import Payment
-
-        self.assertEqual(Payment.all_objects.get().student.first_name, "Twin")
+        with scope_to(school_id=self.owner.school_id, branch_id=None, role=Role.SCHOOL_OWNER):
+            form = PaymentForm(data={
+                "student": chosen, "amount": "100", "date_paid": "05/01/2026",
+                "label": "school_fees", "method": "cash", "confirm_now": "on",
+            })
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertEqual(form.cleaned_data["student"].first_name, "Twin")
 
     def test_too_short_a_search_returns_nothing(self):
         self.assertEqual(self.results(self.bursar, "a"), [])
@@ -209,8 +210,9 @@ class StudentSearchTests(ResponsiveTestCase):
         response = self.client.get(reverse("payments:record"))
 
         self.assertNotContains(response, "Ada Obi")
-        self.assertContains(response, 'id="student-options"')
-        self.assertContains(response, 'data-search-url="%s"' % self.url)
+        self.assertContains(
+            response, 'data-search-url="%s"' % reverse("payments:record_search")
+        )
 
 
 class ErrorPageTests(ResponsiveTestCase):

@@ -210,7 +210,7 @@ class ScreenTests(FamilyTestCase):
         self.assertContains(response, 'class="hero-card"')
         self.assertContains(response, "Owed by these children")
         self.assertContains(
-            response, f'{reverse("payments:shared_record")}?family={self.family.pk}'
+            response, f'{reverse("payments:record")}?family={self.family.pk}'
         )
         self.assertContains(response, reverse("families:update", args=[self.family.pk]))
         self.assertContains(response, "Payment history")

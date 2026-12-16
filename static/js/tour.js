@@ -1,4 +1,4 @@
-/* The guided tour: what this app is, in six or seven stops.
+/* The guided tour: what this app is, in a handful of stops (three on a phone).
  *
  * Built on Driver.js (MIT, vendored at static/js/vendor/driver.js.iife.js), which
  * does the parts that are genuinely fiddly -- cutting a hole in an overlay around
@@ -71,9 +71,9 @@
       roles: ALL,
       title: 'Welcome to SchoolCord',
       text:
-        'A quick tour of where things are. Six stops, and you can leave at any ' +
-        'point with Escape — the "Take a tour" button in the sidebar brings it ' +
-        'back whenever you want it.'
+        'A quick tour of where things are. {stops} stops, and you can leave at ' +
+        'any point with Escape — the "Take a tour" button in the sidebar brings ' +
+        'it back whenever you want it.'
     },
     {
       roles: ALL,
@@ -172,6 +172,35 @@
     }
   ];
 
+  /* Below lg there is no sidebar to point at, and a desktop tour squeezed onto a
+   * phone covers the screen with popovers about things that are not there. A
+   * phone gets three stops instead (the 16 Dec review). */
+  var PHONE_STEPS = [
+    {
+      roles: ALL,
+      title: 'Welcome to SchoolCord',
+      text: 'A quick look round: {stops} stops. Tap outside or press Done to leave.'
+    },
+    {
+      roles: ALL,
+      element: 'bottom-nav',
+      side: 'top',
+      title: 'Everything is a tap away',
+      text:
+        'Home, Students, Fees and Reports are along the bottom. Me has your ' +
+        'account and every other page.'
+    },
+    {
+      roles: ALL,
+      title: 'That is it',
+      text: 'Your home screen shows what needs doing next. You can take this tour again from Me.'
+    }
+  ];
+
+  function isPhone() {
+    return window.matchMedia('(max-width: 1023.98px)').matches;
+  }
+
   /** Resolve a step's text, which may vary by role. */
   function textFor(step, role) {
     if (typeof step.text === 'string') return step.text;
@@ -181,7 +210,7 @@
   /** The steps this role gets, minus any whose target is not on the page. */
   function stepsFor(role) {
     var out = [];
-    STEPS.forEach(function (step) {
+    (isPhone() ? PHONE_STEPS : STEPS).forEach(function (step) {
       if (step.roles.indexOf(role) === -1) return;
       var selector = null;
       if (step.element) {
@@ -201,6 +230,10 @@
           align: 'start'
         }
       });
+    });
+    // The count is the steps this person actually gets, never a number typed in.
+    out.forEach(function (step) {
+      step.popover.description = step.popover.description.replace('{stops}', String(out.length));
     });
     return out;
   }

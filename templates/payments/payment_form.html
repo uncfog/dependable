@@ -3,7 +3,7 @@
 
 {% block shell_class %}band-overlap no-bottom-nav{% endblock %}
 
-{% block back_href %}{% if reviewing %}{% url 'payments:pending' %}{% else %}{% url 'payments:new' %}{% endif %}{% endblock %}
+{% block back_href %}{% if reviewing %}{% url 'payments:pending' %}{% else %}{% url 'payments:index' %}{% endif %}{% endblock %}
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
@@ -52,7 +52,7 @@
           <span class="row-title truncate">{{ position_student.full_name }} &middot; {{ position_student.school_class.display_name }}</span>
           {% if position %}<span class="row-meta"><span class="numeric">{{ position_student.admission_number }}</span> &middot; balance <b class="numeric text-ink-900">{{ position.total_owed|naira }}</b></span>{% endif %}
         </span>
-        <a href="{% url 'payments:new' %}" class="auth-link px-1 py-3 text-sm">Change</a>
+        
       </div>
     {% endif %}
 
@@ -128,12 +128,6 @@
       {% for error in form.receipt.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 
-    {% if "view_families" in capabilities and not form.instance.pk %}
-      <p class="text-sm text-ink-600">
-        Paying for several children at once?
-        <a href="{% url 'payments:shared_record' %}" class="font-medium text-brand-800 hover:underline">Record a family payment</a>.
-      </p>
-    {% endif %}
   </section>
 
   <section class="card card-pad lg:sticky lg:top-4">
@@ -305,7 +299,7 @@
       }
       if (!position || !amount) return;
       var owes = parseFloat(position.getAttribute('data-owes')) || 0;
-      var paying = parseFloat(amount.value) || 0;
+      var paying = parseFloat(String(amount.value).replace(/[\s,\u20A6]/g, '')) || 0;
       position.querySelector('[data-this-payment]').textContent = paying ? '\u2212' + naira(paying) : '\u2014';
       position.querySelector('[data-owes-after]').textContent = paying ? naira(Math.max(owes - paying, 0)) : '\u2014';
     }
@@ -314,7 +308,7 @@
       var confirming = !!(confirm && confirm.checked);
       if (button) {
         // Confirming says what it records: "Record ₦45,000", as the redesign draws it.
-        var paying = amount ? parseFloat(amount.value) || 0 : 0;
+        var paying = amount ? parseFloat(String(amount.value).replace(/[\s,\u20A6]/g, '')) || 0 : 0;
         button.textContent = confirming && paying
           ? 'Record ' + naira(paying)
           : button.getAttribute(confirming ? 'data-verb-confirming' : 'data-verb');

@@ -73,6 +73,8 @@
   </script>
   {% endblock %}
   <script src="{% static 'js/ui.js' %}" defer></script>
+  {# Naira amounts with commas as they are typed: every input[data-money]. #}
+  <script src="{% static 'js/money.js' %}" defer></script>
   {% comment %}
   The calendar. Unconditional rather than signed-in-only: the public enquiry page
   asks a parent for a date of birth, which is the field the native picker is worst
@@ -169,11 +171,11 @@
         {% block page_subtitle %}{% endblock %}
       </div>
 
-      <span class="shrink-0 sm:order-last">
+      <span class="shrink-0 sm:order-last" data-noprint>
         {% include "notifications/_bell.html" %}
       </span>
 
-      <span class="shrink-0 sm:order-last" data-tour="theme-toggle">
+      <span class="shrink-0 sm:order-last" data-tour="theme-toggle" data-noprint>
         {% include "partials/_theme_toggle.html" %}
       </span>
 

@@ -15,7 +15,7 @@
     <a href="{% url 'payments:shared_list' %}?show=all" class="btn btn-ghost text-sm">Show all</a>
   {% endif %}
   {% if "record_payments" in capabilities %}
-    <a href="{% url 'payments:shared_record' %}" class="btn btn-primary text-sm">Record family payment</a>
+    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 
@@ -37,7 +37,7 @@
             {% for txn in transactions %}
               <tr>
                 <td class="px-5 py-3">
-                  <a href="{{ txn.get_absolute_url }}" class="font-medium text-brand-800 hover:underline">{{ txn.family.name }}</a>
+                  <a href="{{ txn.get_absolute_url }}" class="font-medium text-brand-800 hover:underline">{{ txn.display_name }}</a>
                   <span class="numeric block text-xs text-ink-500">{{ txn.number }}</span>
                 </td>
                 <td class="px-5 py-3 text-ink-700">{{ txn.date_paid|date:"j M Y" }}</td>

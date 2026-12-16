@@ -42,6 +42,13 @@ nothing appears here that the sidebar would not offer.
     </div>
   </div>
 
+  <div class="list-card">
+    <button type="button" class="list-row w-full text-left" data-tour-start>
+      <span class="min-w-0 flex-1 row-title">Take the tour again</span>
+      {% include "partials/_chevron.html" %}
+    </button>
+  </div>
+
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-secondary btn-full">Log out</button>

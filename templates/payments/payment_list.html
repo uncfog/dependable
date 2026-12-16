@@ -89,20 +89,26 @@
   </div>
 
   {% if rows %}
-    <div class="list-card mb-4 lg:hidden">
-      {% for row in rows %}
-        <a href="{{ row.href }}" class="list-row">
-          {% include "payments/_method_tile.html" with method=row.txn.method status=row.status %}
-          <span class="min-w-0 flex-1">
-            <span class="row-title truncate">{{ row.title }}</span>
-            <span class="row-meta truncate">{{ row.txn.get_method_display }} &middot; {{ row.number }}</span>
-            <span class="row-meta">{{ row.txn.date_paid|date:"M jS" }}{% if row.unshared > 0 %} &middot; <span class="tone-text-partial">{{ row.unshared|naira }} not yet shared</span>{% endif %}</span>
-          </span>
-          <span class="shrink-0 text-right">
-            <span class="numeric block text-base font-extrabold {% if row.status == 'void' %}text-ink-500 line-through{% elif row.status == 'confirmed' %}tone-text-paid{% else %}text-ink-900{% endif %}">{% if row.status != 'void' %}+{% endif %}{{ row.txn.amount|naira }}</span>
-            <span class="status-pill {{ row.pill_class }} mt-1">{{ row.status_label }}</span>
-          </span>
-        </a>
+    {# Phones: two lines a payment under date headings (the 16 Dec review). #}
+    <div class="mb-4 space-y-3 lg:hidden">
+      {% for day in days %}
+        <section aria-label="{{ day.heading }}">
+          <h2 class="section-label mb-1.5">{{ day.heading }}</h2>
+          <div class="list-card">
+            {% for row in day.rows %}
+              <a href="{{ row.href }}" class="pay-row">
+                <span class="pay-row-top">
+                  <span class="row-title min-w-0 {% if row.status == 'void' %}line-through text-ink-500{% endif %}">{{ row.name }}</span>
+                  <span class="numeric shrink-0 font-extrabold {% if row.status == 'void' %}text-ink-500 line-through{% else %}text-ink-900{% endif %}">{% if row.status != 'void' %}+{% endif %}{{ row.txn.amount|naira }}</span>
+                </span>
+                <span class="pay-row-bottom">
+                  <span class="row-meta min-w-0">{{ row.meta }} &middot; <span class="whitespace-nowrap">{{ row.receipt }}</span>{% if row.unshared > 0 %} &middot; <span class="tone-text-partial">{{ row.unshared|naira }} not yet shared</span>{% endif %}</span>
+                  <span class="pay-status pay-status-{{ row.status }}"><span class="status-dot status-dot-still {{ row.dot_class }}" aria-hidden="true"></span>{{ row.status_word }}</span>
+                </span>
+              </a>
+            {% endfor %}
+          </div>
+        </section>
       {% endfor %}
     </div>
 

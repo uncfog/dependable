@@ -23,7 +23,7 @@ from apps.students import fees
 from apps.students.models import Student
 
 from . import allocation
-from .models import Payment, PaymentStatus, PaymentTransaction, TransactionKind
+from .models import Payment, PaymentStatus
 from .tests_allocation import build_other_school, build_school
 
 D = Decimal
@@ -58,22 +58,6 @@ class FlowTestCase(TestCase):
     def owed(self, student):
         return fees.position_for(Student.all_objects.get(pk=student.pk)).total_owed
 
-    def details(self, **extra):
-        data = {
-            "family": self.family.pk,
-            "amount": "150000",
-            "date_paid": timezone.localdate().isoformat(),
-            "method": "transfer",
-            "reference": "T-1",
-            "payer_name": "Mrs Obi",
-            "confirm_now": "on",
-        }
-        data.update(extra)
-        return data
-
-    def record(self, **extra):
-        return self.client.post(reverse("payments:shared_record"), self.details(**extra))
-
     def url(self, txn):
         return reverse("payments:shared_detail", args=[txn.pk])
 
@@ -86,98 +70,9 @@ class FlowTestCase(TestCase):
         return self.client.post(self.url(txn), data)
 
 
-class ReceivingTests(FlowTestCase):
-    def test_a_bursar_records_money_and_goes_on_to_share_it(self):
-        self.client.force_login(self.bursar)
-
-        response = self.record()
-
-        txn = PaymentTransaction.all_objects.get(kind=TransactionKind.FAMILY)
-        self.assertRedirects(response, self.url(txn))
-        self.assertEqual(txn.amount, D("150000"))
-        self.assertEqual(txn.family, self.family)
-        self.assertEqual(txn.branch, self.north)
-        self.assertEqual(txn.payer_name, "Mrs Obi")
-        self.assertEqual(txn.status, PaymentStatus.CONFIRMED)
-        self.assertEqual(txn.recorded_by, self.bursar)
-        self.assertEqual(txn.confirmed_by, self.bursar)
-
-    def test_recording_changes_no_childs_balance(self):
-        self.client.force_login(self.bursar)
-        self.record()
-        self.assertEqual(self.owed(self.ada), D("50000"))
-        self.assertFalse(Payment.all_objects.exists())
-
-    def test_it_can_be_held_as_pending(self):
-        self.client.force_login(self.bursar)
-        self.record(confirm_now="")
-        txn = PaymentTransaction.all_objects.get()
-        self.assertEqual(txn.status, PaymentStatus.PENDING)
-        self.assertIsNone(txn.confirmed_by)
-
-    def test_pressing_twice_records_it_once(self):
-        self.client.force_login(self.bursar)
-        self.record()
-        response = self.record()
-        self.assertEqual(PaymentTransaction.all_objects.count(), 1)
-        self.assertRedirects(response, self.url(PaymentTransaction.all_objects.get()))
-
-    def test_a_different_payment_from_the_same_family_is_recorded(self):
-        self.client.force_login(self.bursar)
-        self.record()
-        self.record(amount="20000", reference="T-2")
-        self.assertEqual(PaymentTransaction.all_objects.count(), 2)
-
-    def test_campus_staff_cannot_record_at_another_campus(self):
-        self.client.force_login(self.bursar)
-        self.record(branch=self.south.pk)
-        self.assertEqual(PaymentTransaction.all_objects.get().branch, self.north)
-
-    def test_a_school_owner_says_which_campus_took_it(self):
-        self.client.force_login(self.owner)
-
-        response = self.record()
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("branch", response.context["form"].errors)
-        self.assertFalse(PaymentTransaction.all_objects.exists())
-
-        self.record(branch=self.south.pk)
-        self.assertEqual(PaymentTransaction.all_objects.get().branch, self.south)
-
-    def test_nothing_or_less_is_refused(self):
-        self.client.force_login(self.bursar)
-        for amount in ("0", "-5"):
-            response = self.record(amount=amount)
-            self.assertEqual(response.status_code, 200)
-        self.assertFalse(PaymentTransaction.all_objects.exists())
-
-    def test_another_schools_family_cannot_be_named(self):
-        other = other_school()
-        self.client.force_login(self.bursar)
-        response = self.record(family=other["family"].pk)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("family", response.context["form"].errors)
-
-    def test_arriving_from_a_family_fills_it_in(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(
-            reverse("payments:shared_record"), {"family": self.family.pk}
-        )
-        self.assertEqual(response.context["form"]["family"].value(), self.family.pk)
-
-    def test_it_is_not_available_when_the_school_has_families_off(self):
-        SchoolModule.set_state(self.school, "families", False)
-        self.client.force_login(self.bursar)
-        response = self.client.get(reverse("payments:shared_record"))
-        self.assertContains(response, "not switched on", status_code=403)
-
-    def test_individual_payments_still_work_with_families_off(self):
-        SchoolModule.set_state(self.school, "families", False)
-        self.client.force_login(self.bursar)
-        self.assertEqual(self.client.get(reverse("payments:record")).status_code, 200)
-
-
 class AttachedSlipTests(FlowTestCase):
+    """Recording a slip is in tests_record.py; this is what happens to it after."""
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -200,16 +95,9 @@ class AttachedSlipTests(FlowTestCase):
     def slip(self, name="slip.png"):
         return SimpleUploadedFile(name, b"\x89PNG fake", content_type="image/png")
 
-    def test_confirming_on_a_slip_needs_someone_to_have_checked_it(self):
+    def test_a_slip_is_served_behind_the_gate(self):
+        txn = self.receive(receipt=self.slip())
         self.client.force_login(self.bursar)
-        response = self.record(receipt=self.slip())
-        self.assertIn("receipt_checked", response.context["form"].errors)
-        self.assertFalse(PaymentTransaction.all_objects.exists())
-
-    def test_a_checked_slip_is_kept_and_served_behind_the_gate(self):
-        self.client.force_login(self.bursar)
-        self.record(receipt=self.slip(), receipt_checked="on")
-        txn = PaymentTransaction.all_objects.get()
         url = reverse("payments:shared_receipt_file", args=[txn.pk])
 
         self.assertEqual(self.client.get(url).status_code, 200)
@@ -217,18 +105,9 @@ class AttachedSlipTests(FlowTestCase):
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
 
-    def test_a_file_that_is_not_a_receipt_is_refused(self):
-        self.client.force_login(self.bursar)
-        response = self.record(
-            receipt=SimpleUploadedFile("run.exe", b"MZ", content_type="image/png"),
-            receipt_checked="on",
-        )
-        self.assertIn("receipt", response.context["form"].errors)
-
     def test_confirming_a_held_slip_needs_the_check_too(self):
+        txn = self.receive(receipt=self.slip(), status=PaymentStatus.PENDING)
         self.client.force_login(self.bursar)
-        self.record(receipt=self.slip(), confirm_now="")
-        txn = PaymentTransaction.all_objects.get()
         url = reverse("payments:shared_confirm", args=[txn.pk])
 
         self.client.post(url)
@@ -627,15 +506,9 @@ class FamilyPageTests(FlowTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(self.family.get_absolute_url())
         self.assertContains(
-            response, reverse("payments:shared_record") + f"?family={self.family.pk}"
+            response, reverse("payments:record") + f"?family={self.family.pk}"
         )
         self.assertContains(response, self.url(txn))
-
-    def test_the_record_form_points_to_a_family_payment(self):
-        self.client.force_login(self.bursar)
-        self.assertContains(
-            self.client.get(reverse("payments:record")), reverse("payments:shared_record")
-        )
 
 
 class ReceiptTests(FlowTestCase):

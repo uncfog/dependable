@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from django.test import SimpleTestCase
 from django.urls import reverse
 
 from apps.families.models import Family, FamilyMembership
@@ -58,6 +59,17 @@ class TransactionsPageTests(PaymentsTestCase):
         self.assertEqual(family_row.href, txn.get_absolute_url())
         self.assertContains(response, "Obi family · 2 children")
         self.assertContains(response, "+₦90,000")
+
+    def test_a_row_on_a_phone_reads_in_two_lines_with_a_status_word(self):
+        payment = self.pay(self.ada, "20000")
+        response, rows = self.rows()
+        row = rows[0]
+        self.assertEqual(row.name, self.ada.full_name)
+        self.assertIn(row.txn.get_method_display(), row.meta)
+        self.assertEqual(row.receipt, payment.receipt_number)
+        self.assertEqual(row.status_word, "Confirmed")
+        self.assertContains(response, "Today")
+        self.assertContains(response, 'class="pay-status pay-status-confirmed"')
 
     def test_one_childs_payment_reads_as_that_child(self):
         payment = self.pay(self.ada, "20000")
@@ -127,3 +139,16 @@ class TransactionsPageTests(PaymentsTestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.context["rows"], [])
         self.assertEqual(PaymentTransaction.all_objects.count(), 1)
+
+
+class PhoneRowsTests(SimpleTestCase):
+    """The 16 Dec review: two lines, a dot and a word, under date headings."""
+
+    def test_date_headings(self):
+        from .views import day_heading
+
+        today = date(2026, 12, 16)
+        self.assertEqual(day_heading(today, today), "Today")
+        self.assertEqual(day_heading(date(2026, 12, 15), today), "Yesterday")
+        self.assertEqual(day_heading(date(2026, 12, 14), today), "Mon 14 Dec")
+        self.assertEqual(day_heading(date(2025, 12, 14), today), "Sun 14 Dec 2025")

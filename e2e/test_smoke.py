@@ -54,7 +54,7 @@ ROLES = {
     "owner": ("/school/", ["/students/", "/payments/", "/reports/", "/fees/"]),
     "principal": ("/branch/", ["/students/", "/payments/", "/reports/"]),
     "bursar": ("/finance/", ["/payments/", "/payments/record/",
-                             "/payments/family/", "/payments/family/record/", "/families/"]),
+                             "/payments/family/", "/families/"]),
 }
 
 
@@ -170,18 +170,24 @@ class FamilyPaymentTests(BrowserTestCase):
         page = self.page_for(PHONE)
         self.sign_in(page, "bursar")
 
-        self.go(page, f"/payments/family/record/?family={family.pk}")
-        # Both children owe 50,000 and are ticked; "Full" fills what they owe.
-        page.locator("[data-amount-chips] button").first.click()
-        self.assertEqual(page.input_value('input[name="amount"]'), "100000")
-        page.fill('input[name="amount"]', "70000")
+        # Arriving from the family picks both children, who owe 50,000 each.
+        self.go(page, f"/payments/record/?family={family.pk}")
+        self.assertEqual(page.locator("[data-child-card]").count(), 2)
+        page.locator('input[name="amount"]').press_sequentially("70000", delay=10)
+        self.assertEqual(page.input_value('input[name="amount"]'), "70,000")
+        # In proportion is the default: 35,000 each.
         shares = page.locator("[data-share-amount]")
+        self.assertEqual(shares.all_inner_texts(), ["\u20a635,000", "\u20a635,000"])
+        page.click('label.pill-tab-radio:has-text("Oldest debt first")')
         self.assertEqual(
             sorted(shares.all_inner_texts()), ["\u20a620,000", "\u20a650,000"]
         )
-        page.check('input[name="confirm_now"]')
-        page.click('button[data-verb]:has-text("Record \u20a670,000 for 2 children")')
-        page.wait_for_url("**/payments/family/*/")
+        page.click('label.choice-chip:has-text("Transfer")')
+        page.fill('input[name="reference"]', "FT7788")
+        page.click('button[data-continue]:has-text("\u20a670,000 for 2 children")')
+        page.wait_for_selector("[data-record-confirm]")
+        page.click('button[value="confirm"]')
+        page.wait_for_url("**/recorded/")
 
         txn = PaymentTransaction.all_objects.get(family=family)
         self.assertEqual(txn.unallocated, Decimal("0"))
@@ -194,22 +200,6 @@ class FamilyPaymentTests(BrowserTestCase):
             ),
             0,
         )
-        self.assertEqual(page.script_errors, [])
-
-    def test_unticking_everyone_shares_it_later(self):
-        family = self.family()
-        page = self.page_for(PHONE)
-        self.sign_in(page, "bursar")
-
-        self.go(page, f"/payments/family/record/?family={family.pk}")
-        for box in page.locator('input[name="children"]').all():
-            box.uncheck()
-        page.fill('input[name="amount"]', "70000")
-        page.click('button:has-text("Save")')
-        page.wait_for_selector("[data-share-form]")
-
-        txn = PaymentTransaction.all_objects.get(family=family)
-        self.assertEqual(txn.unallocated, Decimal("70000"))
         self.assertEqual(page.script_errors, [])
 
 
@@ -334,16 +324,22 @@ class TakingAPaymentTests(BrowserTestCase):
         self.sign_in(page, "bursar")
         self.go(page, "/payments/record/")
 
-        page.fill('input[name="student"]', self.students[1].admission_number)
+        child = self.students[1]
+        page.locator("[data-record-search]").press_sequentially(child.last_name, delay=20)
+        page.locator("[data-results] button.list-row", has_text=child.last_name).first.click()
+        page.wait_for_selector("[data-child-card]")
         page.fill('input[name="amount"]', "15000")
-        # Confirm now: the box is unticked by default, so a payment is held pending
-        # unless the person taking it says it is checked.
-        page.check('input[name="confirm_now"]')
-        # Confirming, the button says what it records.
-        page.click('button[type="submit"]:has-text("Record ₦15,000")')
-        page.wait_for_url("**/receipt/")
+        # No method is chosen for you; cash needs no reference.
+        page.click('label.choice-chip:has-text("Cash")')
+        self.assertFalse(page.locator('input[name="reference"]').is_visible())
+        page.click("button[data-continue]")
+        # The server's confirm step says what will be recorded.
+        page.wait_for_selector("[data-record-confirm]")
+        self.assertIn("15,000", page.content())
+        page.click('button[value="confirm"]:has-text("Yes, I received it")')
+        page.wait_for_url("**/recorded/")
 
-        payment = Payment.all_objects.get(student=self.students[1])
+        payment = Payment.all_objects.get(student=child)
         self.assertEqual(payment.amount, Decimal("15000"))
         self.assertIn(payment.receipt_number, page.content())
         self.assertEqual(page.script_errors, [])
@@ -558,11 +554,11 @@ class StudentSearchInTheBrowserTests(BrowserTestCase):
         self.sign_in(page, "bursar")
         self.go(page, "/payments/record/")
 
-        page.locator('input[name="student"]').press_sequentially("Adeyemi3", delay=20)
-        option = page.locator("#student-options option").first
-        option.wait_for(state="attached")
+        page.locator("[data-record-search]").press_sequentially("Adeyemi3", delay=20)
+        option = page.locator("[data-results] button.list-row").first
+        option.wait_for(state="visible")
 
-        self.assertIn(self.students[2].admission_number, option.get_attribute("value"))
+        self.assertIn(self.students[2].last_name, option.inner_text())
 
 
 class FontTests(BrowserTestCase):
@@ -594,7 +590,7 @@ class SignupStepperTests(BrowserTestCase):
         self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
         form.locator('[name="school_name"]').fill("Stepper Academy")
         form.locator('[name="full_name"]').fill("Ada Stepper")
-        page.locator('label.choice-chip-fill:has-text("Primary")').click()
+        page.locator('[data-signup-step="2"] label.sc-chip:has-text("Primary")').click()
         page.locator('[data-signup-step="2"] [data-signup-next]').click()
 
         form.locator('[name="password"]').fill("a-long-and-unusual-passphrase-42")

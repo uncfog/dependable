@@ -11,8 +11,13 @@ payment handed in is checked the same way.
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
+import segno
+from django.conf import settings
 from django.db.models import Count, Sum
 from django.urls import reverse
+from django.utils.safestring import mark_safe
 from django.views.generic import TemplateView
 
 from apps.academics.models import Class
@@ -26,6 +31,52 @@ from . import services
 
 def _school(request):
     return School.all_objects.filter(pk=request.user.school_id).first()
+
+
+def site_link(name: str, *args) -> str:
+    """An address to hand to parents, on the site's real address.
+
+    Built from ``PUBLIC_BASE_URL`` only, never from the request's host: staff may
+    be on a Railway address or a preview, and a link sent to a whole school must
+    point at the live site. Without the setting this is the bare path, and the
+    page says the site address is missing instead of offering WhatsApp or a poster.
+    """
+    path = reverse(name, args=args)
+    base = (settings.PUBLIC_BASE_URL or "").rstrip("/")
+    return f"{base}{path}" if base else path
+
+
+def parent_message(school, link: str) -> str:
+    """What the school sends to parents, word for word (16 Dec review, fix 11)."""
+    name = school.name if school else "the school"
+    return (
+        f"You can now pay {name}'s school fees from home: {link}. "
+        "Your child's pay code is on the fee slip, or ask the school office."
+    )
+
+
+def whatsapp_href(message: str) -> str:
+    """A WhatsApp share link: the parent's own app picks who it goes to."""
+    return "https://wa.me/?text=" + quote(message, safe="")
+
+
+def share_links(school):
+    """The parents' addresses on the share page, each with its share message."""
+    links = []
+    if school:
+        links.append({
+            "label": f"Pay {school.name}'s fees",
+            "hint": "Opens your school's page, ready for a pay code.",
+            "url": site_link("parents:school", school.slug),
+        })
+    links.append({
+        "label": "Pay school fees (any school)",
+        "hint": "Parents pick the school first.",
+        "url": site_link("parents:find_school"),
+    })
+    for link in links:
+        link["whatsapp"] = whatsapp_href(parent_message(school, link["url"]))
+    return links
 
 
 class ParentAppView(CapabilityRequiredMixin, TemplateView):
@@ -42,11 +93,32 @@ class ParentAppView(CapabilityRequiredMixin, TemplateView):
         context.update({
             "page_title": "Parent app",
             "school": school,
-            "parents_url": request.build_absolute_uri(reverse("parents:find_school")),
-            "paycode_url": request.build_absolute_uri(reverse("parents:paycode")),
+            "share_links": share_links(school),
+            "site_address_set": bool(settings.PUBLIC_BASE_URL),
             "waiting_count": waiting["count"] or 0,
             "waiting_total": waiting["total"] or 0,
             "can_set_account": has_capability(request.user, Capability.MANAGE_SCHOOL_PROFILE),
+        })
+        return context
+
+
+class PosterView(CapabilityRequiredMixin, TemplateView):
+    """An A4 poster for the school gate: the link, a QR code and three steps."""
+
+    capability = Capability.VIEW_PARENT_APP
+    template_name = "parents/staff/poster.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        school = _school(self.request)
+        url = share_links(school)[0]["url"]
+        qr = segno.make(url, error="m") if settings.PUBLIC_BASE_URL else None
+        context.update({
+            "page_title": "Poster for parents",
+            "school": school,
+            "url": url,
+            "display_url": url.split("://", 1)[-1],
+            "qr_svg": mark_safe(qr.svg_inline(scale=8, border=2, omitsize=True)) if qr else "",
         })
         return context
 

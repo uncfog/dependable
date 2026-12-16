@@ -15,15 +15,15 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django import forms
 from django.apps import apps as django_apps
 from django.contrib import messages as flash
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Q, Sum
 from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
-from django.utils import timezone
 from django.views.generic import (
-    CreateView,
     DetailView,
     FormView,
     ListView,
@@ -34,12 +34,14 @@ from django.views.generic import (
 
 from apps.audit.recording import history_for
 from apps.core.files import DOCUMENT_TYPES, stream_stored_file
+from apps.core.forms import StyledFormMixin
 from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
+from apps.core.templatetags.money import naira
 from apps.fees.models import Term
 from apps.students import fees
 from apps.students.models import Student, StudentStatus
 
-from . import allocation, balances, duplicates, shared
+from . import allocation, balances, shared
 from .forms import (
     SEARCH_MIN_LENGTH,
     ConfirmedPaymentNotesForm,
@@ -51,11 +53,34 @@ from .forms import (
     student_from_picker,
 )
 from .models import (
-    Payment, PaymentLabel, PaymentMethod, PaymentStatus, PaymentTransaction, TransactionKind,
+    Payment, PaymentSource, PaymentStatus, PaymentTransaction, TransactionKind,
 )
 from .rows import TransactionRow
 
 ZERO = Decimal("0")
+
+
+def day_heading(day, today) -> str:
+    """Today, Yesterday, or "Mon 14 Dec" (with the year when it is not this one)."""
+    if day == today:
+        return "Today"
+    if (today - day).days == 1:
+        return "Yesterday"
+    return day.strftime("%a %-d %b") + ("" if day.year == today.year else f" {day.year}")
+
+
+def by_day(rows) -> list[dict]:
+    """The phone list's rows under date headings, in the order they came."""
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    days: list[dict] = []
+    for row in rows:
+        day = row.txn.date_paid
+        if not days or days[-1]["date"] != day:
+            days.append({"date": day, "heading": day_heading(day, today), "rows": []})
+        days[-1]["rows"].append(row)
+    return days
 
 
 class ViewPaymentsMixin(CapabilityRequiredMixin):
@@ -240,6 +265,7 @@ class PaymentListView(ViewPaymentsMixin, TermMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["rows"] = self.rows(context["transactions"])
+        context["days"] = by_day(context["rows"])
         # The children's rows behind the list, for anything that asks per child.
         context["payments"] = self._filtered()
         context["filter_form"] = self.get_filter_form()
@@ -396,14 +422,22 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
     context_object_name = "payments"
 
     def get_queryset(self):
-        return (
+        # ?from= narrows the queue to the school's own entries or parents' reports.
+        queryset = (
             super()
             .get_queryset()
             .filter(status=PaymentStatus.PENDING)
-            .select_related("student", "student__school_class", "term")
+            .select_related("student", "student__school_class", "term", "recorded_by")
+            .prefetch_related("parent_reports")
             # Oldest first: a queue is worked from the front.
             .order_by("date_paid", "id")
         )
+        wanted = self.request.GET.get("from")
+        if wanted == "parents":
+            queryset = queryset.filter(source=PaymentSource.PARENT)
+        elif wanted == "school":
+            queryset = queryset.exclude(source=PaymentSource.PARENT)
+        return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -414,6 +448,7 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
             context["shared_pending"] = (
                 shared.transactions().filter(status=PaymentStatus.PENDING).count()
             )
+        context["source_filter"] = self.request.GET.get("from") if self.request.GET.get("from") in ("school", "parents") else ""
         context["page_title"] = "Pending receipts"
         return context
 
@@ -421,181 +456,6 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
 # ===========================================================================
 # Recording and confirming
 # ===========================================================================
-
-
-#: The ways money reaches the bursary, as the Record Payment hub lists them. The key
-#: is the ``?method=`` the payment form reads; ``slip`` is a bank transfer recorded
-#: from the parent's teller or transfer receipt, with the receipt asked for first.
-RECORD_METHODS = (
-    {
-        "key": "cash",
-        "method": PaymentMethod.CASH,
-        "title": "Cash at the Bursary",
-        "sub": "Record cash received and issue a numbered receipt",
-        "icon": "M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 10v.01M18 14v.01",
-        "confirm": True,
-    },
-    {
-        "key": "transfer",
-        "method": PaymentMethod.TRANSFER,
-        "title": "Transfer to School Account",
-        "sub": "Enter amount, date and the bank reference from the parent",
-        "icon": "M3 10l9-6 9 6M5 10v8M19 10v8M3 21h18M9 14h6M13 12l2 2-2 2",
-        "confirm": False,
-    },
-    {
-        "key": "pos",
-        "method": PaymentMethod.POS,
-        "title": "POS / Card Payment",
-        "sub": "Record a card payment taken at school",
-        "icon": "M6 3h12v18H6zM9 7h6v4H9zM9 15h.01M12 15h.01M15 15h.01M9 18h6",
-        "confirm": True,
-    },
-    {
-        "key": "slip",
-        "method": PaymentMethod.TRANSFER,
-        "title": "Upload Payment Slip",
-        "sub": "Attach a parent's teller or transfer receipt",
-        "icon": "M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
-        "confirm": False,
-    },
-)
-RECORD_METHODS_BY_KEY = {entry["key"]: entry for entry in RECORD_METHODS}
-
-#: How many students the hub's search lists at once.
-HUB_SEARCH_LIMIT = 8
-
-
-class RecordHubView(RecordPaymentsMixin, TemplateView):
-    """Record Payment: pick the child, then how the money came in.
-
-    Every method opens the same payment form (``payments:record``) with the method
-    already chosen and the child already named, so nothing about recording,
-    checking or confirming a payment is done twice. Receipts already handed in and
-    waiting for a check are one tap away at the top.
-    """
-
-    template_name = "payments/record_hub.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        student = None
-        requested = self.request.GET.get("student", "")
-        if requested.isdigit():
-            student = (
-                Student.objects.filter(pk=requested, status=StudentStatus.ACTIVE)
-                .select_related("school_class")
-                .first()
-            )
-        query = self.request.GET.get("q", "").strip()
-        matches = []
-        if query and student is None:
-            matches = list(
-                Student.objects.filter(status=StudentStatus.ACTIVE)
-                .filter(
-                    Q(first_name__icontains=query)
-                    | Q(last_name__icontains=query)
-                    | Q(other_names__icontains=query)
-                    | Q(admission_number__icontains=query)
-                )
-                .select_related("school_class")
-                .order_by("last_name", "first_name")[:HUB_SEARCH_LIMIT]
-            )
-        record_url = reverse("payments:record")
-        context["methods"] = [
-            {
-                **entry,
-                "href": f"{record_url}?method={entry['key']}"
-                + (f"&student={student.pk}" if student else ""),
-            }
-            for entry in RECORD_METHODS
-        ]
-        context["student"] = student
-        context["position"] = fees.position_for(student) if student else None
-        context["query"] = query
-        context["matches"] = matches
-        context["pending_count"] = Payment.objects.filter(
-            status=PaymentStatus.PENDING
-        ).count()
-        context["can_family"] = "view_families" in _capabilities(self.request)
-        context["page_title"] = "Record Payment"
-        return context
-
-
-class PaymentCreateView(RecordPaymentsMixin, TermMixin, CreateView):
-    """Take a payment at the bursary window."""
-
-    model = Payment
-    form_class = PaymentForm
-    template_name = "payments/payment_form.html"
-
-    def get_initial(self):
-        initial = super().get_initial()
-        # Arrive from a student's page and they are already filled in.
-        requested = self.request.GET.get("student")
-        if requested:
-            from apps.students.models import Student
-
-            student = Student.objects.filter(pk=requested).first()
-            if student is not None:
-                initial["student"] = student
-        # From the hub: the way the money came in, chosen already.
-        chosen = RECORD_METHODS_BY_KEY.get(self.request.GET.get("method", ""))
-        if chosen is not None:
-            initial["method"] = chosen["method"]
-            initial["confirm_now"] = chosen["confirm"]
-        return initial
-
-    def chosen_method(self):
-        return RECORD_METHODS_BY_KEY.get(self.request.GET.get("method", ""))
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        chosen = self.chosen_method()
-        context["page_title"] = chosen["title"] if chosen else "Record a payment"
-        context["method_key"] = chosen["key"] if chosen else ""
-        context["verb"] = "Save for checking"
-        context["verb_confirming"] = (
-            "Record & issue receipt" if chosen else "Record and confirm"
-        )
-        context["term"] = self.current_term()
-        context["position"] = _position_for_form(context["form"])
-        context["position_student"] = _student_for_form(context["form"])
-        return context
-
-    def form_valid(self, form):
-        cleaned = form.cleaned_data
-        with transaction.atomic():
-            duplicates.lock_row(Student, cleaned["student"].pk)
-            twin = duplicates.recent_twin(
-                Payment.all_objects.filter(
-                    student=cleaned["student"],
-                    amount=cleaned["amount"],
-                    date_paid=cleaned["date_paid"],
-                    label=cleaned["label"],
-                    method=cleaned["method"],
-                    reference=cleaned["reference"],
-                ),
-                recorded_by=self.request.user,
-            )
-            if twin is None:
-                self.object = form.save(user=self.request.user)
-        if twin is not None:
-            self.object = twin
-            flash.info(
-                self.request,
-                f"{_naira(twin.amount)} for {twin.student.full_name} was already "
-                f"recorded a moment ago, so it was not added again.",
-            )
-        else:
-            _announce(self.request, self.object, recorded=True)
-        return HttpResponseRedirect(self.get_success_url())
-
-    def get_success_url(self):
-        if self.object.status == PaymentStatus.CONFIRMED:
-            # Straight to the receipt: the parent is still standing there.
-            return reverse("payments:receipt", args=[self.object.pk])
-        return reverse("payments:pending")
 
 
 class StudentPositionView(RecordPaymentsMixin, TemplateView):
@@ -989,126 +849,50 @@ def _announce(request, payment: Payment, *, recorded: bool, confirmed: bool = Fa
     )
 
 
-# ===========================================================================
-# Record a payment, the short way (design/schoolcord-prototype.html, 10 and 11)
-# ===========================================================================
+class NotInBankForm(StyledFormMixin, forms.Form):
+    reason = forms.CharField(
+        label="What did you find?",
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. No transfer of this amount on 14 Dec"}),
+    )
 
 
-def _typed_amount(value) -> Decimal | None:
-    """"50,000" or "₦50000" as a Decimal; ``None`` for anything else, negatives included."""
-    import re
-    from decimal import InvalidOperation
+class NotInBankView(RecordPaymentsMixin, View):
+    """Pending receipts' "Not in the bank": the money was looked for and is not there.
 
-    text = str(value or "").strip()
-    if not text or "-" in text:
-        return None
-    cleaned = re.sub(r"[^\d.]", "", text)
-    try:
-        return Decimal(cleaned).quantize(Decimal("0.01")) if cleaned else None
-    except InvalidOperation:
-        return None
-
-
-class QuickRecordView(RecordPaymentsMixin, TemplateView):
-    """A transfer the office has found in the account: student, amount, done.
-
-    Recorded as a confirmed bank transfer through the same ``PaymentForm`` the
-    full form uses, so the term, the receipt and the audit trail are the same.
-    The amount is checked here too: more than nothing, no more than the balance.
-    Students come from ``Student.objects``, scoped to this user's school and campus,
-    so a student id from another school names nobody.
+    Only a payment still waiting to be checked: it has never counted, so voiding it
+    moves no balance, which is why whoever may confirm it may also turn it down.
+    A confirmed payment still needs void_payments and the full void screen. A
+    parent's report goes as a whole (it is one transfer), and their receipt then
+    says the school couldn't find it, with the reason. The void is in the audit
+    log like any other.
     """
 
-    template_name = "payments/quick_record.html"
+    http_method_names = ["post"]
 
-    def dispatch(self, request, *args, **kwargs):
-        # School staff only. The platform role holds RECORD_PAYMENTS too, but this
-        # list would be every school's children at once; it has the full form.
-        if request.user.is_authenticated and not getattr(request.user, "school_id", None):
-            from django.core.exceptions import PermissionDenied
-
-            raise PermissionDenied("Record payments from a school's own account.")
-        return super().dispatch(request, *args, **kwargs)
-
-    def _rows(self):
-        from apps.students import overview
-
-        rows = overview.rows_for(
-            Student.objects.filter(status=StudentStatus.ACTIVE).select_related("school_class", "branch")
-        )
-        rows.sort(key=lambda row: (not row.owes, row.student.last_name, row.student.first_name))
-        return rows
-
-    def _render(self, rows, chosen=None, amount="", error="", status=200):
-        context = self.get_context_data(
-            rows=rows, chosen=chosen, amount=amount, error=error, page_title="Record a payment",
-        )
-        return self.render_to_response(context, status=status)
-
-    def _chosen(self, rows, pk):
-        return next((row for row in rows if str(row.student.pk) == str(pk)), None)
-
-    def get(self, request, *args, **kwargs):
-        rows = self._rows()
-        chosen = self._chosen(rows, request.GET.get("student")) or next(
-            (row for row in rows if row.owes), rows[0] if rows else None
-        )
-        return self._render(rows, chosen, f"{chosen.owed:.0f}" if chosen and chosen.owes else "")
-
-    def post(self, request, *args, **kwargs):
-        from .forms import picker_label
-
-        rows = self._rows()
-        chosen = self._chosen(rows, request.POST.get("student"))
-        typed = request.POST.get("amount", "")
-        if chosen is None:
-            return self._render(rows, None, typed, "Choose the student this payment is for.", 400)
-        if not chosen.owes:
-            return self._render(rows, chosen, typed, "Nothing is owed for this student.", 400)
-        amount = _typed_amount(typed)
-        if amount is None or amount <= 0 or amount > chosen.owed:
-            return self._render(
-                rows, chosen, typed,
-                f"Enter an amount between ₦1 and {_naira(chosen.owed)}.", 400,
-            )
-        form = PaymentForm(data={
-            "student": picker_label(chosen.student, with_campus=True),
-            "amount": str(amount),
-            "date_paid": timezone.localdate().strftime("%d/%m/%Y"),
-            "label": PaymentLabel.SCHOOL_FEES,
-            "method": PaymentMethod.TRANSFER,
-            "reference": "",
-            "note": "",
-            "confirm_now": "on",
-        })
+    def post(self, request, pk):
+        payment = get_object_or_404(Payment.objects.select_related("student"), pk=pk)
+        form = NotInBankForm(request.POST)
+        if payment.status != PaymentStatus.PENDING:
+            flash.info(request, "That payment is no longer waiting to be checked.")
+            return HttpResponseRedirect(reverse("payments:pending"))
         if not form.is_valid():
-            message = " ".join(str(e) for errors in form.errors.values() for e in errors)
-            return self._render(rows, chosen, typed, message, 400)
+            flash.error(request, "Say what you found in the bank, so the parent and the office know why.")
+            return HttpResponseRedirect(reverse("payments:pending") + f"#payment-{payment.pk}")
+        reason = form.cleaned_data["reason"]
         with transaction.atomic():
-            duplicates.lock_row(Student, chosen.student.pk)
-            payment = form.save(user=request.user)
-        return HttpResponseRedirect(reverse("payments:recorded", args=[payment.pk]))
-
-
-class RecordedView(RecordPaymentsMixin, TemplateView):
-    """"Checked, then receipted": what was recorded and the balance now."""
-
-    template_name = "payments/recorded.html"
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        payment = (
-            Payment.objects.select_related("student__school_class", "term")
-            .filter(pk=self.kwargs["pk"]).first()
-        )
-        if payment is None:
-            raise Http404("No such payment.")
-        position = fees.position_for(payment.student)
-        term = payment.term
-        context.update({
-            "payment": payment,
-            "left": position.total_owed,
-            "term_word": term.get_sequence_display().lower() if term else "term",
-            "page_title": "Checked, then receipted",
-        })
-        return context
+            txn = payment.transaction
+            if txn is not None and txn.kind == TransactionKind.FAMILY:
+                allocation.void_transaction(txn, actor=request.user, reason=reason)
+                gone = list(txn.shares())
+            else:
+                gone = [payment]
+                for report in payment.parent_reports.all():
+                    gone += list(report.payments.filter(status=PaymentStatus.PENDING).exclude(pk=payment.pk))
+                for row in gone:
+                    locked = Payment.objects.select_for_update().get(pk=row.pk)
+                    if locked.status == PaymentStatus.PENDING:
+                        locked.void(by=request.user, reason=reason)
+        total = sum((row.amount for row in gone), ZERO)
+        flash.success(request, f"{naira(total)} marked as not in the bank. It will not count.")
+        return HttpResponseRedirect(reverse("payments:pending"))

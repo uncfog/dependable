@@ -1,6 +1,6 @@
 """The screens the navy-and-mint redesign added.
 
-The Record Payment hub, the payment form opened from it, Fees by class, Me, All
+Fees by class, Me, All
 services and the phone home's tiles. Built on the payments fixtures: two campuses
 of one school, with JSS 1 at North priced at 50,000 a term.
 """
@@ -11,97 +11,10 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from apps.payments.models import PaymentMethod, PaymentStatus
+from apps.payments.models import PaymentStatus
 from apps.reports import reporting
 
 from .tests import PaymentsTestCase
-
-
-class RecordHubTests(PaymentsTestCase):
-    url = reverse("payments:new")
-
-    def test_lists_every_way_money_comes_in(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 200)
-        for title in ("Cash at the Bursary", "Transfer to School Account",
-                      "POS / Card Payment", "Upload Payment Slip"):
-            self.assertContains(response, title)
-        self.assertContains(response, reverse("payments:record") + "?method=cash")
-        # Bank-alert matching is not built: it must not be offered.
-        self.assertNotContains(response, "bank alert")
-
-    def test_a_chosen_child_rides_along_into_every_method(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"student": self.ada.pk})
-
-        self.assertEqual(response.context["student"], self.ada)
-        self.assertContains(response, f"?method=pos&amp;student={self.ada.pk}")
-        self.assertContains(response, "Ada Obi")
-
-    def test_the_search_finds_children_in_scope_only(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"q": "a"})
-
-        found = set(response.context["matches"])
-        self.assertIn(self.ada, found)
-        self.assertNotIn(self.south_kid, found)
-
-    def test_a_search_with_no_match_says_so(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"q": "zzzz"})
-
-        self.assertContains(response, "No active student matches")
-
-    def test_another_campus_child_cannot_be_chosen(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"student": self.south_kid.pk})
-
-        self.assertIsNone(response.context["student"])
-
-    def test_receipts_waiting_are_one_tap_away(self):
-        self.pay(self.ada, "1000", status=PaymentStatus.PENDING)
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url)
-
-        self.assertContains(response, "Check 1 receipt")
-        self.assertContains(response, reverse("payments:pending"))
-
-    def test_signed_out_is_sent_to_sign_in(self):
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 302)
-
-
-class MethodPreselectTests(PaymentsTestCase):
-    url = reverse("payments:record")
-
-    def test_cash_is_chosen_and_confirms_straight_away(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"method": "cash", "student": self.ada.pk})
-
-        form = response.context["form"]
-        self.assertEqual(form.initial["method"], PaymentMethod.CASH)
-        self.assertTrue(form.initial["confirm_now"])
-        self.assertEqual(response.context["page_title"], "Cash at the Bursary")
-        self.assertContains(response, "Record &amp; issue receipt")
-
-    def test_a_slip_is_a_transfer_held_for_checking(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"method": "slip"})
-
-        form = response.context["form"]
-        self.assertEqual(form.initial["method"], PaymentMethod.TRANSFER)
-        self.assertFalse(form.initial["confirm_now"])
-        self.assertContains(response, "teller or transfer receipt")
-
-    def test_an_unknown_method_changes_nothing(self):
-        self.client.force_login(self.bursar)
-        response = self.client.get(self.url, {"method": "crypto"})
-
-        self.assertNotIn("method", response.context["form"].initial)
-        self.assertEqual(response.context["page_title"], "Record a payment")
 
 
 class ClassCollectionTests(PaymentsTestCase):
@@ -201,7 +114,7 @@ class MeAndServicesTests(PaymentsTestCase):
             tile["href"] for group in response.context["groups"] for tile in group["tiles"]
         }
         self.assertIn(reverse("payments:index"), hrefs)
-        self.assertIn(reverse("payments:new"), hrefs)
+        self.assertIn(reverse("payments:record"), hrefs)
         self.assertIn(reverse("reports:by_class"), hrefs)
         self.assertNotIn(reverse("core:school_settings"), hrefs)
 
@@ -219,8 +132,8 @@ class PhoneHomeTests(PaymentsTestCase):
         # The prototype's dashboard header replaced the hero card.
         self.assertContains(response, 'class="sc-dhead sc-home-head"')
         self.assertContains(response, "You see the whole term")
-        self.assertContains(response, "See exactly what is still owed")
-        self.assertContains(response, f'href="{reverse("payments:quick")}">Record a payment')
+        self.assertContains(response, "Who still owes")
+        self.assertContains(response, f'href="{reverse("payments:record")}">Record a payment')
         labels = [tile["label"] for tile in response.context["phone_actions"]]
         self.assertEqual(labels[0], "Students")
         self.assertNotIn("Record", labels)
@@ -241,8 +154,9 @@ class PhoneHomeTests(PaymentsTestCase):
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:bursar_dashboard"))
 
-        self.assertContains(response, "Today's to-dos")
-        self.assertContains(response, "Check 1 receipt")
+        # The to-dos card became a task card under the term card.
+        self.assertNotContains(response, "Today's to-dos")
+        self.assertContains(response, "1 payment to check")
 
     def test_owners_and_principals_get_it_too(self):
         for user, name in ((self.owner, "core:school_dashboard"),

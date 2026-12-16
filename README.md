@@ -1400,15 +1400,15 @@ which keeps the history and stops the billing.
 | URL | What it is |
 | --- | --- |
 | `/payments/` | Branch-wide list, filterable by label, status, method and date, with confirmed and pending totals for the filter. |
-| `/payments/record/` | Record a payment. Student picked by typing; balance shown beside the amount. |
-| `/payments/pending/` | The receipt queue: the slip alongside the figures it has to agree with. |
+| `/payments/record/` | Record a payment for one child or several, checked on a second step before it is saved. `/payments/new/`, `/payments/quick/` and `/payments/family/record/` redirect here. |
+| `/payments/pending/` | Pending receipts: find each one in the school's bank account, then Found it (check and confirm) or Not in the bank (voids the pending payment with the reason, which a parent's receipt shows). `?from=school` or `?from=parents` narrows it. |
 | `/payments/outstanding/` | Retired. Redirects to the Students screen, whose class list shows who owes. |
 | `/payments/<id>/` | One payment, its attachment, its trail, and the balance it moved. |
 | `/payments/<id>/receipt/` | A printable receipt with the running balance. |
 | `/payments/<id>/void/` | Reverse it, with a reason. |
 | `/payments/student/<id>/` | A student's full history. Their detail page shows the most recent eight. |
 
-The student picker is a text input backed by a native `<datalist>`, not a long
+On the correction form (Pending receipts, Edit) the student picker is a text input backed by a native `<datalist>`, not a long
 `<select>` or a JS autocomplete: it is how the job is actually done — the bursar
 has a receipt with an admission number on it and types it — and the browser's
 own search matches a surname too. The receipt is plain HTML with a print

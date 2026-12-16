@@ -8,7 +8,7 @@ from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from apps.academics.models import Class
-from apps.core.forms import BranchScopedForm, StyledFormMixin
+from apps.core.forms import BranchScopedForm, MoneyField, MoneyInput, StyledFormMixin
 
 from .models import FeeComponent, FeeStructure, StudentFeeAdjustment, Term, not_past
 
@@ -19,9 +19,8 @@ class StudentFeeAdjustmentForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = StudentFeeAdjustment
         fields = ["term", "kind", "amount", "description"]
-        widgets = {
-            "amount": forms.NumberInput(attrs={"step": "0.01", "inputmode": "decimal"}),
-        }
+        field_classes = {"amount": MoneyField}
+        widgets = {"amount": MoneyInput()}
 
     def __init__(self, *args, student, **kwargs):
         super().__init__(*args, **kwargs)
@@ -125,12 +124,10 @@ class FeeComponentForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = FeeComponent
         fields = ["name", "amount"]
+        field_classes = {"amount": MoneyField}
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "e.g. Textbooks"}),
-            "amount": forms.NumberInput(
-                attrs={"step": "0.01", "min": "0", "placeholder": "0",
-                       "inputmode": "decimal"}
-            ),
+            "amount": MoneyInput(),
         }
 
     def clean_name(self):

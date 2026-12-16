@@ -45,7 +45,7 @@ hidden below lg. Takes `family_cards` (families.balances.FamilyBalance) and
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <a href="{% url 'families:detail' card.family.pk %}" class="btn btn-full bg-mint-soft text-sm text-mint-ink hover:bg-mint-soft">Open family</a>
           {% if "record_payments" in capabilities and card.child_count %}
-            <a href="{% url 'payments:shared_record' %}?family={{ card.family.pk }}" class="btn btn-primary btn-full text-sm">Record payment</a>
+            <a href="{% url 'payments:record' %}?family={{ card.family.pk }}" class="btn btn-primary btn-full text-sm">Record payment</a>
           {% endif %}
         </div>
       </div>

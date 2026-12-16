@@ -302,11 +302,18 @@ def void_transaction(txn: PaymentTransaction, *, actor=None, reason: str) -> Pay
 SPLIT_OLDEST = "oldest"
 SPLIT_EQUAL = "equal"
 SPLIT_CUSTOM = "custom"
-#: Used by the parent app's payment rules (apps.parents): each child's share is in
-#: proportion to what they owe. Not offered on the bursar's family form.
+#: Each child's share in proportion to what they owe: what the parent app does, and so
+#: the record screen's default.
 SPLIT_PROPORTIONAL = "proportional"
 SPLIT_MODES = (
     (SPLIT_OLDEST, "Oldest first"),
+    (SPLIT_EQUAL, "Equally"),
+    (SPLIT_CUSTOM, "Custom"),
+)
+#: The record screen's "Share it" choice, default first.
+RECORD_SPLIT_MODES = (
+    (SPLIT_PROPORTIONAL, "In proportion"),
+    (SPLIT_OLDEST, "Oldest debt first"),
     (SPLIT_EQUAL, "Equally"),
     (SPLIT_CUSTOM, "Custom"),
 )
@@ -344,6 +351,16 @@ def children_for_split(family, actor=None) -> list[SplitChild]:
         .select_related("school_class", "branch").order_by("last_name", "first_name")
         if actor is None or may_allocate_to(actor, s)
     ]
+    return split_children(students)
+
+
+def split_children(students) -> list[SplitChild]:
+    """What each of ``students`` can take, in the order given.
+
+    Any children, family or not: the record screen shares one payment between
+    whichever children the school picks.
+    """
+    students = list(students)
     if not students:
         return []
     schedule = fees.load(students)
@@ -368,6 +385,14 @@ def children_for_split(family, actor=None) -> list[SplitChild]:
             oldest_label=str(first.term) if (first and owed > ZERO) else "",
         ))
     return children
+
+
+def oldest_order(children) -> list[SplitChild]:
+    """The order "oldest debt first" fills in. The page's preview uses it too."""
+    return sorted(
+        children,
+        key=lambda c: (c.oldest is None, c.oldest or (), -c.owed, c.student.pk),
+    )
 
 
 def _kobo(value) -> int:
@@ -419,11 +444,7 @@ def plan_split(amount, children, mode, custom=None) -> dict:
     given = {pk: 0 for pk in room}
 
     if mode == SPLIT_OLDEST:
-        order = sorted(
-            children,
-            key=lambda c: (c.oldest is None, c.oldest or (), -c.owed, c.student.pk),
-        )
-        for child in order:
+        for child in oldest_order(children):
             take = min(left, room[child.student.pk])
             given[child.student.pk] += take
             left -= take

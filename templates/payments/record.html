@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% load money %}
+{% comment %}
+Record a payment: the one screen for every payment (payments.record_views).
+
+Step one ("form") picks the children, the amount and how it was paid. Step two
+("confirm") is drawn by the server from what step one sent: the amount large, who it
+is for, the duplicate check, and two buttons. Saving checks it all again.
+
+Several children share one payment by the rules in payments.allocation.plan_split.
+static/js/record.js previews each share with the same rules; the server decides.
+Without scripting, the search is a GET and each match is a link, so the screen
+still works.
+{% endcomment %}
+
+{% block shell_class %}band-overlap no-bottom-nav{% endblock %}
+{% block back_href %}{% if step == "confirm" %}{% url 'payments:record' %}{% else %}{{ home_href }}{% endif %}{% endblock %}
+{% block page_title %}{% if step == "confirm" %}Check and record{% else %}Record a payment{% endif %}{% endblock %}
+
+{% block page_actions %}
+  <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm max-lg:hidden">Cancel</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-3.5">
+{% if step == "confirm" %}
+  {# ===================== Step two: check, then record ===================== #}
+  {% if notice %}
+    <p class="note-banner" role="alert">{{ notice }}</p>
+  {% endif %}
+
+  <section class="card card-pad text-center" aria-labelledby="confirm-amount">
+    <p class="section-label p-0">{% if is_cash %}Cash received{% else %}Amount received{% endif %}</p>
+    <p id="confirm-amount" class="numeric mt-1 text-[2.5rem] font-extrabold leading-tight text-ink-900">{{ total|naira }}</p>
+    {% if shares|length > 1 %}<p class="mt-1 text-lg font-bold text-ink-900">{{ total|naira }} for {{ shares|length }} children</p>{% endif %}
+    {% if shares|length == 1 %}
+      {% with share=shares.0 %}
+        <p class="mt-2 text-xl font-extrabold text-ink-900">{{ share.student.full_name }}</p>
+        <p class="text-base text-ink-600">{{ share.student.school_class.display_name }} &middot; <span class="numeric">{{ share.student.admission_number }}</span></p>
+      {% endwith %}
+    {% endif %}
+  </section>
+
+  <section class="card card-pad">
+    {% if shares|length > 1 %}
+      <h2 class="card-heading">Each child's share</h2>
+      {% for share in shares %}
+        <div class="kv-row">
+          <span class="min-w-0">
+            <b class="block text-ink-900">{{ share.student.full_name }}</b>
+            <span class="row-meta">{{ share.student.school_class.display_name }} &middot; balance after {% if share.owed_after %}{{ share.owed_after|naira }}{% else %}nothing{% endif %}{% if share.credit %} &middot; {{ share.credit|naira }} credit{% endif %}</span>
+          </span>
+          <b class="numeric shrink-0">{{ share.amount|naira }}</b>
+        </div>
+      {% endfor %}
+    {% endif %}
+    <div class="kv-row"><span>How it was paid</span><b>{{ method_label }}</b></div>
+    {% if reference %}<div class="kv-row"><span>Bank reference</span><b class="numeric break-all">{{ reference }}</b></div>{% endif %}
+    <div class="kv-row"><span>Date paid</span><b>{{ date_paid|date:"j M Y" }}</b></div>
+    <div class="kv-row"><span>For</span><b>{{ label }}</b></div>
+    {% if has_slip %}<div class="kv-row"><span>Slip</span><b>Attached</b></div>{% endif %}
+    {% if shares|length == 1 %}
+      {% with share=shares.0 %}
+        <div class="kv-row kv-row-total"><span>Balance after</span><span class="numeric">{% if share.owed_after %}{{ share.owed_after|naira }}{% else %}Fully paid{% endif %}{% if share.credit %} &middot; {{ share.credit|naira }} credit{% endif %}</span></div>
+      {% endwith %}
+    {% endif %}
+  </section>
+
+  {% if duplicate %}
+    <section class="card card-pad border-partial/40 bg-partial-soft" role="alert" aria-labelledby="dup-heading" data-duplicate>
+      <h2 id="dup-heading" class="card-heading text-partial-strong">This looks like a payment already on SchoolCord</h2>
+      <div class="kv-row"><span>Amount</span><b class="numeric">{{ duplicate.amount|naira }}</b></div>
+      <div class="kv-row"><span>Child</span><b>{{ duplicate.children_label }}</b></div>
+      {% if duplicate.reference %}<div class="kv-row"><span>Reference</span><b class="numeric break-all">{{ duplicate.reference }}</b></div>{% endif %}
+      <div class="kv-row"><span>Date</span><b>{{ duplicate.date_paid|date:"j M Y" }}</b></div>
+      <div class="kv-row"><span>Status</span><b>{{ duplicate.status_label }}{% if duplicate.is_parent_report %} &middot; reported by a parent{% endif %}</b></div>
+      {% if duplicate_url %}<p class="mt-3 text-sm"><a href="{{ duplicate_url }}" class="auth-link" target="_blank" rel="noopener">Open that payment</a></p>{% endif %}
+      {% if duplicate.can_confirm_instead %}
+        <form method="post" class="mt-3">
+          {% csrf_token %}
+          <input type="hidden" name="step" value="confirm_report">
+          <input type="hidden" name="token" value="{{ token }}">
+          <input type="hidden" name="report" value="{{ duplicate.payment.pk }}">
+          <button type="submit" class="btn btn-primary btn-full" data-loading-text="Confirming…">Confirm that report instead</button>
+          <p class="mt-2 text-xs text-ink-600">Confirms the parent's report, so it counts now. Nothing new is added.</p>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <form method="post" class="card card-pad space-y-3.5" data-record-confirm>
+    {% csrf_token %}
+    <input type="hidden" name="step" value="save">
+    <input type="hidden" name="token" value="{{ token }}">
+    {% if duplicate %}
+      <div>
+        <label for="id_duplicate_reason" class="field-label">Record anyway? Say why it's a different payment</label>
+        <input type="text" name="duplicate_reason" id="id_duplicate_reason" class="field-input" maxlength="250" autocomplete="off" required
+               {% if reason_error %}aria-invalid="true" aria-describedby="dup-reason-error"{% endif %}>
+        {% if reason_error %}<p class="field-error" id="dup-reason-error">{{ reason_error }}</p>{% endif %}
+        <p class="field-hint">Kept in the payment's history.</p>
+      </div>
+    {% endif %}
+    {% if has_slip %}
+      <label class="flex items-start gap-2.5 text-sm font-medium text-ink-900">
+        <input type="checkbox" name="receipt_checked" class="field-checkbox" required>
+        <span>I've checked the slip against the {% if shares|length > 1 %}children{% else %}child{% endif %} and the amount</span>
+      </label>
+    {% endif %}
+    <div class="grid gap-2.5">
+      <button type="submit" name="action" value="confirm" class="btn btn-primary btn-full" data-loading-text="Recording…">
+        {% if duplicate %}Record anyway: {% endif %}{% if is_cash %}Yes, I received it{% else %}Yes, it's in the bank. Record it{% endif %}
+      </button>
+      <button type="submit" name="action" value="later" class="btn btn-secondary btn-full" formnovalidate data-loading-text="Saving…">
+        Save for checking later
+      </button>
+    </div>
+    <p class="text-xs text-ink-600">A payment counts toward a balance once someone has confirmed it. Saved for checking, it waits in Pending receipts.</p>
+  </form>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="step" value="edit">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="auth-link mx-auto block py-3 text-sm">Change something</button>
+  </form>
+
+{% else %}
+  {# ===================== Step one: who, how much, how ===================== #}
+  {% if form.non_field_errors %}
+    <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm text-overdue-strong" role="alert">
+      {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  {# The search. Its own GET form, so it works without scripting. #}
+  <section class="card p-4" aria-labelledby="who-heading" data-record-who>
+    <h2 id="who-heading" class="card-heading">Who is it for?</h2>
+
+    <div class="space-y-2.5" data-children>
+      {% for row in rows %}
+        <div class="record-child" data-child-card="{{ row.child.student.pk }}">
+          <span class="avatar avatar-sm bg-mint-soft" aria-hidden="true">{{ row.child.student.initials }}</span>
+          <span class="min-w-0 flex-1">
+            <span class="row-title block truncate">{{ row.child.student.full_name }}</span>
+            <span class="row-meta">{{ row.child.student.school_class.display_name }} &middot; balance <b class="numeric text-ink-900">{{ row.data.balance_label }}</b></span>
+          </span>
+          <a href="{{ add_url }}&amp;drop={{ row.child.student.pk }}" class="auth-link px-1 py-3 text-sm" data-remove-child="{{ row.child.student.pk }}">{% if rows|length > 1 %}Remove{% else %}Change{% endif %}</a>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if siblings %}
+      <div class="mt-3 space-y-2" data-siblings>
+        {% for sib in siblings %}
+          <a href="{{ add_url }}&amp;student={{ sib.student.pk }}" class="filter-chip w-full justify-between" data-add-child="{{ sib.student.pk }}">
+            <span>Add {{ sib.student.first_name }} to this payment</span>
+            <span class="numeric">{{ sib.owed|naira }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="mt-3 space-y-2" data-siblings hidden></div>
+    {% endif %}
+
+    <div class="mt-3" data-search-box {% if form.children %}hidden{% endif %}>
+      <form method="get" action="{% url 'payments:record' %}" role="search" data-search-form>
+        {% for child in form.children %}<input type="hidden" name="student" value="{{ child.student.pk }}">{% endfor %}
+        <label for="record-search" class="sr-only">Find a child</label>
+        <input type="search" id="record-search" name="q" value="{{ query }}" class="field-input"
+               placeholder="Name, admission no., class or parent" autocomplete="off"
+               data-record-search data-search-url="{% url 'payments:record_search' %}" data-child-url="{% url 'payments:record_child' %}">
+      </form>
+      <div class="list-card mt-2" data-results {% if not matches %}hidden{% endif %} aria-live="polite">
+        {% for match in matches %}
+          <a href="{{ add_url }}&amp;student={{ match.student.pk }}" class="list-row" data-pick="{{ match.student.pk }}">
+            <span class="min-w-0 flex-1">
+              <span class="row-title block truncate">{{ match.student.full_name }}</span>
+              <span class="row-meta">{{ match.student.school_class.display_name }} &middot; <span class="numeric">{{ match.student.admission_number }}</span></span>
+            </span>
+            <span class="numeric font-bold text-ink-900">{{ match.owed|naira }}</span>
+          </a>
+        {% endfor %}
+      </div>
+      {% if query and not matches %}<p class="mt-2 text-sm text-ink-600" data-no-results>No child here matches “{{ query }}”.</p>{% endif %}
+    </div>
+
+    <button type="button" class="auth-link mt-3 py-2 text-sm" data-another {% if not form.children %}hidden{% endif %}>+ Another child in the same payment</button>
+  </section>
+
+  <form method="post" enctype="multipart/form-data" class="space-y-3.5" data-record-form novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="step" value="review">
+    {% if kept_receipt %}<input type="hidden" name="kept_receipt" value="{{ kept_receipt }}">{% endif %}
+    <div data-child-inputs>
+      {% for child in form.children %}<input type="hidden" name="children" value="{{ child.student.pk }}">{% endfor %}
+    </div>
+
+    <section class="card space-y-3.5 p-4" aria-label="Payment">
+      <div>
+        <label for="{{ form.amount.id_for_label }}" class="field-label" data-amount-label>{% if form.children|length > 1 %}Total received{% else %}Amount received{% endif %}</label>
+        <div class="money-field">{{ form.amount }}</div>
+        <p class="field-hint" data-amount-hint>{% if form.children|length == 1 %}Owes {{ form.children.0.owed|naira }}{% endif %}</p>
+        {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div data-share-card {% if form.children|length < 2 %}hidden{% endif %}>
+      <fieldset class="seg-field">
+        <legend class="field-label">{{ form.share_mode.label }}</legend>
+        <div class="pill-tabs share-modes" role="radiogroup" aria-label="Share it">
+          {% for radio in form.share_mode %}
+            <label class="pill-tab-radio">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="mt-3 space-y-2.5" data-share-rows>
+          {% for row in rows %}
+            <div class="share-row" data-share-row="{{ row.child.student.pk }}">
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="row-title text-base">{{ row.child.student.full_name }}</span>
+                <span class="numeric font-extrabold text-ink-900" data-share-amount>&mdash;</span>
+              </div>
+              <div class="money-field mt-1.5" data-share-custom>
+                <label class="sr-only" for="id_share_{{ row.child.student.pk }}">{{ row.child.student.full_name }}'s share</label>
+                <input type="text" name="share_{{ row.child.student.pk }}" id="id_share_{{ row.child.student.pk }}" class="field-input"
+                       inputmode="decimal" autocomplete="off" data-money placeholder="0" value="{{ row.share }}">
+              </div>
+              <span class="row-meta mt-1" data-share-state>Owes {{ row.child.owed|naira }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <p class="mt-3 text-sm font-semibold" data-share-total hidden></p>
+      </fieldset>
+      </div>
+
+      {% if can_credit %}
+        <label class="flex items-start gap-2.5 text-sm text-ink-900">
+          {{ form.allow_credit }}
+          <span>{{ form.allow_credit.label }}</span>
+        </label>
+      {% endif %}
+
+      <div>
+      <fieldset class="seg-field">
+        <legend class="field-label">{{ form.method.label }}</legend>
+        <div class="choice-row choice-grid-3">
+          {% for radio in form.method %}
+            <label class="choice-chip choice-chip-fill">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+          {% endfor %}
+        </div>
+        {% for error in form.method.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </fieldset>
+      </div>
+
+      <div data-reference {% if form.method.value == "cash" %}hidden{% endif %}>
+        <label for="{{ form.reference.id_for_label }}" class="field-label">{{ form.reference.label }}</label>
+        {{ form.reference }}
+        <p class="field-hint">Needed for a transfer or POS, so a second entry of it is caught.</p>
+        {% for error in form.reference.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      <p class="field-hint" data-cash-note {% if form.method.value != "cash" %}hidden{% endif %}>Cash gets its own numbered receipt.</p>
+
+      <details class="group"{% if form.date_paid.errors or form.label.errors or form.note.errors or form.receipt.errors %} open{% endif %}>
+        <summary class="cursor-pointer py-2 text-sm font-bold auth-link">More details</summary>
+        <div class="mt-2 space-y-3.5">
+          <div>
+            {% include "partials/_field.html" with field=form.date_paid %}
+            <input type="date" class="date-native" data-date-native data-no-datepicker tabindex="-1" aria-hidden="true">
+          </div>
+          {% include "partials/_field.html" with field=form.label %}
+          {% include "partials/_field.html" with field=form.note %}
+          <div>
+            <p class="field-label">{{ form.receipt.label }} <span class="font-normal text-ink-600">(optional)</span></p>
+            {% if kept_receipt_name %}<p class="field-hint">Attached: {{ kept_receipt_name }}. Choose another file to replace it.</p>{% endif %}
+            <div class="drop-zone">
+              <span data-drop-text>Drop the bank slip or POS receipt here, or choose a file. Image or PDF.</span>
+              {{ form.receipt }}
+            </div>
+            {% for error in form.receipt.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="form-cta">
+      <button type="submit" class="btn btn-primary btn-full" data-continue>Continue</button>
+    </div>
+  </form>
+
+  {{ children_data|json_script:"record-children" }}
+  {{ children_rank|json_script:"record-rank" }}
+{% endif %}
+</div>
+{% endblock %}
+
+{% block extra_body %}
+{% if step != "confirm" %}
+  {% include "payments/_typed_date.html" %}
+  <script src="{% load static %}{% static 'js/record.js' %}" defer></script>
+{% endif %}
+{% endblock %}

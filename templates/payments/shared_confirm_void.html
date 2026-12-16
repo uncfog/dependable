@@ -10,7 +10,7 @@
   {% csrf_token %}
   <div class="border-b border-ink-200 px-5 py-4">
     <p class="numeric text-3xl font-semibold text-brand-900">{{ txn.amount|naira }}</p>
-    <p class="mt-1 text-sm text-ink-600">{{ txn.number }} &middot; {{ txn.family.name }}</p>
+    <p class="mt-1 text-sm text-ink-600">{{ txn.number }} &middot; {{ txn.display_name }}</p>
   </div>
   <div class="px-5 py-4 text-sm text-ink-700">
     <p>Use this when the whole sum was wrong, such as a bounced cheque. To correct one child, void or move that child's share instead.</p>

@@ -1,0 +1,39 @@
+{% load static %}<!doctype html>
+{% comment %}
+An A4 poster for the school gate or office wall (16 Dec review, fix 11). A page
+of its own, not the app shell: it prints on one sheet, in light colours whatever
+the theme. The link and the QR code use the site's real address (PUBLIC_BASE_URL).
+{% endcomment %}
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ page_title }} &middot; {{ school.name }}</title>
+  <link rel="icon" href="{% static 'img/schoolcord-logo.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/sc.js' %}" defer></script>
+</head>
+<body class="poster-body">
+  <div class="poster-tools">
+    <a href="{% url 'parent_app:index' %}" class="btn btn-secondary">Back</a>
+    <button type="button" class="btn btn-primary" data-print>Print</button>
+  </div>
+  <main class="poster" aria-label="Poster for parents">
+    <header class="poster-school">
+      {% include "partials/_school_logo.html" with school=school size="size-20" rounded="rounded-full" %}
+      <p class="poster-school-name">{{ school.name }}</p>
+    </header>
+    <h1 class="poster-title">Pay school fees from home</h1>
+    <p class="poster-lead">Scan the code with your phone camera, or type the link.</p>
+    <div class="poster-qr">{{ qr_svg }}</div>
+    <p class="poster-url numeric">{{ display_url }}</p>
+    <ol class="poster-steps">
+      <li><span class="poster-step-n">1</span><span><b>Open the link</b> or scan the code.</span></li>
+      <li><span class="poster-step-n">2</span><span><b>Type your child's pay code.</b> It is on the fee slip, or ask the school office.</span></li>
+      <li><span class="poster-step-n">3</span><span><b>Transfer to the school's account</b> with the pay code in the narration, then tap "I've made the transfer".</span></li>
+    </ol>
+    <p class="poster-foot">No app to install and no account to open. The school checks every payment before it counts.</p>
+  </main>
+</body>
+</html>

@@ -1,20 +1,24 @@
 from django.urls import path, reverse_lazy
 from django.views.generic import RedirectView
 
-from . import shared_views, views
+from . import record_views, shared_views, views
 
 app_name = "payments"
 
 urlpatterns = [
     path("", views.PaymentListView.as_view(), name="index"),
     path("ledger.pdf", views.PaymentLedgerPdfView.as_view(), name="ledger_pdf"),
-    path("new/", views.RecordHubView.as_view(), name="new"),
-    path("record/", views.PaymentCreateView.as_view(), name="record"),
-    # The prototype's short form: a transfer found in the account, then the receipt.
-    path("quick/", views.QuickRecordView.as_view(), name="quick"),
-    path("<int:pk>/recorded/", views.RecordedView.as_view(), name="recorded"),
+    # One screen records every payment: one child or several, any method.
+    path("record/", record_views.RecordPaymentView.as_view(), name="record"),
+    path("record/search/", record_views.RecordSearchView.as_view(), name="record_search"),
+    path("record/child/", record_views.RecordChildView.as_view(), name="record_child"),
+    # The screens it replaced. Old links keep ?student= and ?family= and land on it.
+    path("new/", record_views.RecordRedirectView.as_view(), name="new"),
+    path("quick/", record_views.RecordRedirectView.as_view(), name="quick"),
+    path("<int:pk>/recorded/", record_views.RecordedView.as_view(), name="recorded"),
     # Before the <int:pk> patterns, so these words are never read as ids.
     path("pending/", views.PendingQueueView.as_view(), name="pending"),
+    path("<int:pk>/not-in-bank/", views.NotInBankView.as_view(), name="not_in_bank"),
     path("daily/", views.DailyPaymentsView.as_view(), name="daily"),
     path("position/", views.StudentPositionView.as_view(), name="student_position"),
     path("students/search/", views.StudentSearchView.as_view(), name="student_search"),
@@ -30,7 +34,7 @@ urlpatterns = [
         name="student_history",
     ),
     path("family/", shared_views.SharedListView.as_view(), name="shared_list"),
-    path("family/record/", shared_views.SharedRecordView.as_view(), name="shared_record"),
+    path("family/record/", record_views.RecordRedirectView.as_view(), name="shared_record"),
     path("family/<int:pk>/", shared_views.SharedDetailView.as_view(), name="shared_detail"),
     path(
         "family/<int:pk>/confirm/",

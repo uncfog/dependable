@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.academics.models import Class, Level
 from apps.accounts.models import User
+from apps.audit.models import AuditEvent
 from apps.core.roles import Role
 from apps.fees.models import FeeComponent, FeeStructure, Term, TermSequence
 from apps.notifications.models import Notification
@@ -622,3 +623,172 @@ class StaffSideTests(ParentAppTestCase):
         self.client.force_login(outsider)
         response = self.client.get(reverse("parent_app:pay_codes") + f"?class={self.p4.pk}")
         self.assertNotContains(response, self.code_of(self.ejiro), status_code=response.status_code)
+
+
+class PayCodeDisplayTests(ParentAppTestCase):
+    """Fix 12: a pay code is one unbroken, monospaced piece wherever staff read it."""
+
+    def test_codes_use_the_pay_code_style_and_phones_drop_the_admission_column(self):
+        self.client.force_login(self.bursar)
+        code = self.code_of(self.ejiro)
+        response = self.client.get(reverse("parent_app:pay_codes") + f"?class={self.p4.pk}")
+        self.assertContains(response, f'<span class="pay-code">{code}</span>', html=False)
+        self.assertContains(response, 'max-sm:hidden print:table-cell">Admission no.')
+        profile = self.client.get(self.ejiro.get_absolute_url())
+        self.assertContains(profile, f'class="pay-code', count=2)
+
+    def test_the_print_rules_keep_codes_whole_and_hide_the_app_shell(self):
+        from pathlib import Path
+
+        from django.conf import settings as dj
+
+        css = (Path(dj.BASE_DIR) / "assets" / "app.css").read_text()
+        rule = css[css.index(".pay-code {"):]
+        self.assertIn("white-space: nowrap", rule[:400])
+        self.assertIn("var(--font-mono)", rule[:400])
+        self.assertIn("[data-noprint] { display: none !important; }", css)
+
+
+@override_settings(PUBLIC_BASE_URL="https://www.schoolcord.test")
+class ShareWithParentsTests(ParentAppTestCase):
+    """/parent-app/: links on the site's real address, Copy, WhatsApp and a poster."""
+
+    def test_links_use_the_site_address_never_the_request_host(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"), HTTP_HOST="preview.up.railway.app")
+        school_link = "https://www.schoolcord.test" + reverse("parents:school", args=[self.school.slug])
+        self.assertContains(response, f'data-copy="{school_link}"')
+        self.assertContains(response, "https://www.schoolcord.test" + reverse("parents:find_school"))
+        self.assertNotContains(response, "railway.app")
+
+    def test_each_link_has_a_whatsapp_message(self):
+        from urllib.parse import parse_qs, urlparse
+
+        from . import staff_views
+
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"))
+        self.assertContains(response, "Send to parents on WhatsApp", count=2)
+        link = staff_views.share_links(self.school)[0]
+        self.assertTrue(link["whatsapp"].startswith("https://wa.me/?text="))
+        text = parse_qs(urlparse(link["whatsapp"]).query)["text"][0]
+        self.assertEqual(
+            text,
+            f"You can now pay {self.school.name}'s school fees from home: {link['url']}. "
+            "Your child's pay code is on the fee slip, or ask the school office.",
+        )
+
+    def test_the_poster_has_the_link_a_qr_code_and_three_steps(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:poster"))
+        self.assertContains(response, "Pay school fees from home")
+        self.assertContains(response, self.school.name)
+        self.assertContains(response, "www.schoolcord.test" + reverse("parents:school", args=[self.school.slug]))
+        self.assertContains(response, "<svg")
+        self.assertContains(response, 'class="poster-step-n"', count=3)
+        index = self.client.get(reverse("parent_app:index"))
+        self.assertContains(index, reverse("parent_app:poster"))
+
+    @override_settings(PUBLIC_BASE_URL="")
+    def test_without_a_site_address_it_says_so_and_offers_no_whatsapp(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("parent_app:index"))
+        self.assertContains(response, "PUBLIC_BASE_URL")
+        self.assertNotContains(response, "wa.me")
+        self.assertNotContains(response, reverse("parent_app:poster"))
+        self.assertNotContains(self.client.get(reverse("parent_app:poster")), "<svg")
+
+    def test_staff_without_the_parent_app_cannot_print_the_poster(self):
+        SchoolModule.all_objects.filter(school=self.school).update(enabled=False)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("parent_app:poster")).status_code, 403)
+
+
+class NotInTheBankTests(ParentAppTestCase):
+    """Pending receipts' "Not in the bank": the parent is told, with the reason."""
+
+    def reported(self, amount="50000"):
+        self.enter(self.ejiro)
+        response = self.pay(amount)
+        report = ParentPayment.objects.get()
+        return response.url, report, report.child_payments().get()
+
+    def test_the_bursar_turns_it_down_and_the_parent_sees_why(self):
+        receipt_url, report, payment = self.reported()
+        parent = self.client
+        staff = Client()
+        staff.force_login(self.bursar)
+        response = staff.post(
+            reverse("payments:not_in_bank", args=[payment.pk]),
+            {"reason": "No transfer of this amount on 14 Dec"},
+        )
+        self.assertRedirects(response, reverse("payments:pending"))
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentStatus.VOID)
+        self.assertEqual(payment.voided_by, self.bursar)
+        self.assertEqual(payment.void_reason, "No transfer of this amount on 14 Dec")
+
+        receipt = unescape(parent.get(receipt_url).content.decode())
+        self.assertIn(
+            "The school couldn't find this payment: No transfer of this amount on 14 Dec", receipt,
+        )
+        self.assertTrue(
+            AuditEvent.all_objects.filter(action="payment.voided", target_id=str(payment.pk)).exists()
+        )
+
+    def test_a_reason_is_needed(self):
+        _url, _report, payment = self.reported()
+        staff = Client()
+        staff.force_login(self.bursar)
+        staff.post(reverse("payments:not_in_bank", args=[payment.pk]), {"reason": "  "})
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
+
+    def test_confirmed_money_is_not_turned_down_here(self):
+        _url, _report, payment = self.reported()
+        payment.confirm(by=self.bursar)
+        staff = Client()
+        staff.force_login(self.bursar)
+        staff.post(reverse("payments:not_in_bank", args=[payment.pk]), {"reason": "Gone"})
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentStatus.CONFIRMED)
+
+    def test_the_queue_offers_found_it_and_not_in_the_bank(self):
+        _url, _report, payment = self.reported()
+        staff = Client()
+        staff.force_login(self.bursar)
+        response = staff.get(reverse("payments:pending"))
+        self.assertContains(response, "Find each one in the school's bank account, then tap Found it.")
+        self.assertContains(response, "Found it")
+        self.assertContains(response, "Not in the bank")
+        self.assertContains(response, "From Ngozi Okafor (parent app)")
+        self.assertContains(response, "No slip")
+        self.assertContains(response, reverse("payments:payment_update", args=[payment.pk]))
+
+    def test_another_school_cannot_turn_it_down(self):
+        _url, _report, payment = self.reported()
+        outsider = User.objects.create_user(
+            "far.bursar", password="pw", role=Role.BURSAR, school=self.elsewhere,
+            branch=Branch.all_objects.create(school=self.elsewhere, name="Far"),
+        )
+        staff = Client()
+        staff.force_login(outsider)
+        response = staff.post(reverse("payments:not_in_bank", args=[payment.pk]), {"reason": "x"})
+        self.assertEqual(response.status_code, 404)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
+
+
+
+class PayScreenOrderTests(ParentAppTestCase):
+    def test_the_screen_reads_in_the_order_a_parent_acts(self):
+        self.enter(self.ejiro)
+        html = self.client.get(reverse("parents:pay")).content.decode()
+        order = ["Ejiro Okafor", "+ Pay for another child", "Transfer to the school's account",
+                 "1234567890", "How much are you paying?", "Your name", "Your phone number",
+                 "Add a screenshot", "I've made the transfer"]
+        found = [html.find(text) for text in order]
+        self.assertNotIn(-1, found, dict(zip(order, found)))
+        self.assertEqual(found, sorted(found))
+        self.assertIn('class="sc-sticky-cta"', html)
+        self.assertEqual(html.count("data-copy="), 2)

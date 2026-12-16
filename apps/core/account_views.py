@@ -92,7 +92,7 @@ def record_hub_tile(request) -> dict | None:
 
     if "record_payments" not in _capability_strings(request.user):
         return None
-    return _extra("Record payment", "payments:new", "record")
+    return _extra("Record payment", "payments:record", "record")
 
 
 def class_collection_tile(allowed: dict) -> dict | None:

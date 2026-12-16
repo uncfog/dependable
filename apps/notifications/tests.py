@@ -12,7 +12,7 @@ from io import StringIO
 from decimal import Decimal
 
 from django.core.management import call_command
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,10 +21,11 @@ from apps.audit.recording import record
 from apps.audit.models import AuditEvent, Category
 from apps.core.roles import Role
 from apps.payments.models import Payment, PaymentStatus
-from apps.payments.tests import PaymentsTestCase
+from apps.payments.tests import PaymentsTestCase, User
+from apps.schools.models import School, SchoolStatus
 
 from .models import ALWAYS_ON, Kind, Notification, NotificationPreference, Reminder
-from .reminders import run
+from .reminders import Summary, daily_summary, run
 
 
 @contextmanager
@@ -71,14 +72,17 @@ class PaymentNotificationTests(NotificationCase):
         self.record_pending(self.bursar)
         self.assertEqual(told(self.owner).count(), 1)
 
-    def test_checking_it_tells_whoever_recorded_it(self):
+    def test_checking_it_waits_for_the_daily_summary(self):
+        """The 16 Dec review: a confirmed payment is no longer told one by one."""
         payment = self.record_pending(self.bursar)
         Notification.objects.all().delete()
         with acting_as(self.principal):
             payment.confirm(by=self.principal)
-        self.assertEqual(told(self.bursar, Kind.PAYMENT_CHECKED).count(), 1)
-        self.assertEqual(told(self.owner, Kind.PAYMENT_CHECKED).count(), 1)
-        self.assertFalse(told(self.principal).exists())
+        self.assertFalse(Notification.objects.exists())
+
+        daily_summary(timezone.localdate(), Summary())
+        notice = told(self.bursar, Kind.DAILY_SUMMARY).get()
+        self.assertEqual(notice.title, "Today: 1 payment, ₦20,000")
 
     def test_voiding_says_why(self):
         payment = self.record_pending(self.bursar)
@@ -87,14 +91,10 @@ class PaymentNotificationTests(NotificationCase):
         notice = told(self.bursar, Kind.PAYMENT_VOIDED).get()
         self.assertIn("Duplicate slip", notice.body)
 
-    def test_a_payment_recorded_already_checked_tells_the_whole_campus(self):
+    def test_a_payment_recorded_already_checked_is_not_told_straight_away(self):
         with acting_as(self.bursar):
             self.pay(self.ada, Decimal("5000"), recorded_by=self.bursar)
-        for person in (self.owner, self.principal):
-            with self.subTest(person=person.username):
-                self.assertEqual(told(person, Kind.PAYMENT_RECORDED).count(), 1)
-        self.assertFalse(told(self.bursar).exists())
-        self.assertFalse(told(self.south_bursar).exists())
+        self.assertFalse(Notification.objects.exists())
 
     def test_a_mute_saved_before_is_ignored_everyone_is_told(self):
         NotificationPreference.objects.create(user=self.owner, muted=[Kind.PAYMENT_WAITING])
@@ -622,3 +622,65 @@ class LiveTests(NotificationCase):
         page = self.client.get(reverse("notifications:index")).content.decode()
         self.assertIn(f'data-latest="{newest}"', page)
         self.assertIn(f'data-live-url="{reverse("notifications:live")}"', page)
+
+
+class DailySummaryTests(NotificationCase):
+    def run_it(self):
+        daily_summary(timezone.localdate(), Summary())
+
+    def test_each_person_gets_one_line_for_their_own_scope(self):
+        with acting_as(self.bursar):
+            self.pay(self.ada, Decimal("12000"), recorded_by=self.bursar)
+            self.pay(self.ada, Decimal("800000"), recorded_by=self.bursar)
+            self.record_pending(self.bursar)
+        self.run_it()
+        self.assertEqual(
+            told(self.bursar, Kind.DAILY_SUMMARY).get().title,
+            "Today: 2 payments, ₦812,000 · 1 waiting to be checked",
+        )
+        self.assertEqual(told(self.owner, Kind.DAILY_SUMMARY).count(), 1)
+        # Another campus had nothing, so hears nothing.
+        self.assertFalse(told(self.south_bursar).exists())
+
+    def test_running_twice_tells_nobody_twice(self):
+        with acting_as(self.bursar):
+            self.pay(self.ada, Decimal("5000"), recorded_by=self.bursar)
+        self.run_it()
+        self.run_it()
+        self.assertEqual(told(self.principal, Kind.DAILY_SUMMARY).count(), 1)
+
+    def test_the_command_runs(self):
+        with acting_as(self.bursar):
+            self.pay(self.ada, Decimal("5000"), recorded_by=self.bursar)
+        out = StringIO()
+        call_command("send_daily_summary", stdout=out)
+        self.assertIn("Daily summary done", out.getvalue())
+
+    def test_unread_notices_from_before_stay(self):
+        """Nothing about the change removes what people have not read yet."""
+        old = Notification.objects.create(
+            recipient=self.owner, kind=Kind.PAYMENT_RECORDED, title="Old notice",
+        )
+        self.run_it()
+        self.assertTrue(Notification.objects.filter(pk=old.pk, read_at__isnull=True).exists())
+
+
+class ImmediateNoticeTests(NotificationCase):
+    def test_a_change_to_where_parents_pay_is_told_at_once(self):
+        school = School.all_objects.get(pk=self.alpha.pk)
+        with acting_as(self.owner):
+            school.bank_account_number = "0123456789"
+            school.bank_name = "Test Bank"
+            school.save()
+        notice = told(self.bursar, Kind.BANK_ACCOUNT).get()
+        self.assertEqual(notice.title, "Where parents pay was changed")
+
+    def test_a_school_status_change_is_told_to_the_owners(self):
+        other_owner = User.objects.create_user(
+            "alpha.owner2", password="pw", role=Role.SCHOOL_OWNER, school=self.alpha,
+        )
+        school = School.all_objects.get(pk=self.alpha.pk)
+        with acting_as(self.owner):
+            school.status = SchoolStatus.PAST_DUE
+            school.save()
+        self.assertEqual(told(other_owner, Kind.SCHOOL_STATUS).count(), 1)
