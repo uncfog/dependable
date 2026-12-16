@@ -31,6 +31,8 @@ class Kind(models.TextChoices):
     REMINDER_DUE = "reminder_due", "Fees due within a week"
     REMINDER_ENQUIRY = "reminder_enquiry", "Enquiries waiting for a reply"
     REMINDER_PERSONAL = "reminder_personal", "Your own reminders"
+    DAILY_SUMMARY = "daily_summary", "The day's payments, once a day"
+    SCHOOL_STATUS = "school_status", "The school's account was paused or restored"
 
 
 #: Always delivered: who touched your account, who owns the school, and the

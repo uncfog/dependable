@@ -10,7 +10,7 @@ Runs without a signed-in user, so every query names its school and campus.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.db.models import Count
 from django.urls import reverse
@@ -148,6 +148,57 @@ def tidy(today: date, summary: Summary) -> None:
     done, _ = Reminder.objects.filter(sent_at__lt=cutoff).delete()
     if gone or done:
         summary.lines.append(f"removed {gone} old notifications and {done} old reminders")
+
+
+def daily_summary(today: date, summary: Summary) -> None:
+    """One notice per person, once a day: "Today: 14 payments, ₦812,000 · 2 waiting
+    to be checked".
+
+    Confirmed payments are no longer told one by one (the 16 Dec review): they
+    are counted here. A payment counts on the day it was confirmed. Owners see
+    the whole school; principals and bursars their campus. Shared payments count
+    once, however many children they cover. Nobody with nothing to report is told.
+    Run at about 6pm Lagos by ``send_daily_summary``.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q, Sum
+
+    from apps.payments.models import PaymentStatus, PaymentTransaction
+
+    start = timezone.make_aware(datetime.combine(today, time.min))
+    end = start + timedelta(days=1)
+    confirmed = PaymentTransaction.all_objects.filter(
+        status=PaymentStatus.CONFIRMED, confirmed_at__gte=start, confirmed_at__lt=end,
+    )
+    waiting = PaymentTransaction.all_objects.filter(status=PaymentStatus.PENDING)
+
+    people = get_user_model().objects.filter(
+        is_active=True, school__isnull=False,
+        role__in=(Role.SCHOOL_OWNER, Role.PRINCIPAL, Role.BURSAR),
+    )
+    for person in people:
+        scope = Q(school_id=person.school_id)
+        if person.role != Role.SCHOOL_OWNER:
+            if not person.branch_id:
+                continue
+            scope &= Q(branch_id=person.branch_id)
+        done = confirmed.filter(scope).aggregate(n=Count("id"), total=Sum("amount"))
+        pending = waiting.filter(scope).count()
+        if not done["n"] and not pending:
+            continue
+        from .rules import naira
+
+        title = f"Today: {_plural(done['n'], 'payment', 'payments')}, {naira(done['total'] or 0)}"
+        if pending:
+            title += f" · {pending} waiting to be checked"
+        written = notify(
+            [person], kind=Kind.DAILY_SUMMARY, title=title,
+            body="Payments confirmed today, and what is still waiting.",
+            url=reverse("payments:pending") if pending else reverse("payments:index"),
+            school_id=person.school_id, branch_id=person.branch_id,
+            dedupe_key=f"summary:{today.isoformat()}",
+        )
+        summary.add(written, f"daily summary for {person.pk}")
 
 
 def run(today: date | None = None) -> Summary:
