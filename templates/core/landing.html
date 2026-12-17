@@ -1,39 +1,62 @@
 {% extends "sc/base.html" %}
 {% load static founding %}
 {% comment %}
-The splash (design/schoolcord-prototype.html, screen 1): the front door, and the
-only public page. Three ways in: "Pay school fees" to the parent flow
+The front page (Direction A, "A: Front page" board), and the intro before it
+("A: Intro animation"). Three ways in: "Pay school fees" to the parent flow
 (parents:find_school), "Log in" for school staff only (login), and "Join the
-Pioneers" (founding:apply), with the places-left line under it from
-apps/founding/places.py. The WhatsApp button reads branding.SUPPORT_WHATSAPP_URL.
+Pioneers" (founding:apply) with the places-left line from
+apps/founding/places.py. The WhatsApp button reads
+branding.SUPPORT_WHATSAPP_URL.
 
-The photo is the original static/img/hero-classroom.jpg (an empty classroom, no
-child identifiable), under the prototype's navy gradient. Light-only: the splash
-is navy whatever the theme.
+The photo is static/img/hero-classroom.jpg (an empty classroom, no child
+identifiable): a real <img> with its size set, 780px wide for phones (2x a
+390px screen), full-bleed under a navy overlay, on solid navy while it loads.
+Light-only: the page is navy whatever the theme.
+
+The intro is CSS only. A few lines in <head> decide whether to show it: once
+per browser session (sessionStorage), never under prefers-reduced-motion, and
+never without script (then the page simply opens). Skip and Continue close it.
 {% endcomment %}
 
 {% block html_attrs %} data-theme="light" data-theme-lock{% endblock %}
-{% block theme_init %}{% endblock %}
-{% block sc_head %}<script type="application/ld+json">{{ structured_data }}</script>{% endblock %}
+{% block theme_init %}
+<script>
+  (function () {
+    try {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (sessionStorage.getItem('sc-intro-seen')) return;
+      sessionStorage.setItem('sc-intro-seen', '1');
+      document.documentElement.classList.add('show-intro');
+    } catch (e) {}
+  })();
+</script>
+{% endblock %}
+{% block sc_head %}<script type="application/ld+json">{{ structured_data }}</script>
+<link rel="preload" as="image" href="{% static 'img/hero-classroom-780.jpg' %}" imagesrcset="{% static 'img/hero-classroom-780.jpg' %} 780w, {% static 'img/hero-classroom.jpg' %} 1024w" imagesizes="(max-width: 430px) 100vw, 430px">{% endblock %}
 
-{% block sc_class %}sc-splash{% endblock %}
-{% block sc_style %}{% if hero_image %}style="--sc-hero: url('{% static hero_image %}')"{% endif %}{% endblock %}
+{% block sc_class %}front{% endblock %}
 
 {% block sc_screen %}
-  <div class="sc-top">
-    <a class="sc-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" %}<span class="sc-wm">{{ product_name }}</span></a>
+  {% include "core/_intro.html" %}
+  <img class="front-photo" src="{% static 'img/hero-classroom.jpg' %}"
+       srcset="{% static 'img/hero-classroom-780.jpg' %} 780w, {% static 'img/hero-classroom.jpg' %} 1024w"
+       sizes="(max-width: 430px) 100vw, 430px" width="1024" height="685" alt="" fetchpriority="high">
+  <div class="front-shade" aria-hidden="true"></div>
+  <div class="sc-top front-top">
+    <a class="sc-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" with on_navy=True %}<span class="sc-wm">{{ product_name }}</span></a>
     {% include "sc/_chat.html" %}
   </div>
-  <div>
-    <h1 class="sc-hero">The School Office Made Easy</h1>
-    <p class="sc-tagl">Built for the people who run it every day.</p>
-    <p class="sc-subl">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
-    <div class="sc-stack">
-      <a class="sc-pill sc-pill-mint" href="{% url 'parents:find_school' %}">Pay school fees</a>
-      <p class="sc-loginline">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
-      {% founding_button %}
-      <p class="sc-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
-      <p class="sc-legal">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
-    </div>
+  <div class="front-body">
+    <p class="front-eyebrow">School fees, handled</p>
+    <h1 class="front-hero">The school office, <em>made easy</em></h1>
+    <p class="front-sub">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
+  </div>
+  <div class="front-stack">
+    <a class="sc-pill front-pay" href="{% url 'parents:find_school' %}">Pay school fees</a>
+    <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
+    <div class="front-rule"></div>
+    {% founding_button "sc-pill front-pioneers" "front-places" %}
+    <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+    <p class="front-legal front-foot">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
   </div>
 {% endblock %}

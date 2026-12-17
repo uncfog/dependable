@@ -31,8 +31,8 @@ class SplashTestCase(TestCase):
 class SplashCopyTests(SplashTestCase):
     def test_the_prototype_copy_word_for_word(self):
         for text in (
-            "The School Office Made Easy",
-            "Built for the people who run it every day.",
+            "The school office, <em>made easy</em>",
+            "School fees, handled",
             "Fees, records and parent payments, all in one calm place, from the first "
             "term to the last.",
             "Run a school on SchoolCord?",

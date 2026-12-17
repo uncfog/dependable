@@ -2,6 +2,25 @@
    school search. Everything works without it; this only saves taps. */
 (function () {
   'use strict';
+  // The front page's intro: Skip and Continue close it and hand focus to the page.
+  var intro = document.querySelector('[data-intro]');
+  if (intro && document.documentElement.classList.contains('show-intro')) {
+    var closeIntro = function () {
+      document.documentElement.classList.remove('show-intro');
+      var main = document.getElementById('main');
+      if (main) { main.setAttribute('tabindex', '-1'); main.focus({ preventScroll: true }); }
+    };
+    intro.addEventListener('click', function (event) {
+      if (event.target.closest('[data-intro-close]')) closeIntro();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeIntro();
+    });
+    // Focus the dialog itself, so a screen reader starts there and Tab reaches Skip.
+    intro.setAttribute('tabindex', '-1');
+    intro.focus({ preventScroll: true });
+  }
+
   document.addEventListener('click', function (event) {
     if (event.target.closest('[data-print]')) { window.print(); return; }
     var btn = event.target.closest('[data-copy]');

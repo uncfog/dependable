@@ -209,6 +209,29 @@ for (const [themeName, theme] of [['light', light], ['dark', dark]]) {
   }
 }
 
+/* --- The front page photo ---------------------------------------------------
+ * Text over a photo has no fixed background, so check the worst case: a pure
+ * white patch of photo under each stop of `.front-shade`. The top stop carries
+ * the logo and wordmark (large, 3:1); the rest carry the headline and copy. */
+{
+  const shade = block(CSS, '.front-shade {');
+  const stops = [...shade.matchAll(/rgb\(18 32 58 \/ ([\d.]+)\)/g)].map((m) => parseFloat(m[1]));
+  const navy = [0x12, 0x20, 0x3a];
+  console.log('\nFRONT PAGE PHOTO (white photo under the navy overlay)');
+  stops.forEach((alpha, i) => {
+    const mixed = '#' + navy
+      .map((c) => Math.round(c * alpha + 255 * (1 - alpha)).toString(16).padStart(2, '0')).join('');
+    const min = i === 0 ? 3.0 : 4.5;
+    for (const [fg, what] of [[BRAND['--c-on-navy'], 'cream text'], [BRAND['--c-on-navy-copy'], 'body copy']]) {
+      if (i === 0 && what === 'body copy') continue;
+      const r = ratio(fg, mixed);
+      const ok = r >= min;
+      if (!ok) failures++;
+      console.log(`  ${ok ? 'pass' : 'FAIL'}  ${r.toFixed(2).padStart(6)}:1  (min ${min.toFixed(1)})  ${what} at ${alpha} navy`);
+    }
+  });
+}
+
 console.log(
   failures === 0
     ? '\nAll token pairs meet their threshold in both themes.'

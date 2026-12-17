@@ -1,0 +1,40 @@
+{% load static %}{% comment %}
+The intro ("A: Intro animation"), about six seconds, CSS only. Shown when
+<html> has .show-intro (set in landing.html's head). Three stages: the ring
+draws round the notebook and the name comes in; a fee receipt; the welcome
+with Continue. Skip is there from the first frame.
+{% endcomment %}
+<div class="intro" role="dialog" aria-modal="true" aria-label="Welcome to {{ product_name }}" data-intro>
+  <button type="button" class="intro-skip" data-intro-close>Skip</button>
+  <div class="intro-stage intro-s1" aria-hidden="true">
+    <svg class="intro-mark" viewBox="0 0 48 48" width="96" height="96">
+      <circle class="intro-ring" cx="24" cy="24" r="22.4" fill="none" style="stroke:var(--c-navy)" stroke-width="1.2"/>
+      <g class="intro-book">
+        <rect x="13" y="10" width="22" height="27" rx="5" style="fill:var(--c-navy)"/>
+        <path d="M18.5 14v19" style="stroke:var(--c-green)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/>
+        <circle cx="25" cy="22" r="1.9" style="fill:var(--c-cream)"/><circle cx="31" cy="22" r="1.9" style="fill:var(--c-cream)"/>
+        <path d="M24.5 28c2 2.4 5.6 2.4 7 0" style="stroke:var(--c-cream)" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M29 6h6v11l-3-2.4L29 17z" style="fill:var(--c-green)"/>
+      </g>
+    </svg>
+    <p class="intro-name">{{ product_name }}</p>
+    <span class="intro-rule"></span>
+    <p class="intro-tag">The school office, made easy</p>
+  </div>
+  <div class="intro-stage intro-s2" aria-hidden="true">
+    <div class="intro-receipt">
+      <div class="intro-receipt-head">
+        <img src="{% static 'img/logo-mark.svg' %}" width="28" height="28" alt="">
+        <span>Fee receipt</span>
+      </div>
+      <p class="intro-receipt-title">First term fees are paid.</p>
+      <div class="intro-receipt-foot"><span>2026/2027 session</span><span class="status-pill status-paid">Paid</span></div>
+    </div>
+    <p class="intro-line">Parents pay. The school sees it. No chasing.</p>
+  </div>
+  <div class="intro-stage intro-s3">
+    <img src="{% static 'img/logo-mark.svg' %}" width="64" height="64" alt="">
+    <p class="intro-welcome">Welcome to {{ product_name }}</p>
+    <button type="button" class="sc-pill intro-continue" data-intro-close>Continue</button>
+  </div>
+</div>
