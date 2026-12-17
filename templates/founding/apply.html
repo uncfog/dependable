@@ -1,9 +1,10 @@
 {% extends "sc/base.html" %}
 {% comment %}
 Join the Pioneers (apps/founding), drawn as the "A: Application form" board:
-four numbered sections, 52px fields, one navy "See my price" button. The
-widgets keep StyledFormMixin's classes and `.sc-form` draws them. Copy and
-numbers come from apps/founding/config.py.
+three numbered sections, 52px fields, one navy "See my price" button. No
+account, no password, no reference code. The widgets keep StyledFormMixin's
+classes and `.sc-form` draws them. Prices and places come from the admin
+(Pricing tiers, Pioneer settings); copy from apps/founding/config.py.
 {% endcomment %}
 {% block sc_screen %}
 <div class="sc-form pioneer">
@@ -27,42 +28,28 @@ numbers come from apps/founding/config.py.
     <fieldset class="sc-section">
       <legend class="sc-section-head"><span class="sc-index">01</span> Your school</legend>
       {% include "sc/_form_field.html" with field=form.school_name %}
-      {% include "sc/_form_field.html" with field=form.area %}
-      {% include "sc/_form_field.html" with field=form.students %}
-      {% include "sc/_form_field.html" with field=form.average_fee %}
+      {% include "sc/_form_field.html" with field=form.location %}
+      {% include "sc/_form_field.html" with field=form.number_of_students %}
+      {% include "sc/_form_field.html" with field=form.average_fee_per_student %}
+      {% include "sc/_form_field.html" with field=form.terms_per_year %}
     </fieldset>
 
     <fieldset class="sc-section">
       <legend class="sc-section-head"><span class="sc-index">02</span> You</legend>
       {% include "sc/_form_field.html" with field=form.contact_name %}
-      {% include "sc/_form_field.html" with field=form.role %}
-      {% include "sc/_form_field.html" with field=form.whatsapp %}
+      {% include "sc/_form_field.html" with field=form.phone %}
       {% include "sc/_form_field.html" with field=form.email %}
     </fieldset>
 
     <fieldset class="sc-section">
       <legend class="sc-section-head"><span class="sc-index">03</span> How fees work today</legend>
-      {% include "sc/_form_field.html" with field=form.parents_pay %}
-      {% include "sc/_form_field.html" with field=form.recorded_how %}
-      {% include "sc/_form_field.html" with field=form.parents_owed %}
-      {% include "sc/_form_field.html" with field=form.fees_handled_by %}
-    </fieldset>
-
-    <fieldset class="sc-section">
-      <legend class="sc-section-head"><span class="sc-index">04</span> Getting started</legend>
-      {% include "sc/_form_field.html" with field=form.can_do_setup_call %}
-      {% include "sc/_form_field.html" with field=form.has_alert_email_access %}
-      {% include "sc/_form_field.html" with field=form.start_term %}
+      {% include "sc/_form_field.html" with field=form.how_they_collect_fees %}
+      {% include "sc/_form_field.html" with field=form.biggest_problem %}
       {% include "sc/_form_field.html" with field=form.paying_account_name %}
-      <label class="sc-check sc-check-box">
-        {{ form.slot_fee_agreed }}
-        <span>{{ form.slot_fee_agreed.label }}</span>
-      </label>
-      {% for error in form.slot_fee_agreed.errors %}<p class="sc-err">{{ error }}</p>{% endfor %}
     </fieldset>
 
     <div class="sc-gap"></div>
-    <button class="sc-pill sc-pill-mint" type="submit">{% if button.waitlist %}Join the waitlist{% else %}See my price{% endif %}</button>
+    <button class="sc-pill sc-pill-mint" type="submit">{% if button.waitlist %}Join the waiting list{% else %}See my price{% endif %}</button>
   </form>
   <p class="sc-note sc-center">{{ founding.refund_line }}</p>
   <div class="sc-gap"></div>

@@ -3,54 +3,114 @@ tests can do the same."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+from urllib.parse import quote as urlquote
+
+from django.conf import settings as django_settings
+from django.db import transaction
 from django.utils import timezone
 
 from . import config
-from .models import FoundingApplication, Status
+from .models import PioneerApplication, PioneerSettings, PricingTier, Status
+from .places import places_left
 from .quote import quote
 
 
-def apply_quote(application: FoundingApplication, now=None) -> FoundingApplication:
-    """Price ``application``, set its expiry and mark it quoted. Does not save."""
+def apply_quote(application: PioneerApplication, now=None, settings: PioneerSettings | None = None) -> PioneerApplication:
+    """Price ``application`` and set its validity. Does not save.
+
+    With no places left it is priced but put on the waiting list, not asked to pay.
+    """
     now = now or timezone.now()
-    q = quote(application.students, application.average_fee)
+    settings = settings or PioneerSettings.load()
+    q = quote(application.number_of_students, application.average_fee_per_student)
     application.tier = q.tier.number
-    application.quote_price = q.price
-    application.quote_slot_fee = q.slot_fee
-    application.quote_expires_at = now + config.QUOTE_VALIDITY
-    application.status = Status.QUOTED
+    application.term_price = q.price
+    application.slot_fee = q.slot_fee
+    application.quote_valid_until = now + timedelta(days=settings.quote_valid_days)
+    application.status = Status.QUOTED if places_left(settings) > 0 else Status.WAITING
     return application
 
 
-def bank_details() -> dict:
-    """The account slot fees are paid into: config first, then the BILLING_* settings."""
-    from django.conf import settings
+def refresh_quote(application: PioneerApplication, now=None) -> bool:
+    """Give an expired quote a fresh one, at today's prices. Returns whether it did."""
+    if not application.quote_has_expired(now):
+        return False
+    apply_quote(application, now=now)
+    application.add_note("Fresh quote requested by the applicant.")
+    application.save()
+    return True
 
+
+def extend_quote(application: PioneerApplication, now=None) -> None:
+    """Another full validity period from now, at the price already quoted."""
+    now = now or timezone.now()
+    days = PioneerSettings.load().quote_valid_days
+    application.quote_valid_until = now + timedelta(days=days)
+    if application.status == Status.EXPIRED:
+        application.status = Status.QUOTED
+
+
+def expire_stale_quotes(now=None) -> int:
+    """Mark quotes past their date as expired. Returns how many changed."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        return PioneerApplication.objects.filter(
+            status=Status.QUOTED, quote_valid_until__lt=now,
+        ).update(status=Status.EXPIRED)
+
+
+def bank_details(settings: PioneerSettings | None = None) -> dict:
+    """The account slot fees are paid into: Pioneer settings, then the BILLING_* settings."""
+    s = settings or PioneerSettings.load()
     details = {
-        "bank_name": config.BANK_NAME or getattr(settings, "BILLING_BANK_NAME", ""),
-        "account_number": config.ACCOUNT_NUMBER or getattr(settings, "BILLING_ACCOUNT_NUMBER", ""),
-        "account_name": config.ACCOUNT_NAME or getattr(settings, "BILLING_ACCOUNT_NAME", ""),
+        "bank_name": s.bank_name or getattr(django_settings, "BILLING_BANK_NAME", ""),
+        "account_number": s.account_number or getattr(django_settings, "BILLING_ACCOUNT_NUMBER", ""),
+        "account_name": s.account_name or getattr(django_settings, "BILLING_ACCOUNT_NAME", ""),
     }
     details["complete"] = all(details.values())
     return details
 
 
-def page_context() -> dict:
-    """The config values the founding templates show."""
+def whatsapp(settings: PioneerSettings | None = None, text: str = "") -> dict:
+    s = settings or PioneerSettings.load()
+    number = "".join(c for c in (s.whatsapp_number or config.DEFAULT_WHATSAPP_NUMBER) if c.isdigit())
+    local = "0" + number[3:] if number.startswith("234") and len(number) == 13 else number
+    display = f"{local[:4]} {local[4:7]} {local[7:]}" if len(local) == 11 else local
+    url = f"https://wa.me/{number}"
+    if text:
+        url += "?text=" + urlquote(text)
+    return {"number": number, "display": display, "url": url}
+
+
+def page_context(settings: PioneerSettings | None = None) -> dict:
+    """The values the founding templates show."""
+    s = settings or PioneerSettings.load()
+    perks = (
+        "Free setup, done for you",
+        "A direct line to the founder",
+        "One feature vote every term",
+        f"Your price held for {s.price_hold_months} months, then increases capped at "
+        f"{s.increase_cap_percent}% a year",
+        "Founding school status",
+    )
+    wa = whatsapp(s)
     return {
         "founding": {
-            "total_places": config.TOTAL_PLACES,
-            "quote_days": config.QUOTE_VALIDITY.days,
+            "total_places": s.total_places,
+            "places_left": places_left(s),
+            "quote_days": s.quote_valid_days,
             "setup_fee": config.SETUP_FEE,
-            "price_hold_months": config.PRICE_HOLD_MONTHS,
-            "increase_cap": config.PRICE_INCREASE_CAP_PERCENT,
+            "price_hold_months": s.price_hold_months,
+            "increase_cap": s.increase_cap_percent,
             "refund_line": config.REFUND_LINE,
             "why_limited": config.WHY_LIMITED_LINE,
             "no_vacation_charge": config.NO_VACATION_CHARGE_LINE,
-            "perks": config.FOUNDING_PERKS,
-            "tiers": config.TIERS,
-            "whatsapp_display": config.WHATSAPP_DISPLAY,
-            "whatsapp_url": config.WHATSAPP_URL,
+            "perks": perks,
+            "tiers": list(PricingTier.objects.order_by("fees_from")),
+            "whatsapp_display": wa["display"],
+            "whatsapp_url": wa["url"],
+            "whatsapp_proof_url": whatsapp(s, config.WHATSAPP_PROOF_TEXT)["url"],
         },
-        "bank": bank_details(),
+        "bank": bank_details(s),
     }

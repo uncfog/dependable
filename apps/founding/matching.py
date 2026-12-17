@@ -3,11 +3,13 @@
 No reference codes. An alert pays an application when:
 
 * the amount is exactly the slot fee quoted to that applicant;
-* the sender name is a close fuzzy match to the name they said they'd pay from;
+* the sender name is a close fuzzy match to the name they said they'd pay from
+  (or, if they left that blank, their own name or the school's);
 * the payment was made inside the quote's validity window
   (from when they applied until the quote expires).
 
-One clear match marks the slot paid. Anything less certain (a near name, more
+One clear match marks the slot paid and sends you a one-tap Telegram check
+("Looks right" or "Not theirs", which undoes it). Anything less certain (a near name, more
 than one clear candidate, or a clear name that paid a little late) sends you a
 Telegram message with Confirm and Reject buttons. An alert is matched once:
 it is stored under a fingerprint, and only an alert that is still new is matched.
@@ -24,7 +26,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import config
-from .models import AlertStatus, BankAlert, FoundingApplication, Status
+from .models import AlertStatus, BankAlert, PioneerApplication, Status
 
 #: Words that say nothing about who paid.
 _NOISE = {
@@ -62,8 +64,8 @@ def name_score(given: str, alert: str) -> float:
     return round(max(whole, coverage), 3)
 
 
-def _in_window(application: FoundingApplication, when: datetime, has_time: bool, grace=None) -> bool:
-    start, end = application.created_at, application.quote_expires_at
+def _in_window(application: PioneerApplication, when: datetime, has_time: bool, grace=None) -> bool:
+    start, end = application.created_at, application.quote_valid_until
     if end is None:
         return False
     if grace:
@@ -76,7 +78,7 @@ def _in_window(application: FoundingApplication, when: datetime, has_time: bool,
 
 @dataclass(frozen=True)
 class Candidate:
-    application: FoundingApplication
+    application: PioneerApplication
     score: float
     late: bool
 
@@ -86,10 +88,10 @@ def candidates(alert: BankAlert) -> list[Candidate]:
     if alert.amount is None or alert.occurred_at is None:
         return []
     found = []
-    for application in FoundingApplication.objects.filter(
-        status=Status.QUOTED, waitlist=False, quote_slot_fee=alert.amount,
+    for application in PioneerApplication.objects.filter(
+        status__in=(Status.QUOTED, Status.EXPIRED), slot_fee=alert.amount,
     ):
-        score = name_score(application.paying_account_name, alert.sender_name)
+        score = max((name_score(n, alert.sender_name) for n in application.payer_names), default=0.0)
         if score < config.NEAR_NAME_SCORE:
             continue
         if _in_window(application, alert.occurred_at, alert.has_time):
@@ -99,7 +101,7 @@ def candidates(alert: BankAlert) -> list[Candidate]:
     return sorted(found, key=lambda c: (c.late, -c.score))
 
 
-def mark_slot_paid(application: FoundingApplication, note: str, alert: BankAlert | None = None) -> None:
+def mark_slot_paid(application: PioneerApplication, note: str, alert: BankAlert | None = None) -> None:
     application.status = Status.SLOT_PAID
     application.slot_paid_at = timezone.now()
     application.add_note(note)
@@ -167,7 +169,7 @@ def resolve_near_match(alert_id: int, application_id: int, confirm: bool) -> str
     """Your answer to a near match, from Telegram. Returns a line to show you."""
     with transaction.atomic():
         alert = BankAlert.objects.select_for_update().filter(pk=alert_id).first()
-        application = FoundingApplication.objects.select_for_update().filter(pk=application_id).first()
+        application = PioneerApplication.objects.select_for_update().filter(pk=application_id).first()
         if alert is None or application is None:
             return "That alert or application no longer exists."
         if alert.status != AlertStatus.NEAR:
@@ -176,9 +178,34 @@ def resolve_near_match(alert_id: int, application_id: int, confirm: bool) -> str
             alert.status = AlertStatus.REJECTED
             alert.save(update_fields=["status"])
             return f"Rejected: {alert.sender_name} is not {application.school_name}."
-        if application.status != Status.QUOTED:
+        if application.status not in (Status.QUOTED, Status.EXPIRED):
             return f"{application.school_name} is already {application.get_status_display().lower()}."
         alert.status = AlertStatus.CONFIRMED
         alert.save(update_fields=["status"])
         mark_slot_paid(application, f"Slot paid: bank alert #{alert.pk}, {alert.sender_name}, confirmed on Telegram.", alert)
         return f"Confirmed: {application.school_name} has paid its slot fee."
+
+
+def resolve_auto_match(alert_id: int, application_id: int, confirm: bool) -> str:
+    """Your one tap on an automatic match: confirm it, or undo it."""
+    with transaction.atomic():
+        alert = BankAlert.objects.select_for_update().filter(pk=alert_id).first()
+        application = PioneerApplication.objects.select_for_update().filter(pk=application_id).first()
+        if alert is None or application is None:
+            return "That alert or application no longer exists."
+        if alert.status != AlertStatus.MATCHED or alert.application_id != application.pk:
+            return f"Already handled: {alert.get_status_display()}."
+        if confirm:
+            alert.status = AlertStatus.CONFIRMED
+            alert.save(update_fields=["status"])
+            return f"Confirmed: {application.school_name} has paid its slot fee."
+        if application.status != Status.SLOT_PAID:
+            return f"Can't undo: {application.school_name} is already {application.get_status_display().lower()}."
+        alert.status = AlertStatus.REJECTED
+        alert.application = None
+        alert.save(update_fields=["status", "application"])
+        application.status = Status.QUOTED
+        application.slot_paid_at = None
+        application.add_note(f"Slot payment from bank alert #{alert.pk} undone on Telegram: not theirs.")
+        application.save(update_fields=["status", "slot_paid_at", "admin_note"])
+        return f"Undone: {application.school_name} is back to quoted."

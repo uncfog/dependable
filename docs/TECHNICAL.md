@@ -598,32 +598,50 @@ done page offers WhatsApp, the phone and email, and "Set it up yourself" (`/sign
 
 ### Join the Pioneers (`apps/founding/`)
 
-The founding-school offer. Every number and line of copy (10 places, 7-day
-quotes, the five tiers with their prices and slot fees, setup fee, price hold
-and cap, refund line, WhatsApp, bank details, start terms, match thresholds)
-is in `apps/founding/config.py`; only credentials are environment variables.
+Applying to join is separate from registering a school. An application
+(`PioneerApplication`) is never an account and can't sign in; a School and its
+first admin are created from it in one place only, the admin's **Approve**
+action (`approval.approve`). The self-serve `/signup/` is off unless
+`PUBLIC_SIGNUP_ENABLED` is set; while off it redirects to `/founding/` and
+creates nothing, and it is left out of the sitemap and robots.txt.
 
-- `/founding/` — the application form (rate limited, honeypot). Saving it prices
-  the school (`quote.quote`: students × average term fee → tier, price, slot
-  fee), sets status *quoted* and a 7-day expiry, emails the applicant the
-  quote, and emails and Telegrams the owner. `/founding/thanks/<uuid>/` shows
-  the quote.
-- `/pricing/` — the public pricing page, from the same config. The in-app plans
-  (`apps/schools/plans.py`) are separate.
-- **Places** — `places.places_left()` is 10 minus applications that are
-  *slot paid* or *onboarded*; *refunded* frees the place. `{% founding_button %}`
-  draws the splash button and its line; at 0 it becomes "Join the waitlist" and
-  new applications are saved with `waitlist=True` (not asked to pay).
+Prices, slot fees and tier edges are **Pricing tiers** rows; places, quote
+validity, price hold and cap, bank details, WhatsApp number and Telegram chat
+are the one **Pioneer settings** row. Both are edited in the admin, so a change
+needs no deploy. Copy and form limits are in `apps/founding/config.py`; only
+credentials are environment variables.
+
+- `/founding/` — the form (rate limited, honeypot, no account, no password, no
+  reference code). Saving it prices the school (`quote.tier_for`: students ×
+  average term fee → the tier with the highest "fees from" at or below it),
+  stores the fees per term, sets *quoted* and the validity date, emails the
+  applicant a copy if they gave an email, and emails and Telegrams the owner.
+  With no places left it is saved as *waiting* and shown the waiting-list
+  message instead of a quote.
+- `/founding/quote/<token>/` — the quote, reached only by a signed token
+  (`tokens.py`) holding the random `public_id`; no id, name or figure is in
+  the address. "Pay slot fee" opens the bank details and a WhatsApp button
+  (fixed text, nothing personal). Past its date the page says the quote has
+  expired and offers a fresh one at today's prices.
+- `/pricing/` — the public pricing page, from the same rows.
+- **Places** — `places.places_left()` is the configured total minus applications
+  that are *approved* or *onboarded*. `{% founding_button %}` draws the button
+  and its line; at 0 it becomes "Join the waitlist".
 - **Slot fees** — `manage.py founding_read_alerts` reads forwarded credit alerts
-  over IMAP (or paste one in the admin under *Bank alerts*). `alerts.py` reads
-  amount, sender and time; `matching.py` matches amount = quoted slot fee,
-  sender ≈ "name on the paying account", time inside the quote window. One clear
-  match → *slot paid*. A near match → Telegram message with Confirm / Reject,
+  over IMAP (or paste one in the admin under *Bank alerts*). `matching.py`
+  matches amount = quoted slot fee, sender ≈ the paying-account name (or, left
+  blank, the contact's or school's name), time inside the quote window. One
+  clear match → *slot paid* plus a Telegram message with "Looks right" / "Not
+  theirs" (which undoes it). A near match → Confirm / Reject first. Both are
   answered at `/founding/telegram/` (secret-token header). Each alert is stored
-  once (unique fingerprint), so it can't be counted twice.
-- **Admin** — actions *Mark slot paid*, *Mark refunded*, *Mark onboarded*, each
-  with a dated note. *Page views and submissions* counts form views,
-  submissions and pricing views (no visitor data).
+  once (unique fingerprint). School-fee matching in `apps/payments` is separate
+  and unchanged.
+- **Admin** — list filtered by status; actions *Mark slot paid*, *Approve*
+  (slot paid only: creates the School, its first campus and owner, links them,
+  marks *onboarded*, takes a place, and emails the welcome with a set-password
+  link), *Decline*, *Extend quote*, *Mark slot fee refunded*, each with a dated
+  note. *Page views and submissions* counts form views, submissions and pricing
+  views (no visitor data).
 
 ### Records import (`apps/onboarding/`)
 
@@ -937,7 +955,8 @@ lives in the database on its `SchoolMessagingConfig`.
 | --- | --- | --- | --- |
 | `FOUNDING_NOTIFY_EMAIL` | all | empty | Where new applications are emailed. Blank falls back to `PLATFORM_OWNER_EMAIL`; both blank, no owner email. |
 | `TELEGRAM_BOT_TOKEN` | all | empty | Bot from @BotFather. Blank: no Telegram messages. |
-| `TELEGRAM_CHAT_ID` | all | empty | Your chat with the bot. Only taps from this chat are accepted. |
+| `TELEGRAM_CHAT_ID` | all | empty | Your chat with the bot. Only taps from this chat are accepted. The chat id in Pioneer settings wins when filled in. |
+| `PUBLIC_SIGNUP_ENABLED` | all | `false` | Reopens the self-serve `/signup/`, which creates a school and a login with no approval. Leave off: new schools apply and are approved in the admin. |
 | `TELEGRAM_WEBHOOK_SECRET` | all | empty | Long random string; Telegram sends it with each Confirm/Reject tap. Blank: the webhook refuses everything. |
 | `FOUNDING_IMAP_HOST` | all | empty | Alert mailbox server, e.g. `imap.gmail.com`. |
 | `FOUNDING_IMAP_USER` | all | empty | Alert mailbox login. |
@@ -945,7 +964,7 @@ lives in the database on its `SchoolMessagingConfig`.
 | `FOUNDING_IMAP_FOLDER` | all | `INBOX` | Folder the forwarded alerts land in. |
 
 The slot-fee bank account falls back to `BILLING_BANK_NAME`, `BILLING_ACCOUNT_NUMBER`
-and `BILLING_ACCOUNT_NAME` when `apps/founding/config.py` leaves it blank.
+and `BILLING_ACCOUNT_NAME` when Pioneer settings leaves it blank.
 
 ### Process / platform
 

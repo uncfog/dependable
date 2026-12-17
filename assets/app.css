@@ -6104,6 +6104,14 @@ dialog::backdrop { background: var(--color-scrim); }
 .quote-table .sc-kv { padding: 13px 0; }
 .quote-strong > span, .quote-strong > b { color: var(--sc-ink); font-weight: 700; }
 .quote-questions { margin-top: 28px; }
+/* "Pay slot fee": the one action on the quote. A <details>, so it opens to the
+   bank details and the WhatsApp proof button with no script. */
+.quote-pay { margin-top: 24px; }
+.quote-pay > summary { list-style: none; cursor: pointer; }
+.quote-pay > summary::-webkit-details-marker { display: none; }
+.quote-pay[open] > summary { margin-bottom: 14px; }
+.quote-pay > .sc-card { padding: 6px 20px; margin-bottom: 14px; }
+.quote-pay > .sc-card .sc-kv { padding: 13px 0; }
 .quote-reserve .sc-eyebrow + .sc-kv { border-top: 0; padding-top: 0; }
 /* A legend sits in a fieldset's border by default; float it so the rule runs
    above the heading, as on the board, and the fields start right under it. */

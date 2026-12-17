@@ -48,6 +48,20 @@ class TelegramWebhookTests(TestCase):
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, Status.QUOTED)
 
+    def test_undo_an_automatic_match(self):
+        from .models import AlertStatus, BankAlert
+
+        BankAlert.objects.all().delete()
+        self.app.delete()
+        with mock.patch("apps.founding.notify.send_telegram", return_value=True):
+            app = make_application()
+            alert, _ = record_alert(GTB)
+        self.assertEqual(alert.status, AlertStatus.MATCHED)
+        self.tap(f"au:{alert.pk}:{app.pk}")
+        app.refresh_from_db()
+        self.assertEqual(app.status, Status.QUOTED)
+        self.assertEqual(BankAlert.objects.get(pk=alert.pk).status, AlertStatus.REJECTED)
+
     @override_settings(TELEGRAM_WEBHOOK_SECRET="")
     def test_off_without_a_secret(self):
         response, _ = self.tap(f"fc:{self.alert.pk}:{self.app.pk}", secret="")

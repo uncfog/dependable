@@ -1,52 +1,73 @@
 {% extends "sc/base.html" %}
 {% load money %}
 {% comment %}
-The quote, straight after applying (apps/founding). Reached by the application's
-random public_id, so one applicant can't read another's.
+The quote, straight after applying (apps/founding). Reached only by a signed
+token (apps/founding/tokens.py): no id, name or price is in the address, and one
+applicant can't read another's. Three states: the quote, the waiting list, and
+an expired quote with a button for a fresh one.
 {% endcomment %}
 {% block sc_screen %}
   {% url 'core:landing' as home %}{% include "sc/_header.html" with back=home back_label="Back to the home page" %}
 
+  {% if expired %}
+  <p class="sc-eyebrow">Pioneers quote</p>
+  <h1 class="sc-h">This quote has expired</h1>
+  <p class="sc-lede">The quote for {{ application.school_name }} was valid until {{ application.quote_valid_until|date:"j F Y" }}. Ask for a fresh one and you'll see today's price straight away.</p>
+  <form method="post" action="{{ request.path }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="refresh">
+    <button class="sc-pill sc-pill-mint" type="submit">Get a fresh quote</button>
+  </form>
+  {% else %}
   <span class="quote-tick" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
   <p class="sc-eyebrow">Pioneers quote</p>
-  <h1 class="sc-h">Your SchoolCord quote</h1>
+  <h1 class="sc-h">{{ application.school_name }}</h1>
   <p class="sc-lede">
-    Based on {{ application.students }} students at {{ application.average_fee|naira }} a term,
-    your SCHOOLCORD price is {{ application.quote_price|naira }} a term.
+    Based on {{ application.number_of_students }} students at {{ application.average_fee_per_student|naira }} a term,
+    your SchoolCord price is {{ application.term_price|naira }} a term.
     We'll confirm this on your setup call.
   </p>
 
   <div class="quote-price">
     <span class="sc-eyebrow">Your price</span>
-    <p><b>{{ application.quote_price|naira }}</b> <span>a term</span></p>
+    <p><b>{{ application.term_price|naira }}</b> <span>a term</span></p>
   </div>
 
-  {% if application.waitlist %}
+  {% if waiting %}
   <div class="sc-notice sc-notice-wait">
-    <b>You're on the waitlist</b>
+    <b>You're on the waiting list</b>
     <p>All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
   </div>
   {% else %}
   <div class="quote-reserve">
     <span class="sc-eyebrow">To reserve your place</span>
-    <div class="sc-kv"><span>Slot fee</span><b>{{ application.quote_slot_fee|naira }}</b></div>
-    <p class="quote-reserve-note">Pay the slot fee of <strong>{{ application.quote_slot_fee|naira }}</strong>. This is not an extra charge. It comes off your first term.</p>
+    <div class="sc-kv"><span>Slot fee</span><b>{{ application.slot_fee|naira }}</b></div>
+    <p class="quote-reserve-note">The slot fee is not an extra charge. It is credited against your first term.</p>
     <div class="sc-kv quote-reserve-setup"><span>Setup</span><b>Free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}</b></div>
   </div>
 
   <div class="sc-card quote-table" role="table" aria-label="What you pay">
-    <div class="sc-kv" role="row"><span role="rowheader">First term price</span><b role="cell">{{ application.quote_price|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Less slot fee credit</span><b role="cell">&minus;{{ application.quote_slot_fee|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">First term price</span><b role="cell">{{ application.term_price|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Less slot fee credit</span><b role="cell">&minus;{{ application.slot_fee|naira }}</b></div>
     <div class="sc-kv quote-strong" role="row"><span role="rowheader">First term balance</span><b role="cell">{{ application.first_term_balance|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Every term after</span><b role="cell">{{ application.quote_price|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Price held for</span><b role="cell">{{ founding.price_hold_months }} months</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Every term after</span><b role="cell">{{ application.term_price|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Quote valid until</span><b role="cell">{{ application.quote_valid_until|date:"j F Y" }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Places left</span><b role="cell">{{ founding.places_left }} of {{ founding.total_places }}</b></div>
   </div>
-  <p class="sc-note">{{ founding.no_vacation_charge }} After {{ founding.price_hold_months }} months, increases are capped at {{ founding.increase_cap }}% a year.</p>
 
   <section class="sc-section">
-    <h2 class="sc-section-head">Pay the slot fee to</h2>
+    <h2 class="sc-section-head">What's included</h2>
+    <ul class="sc-lines">
+      {% for perk in founding.perks %}<li>{{ perk }}</li>{% endfor %}
+    </ul>
+    <p class="sc-note">{{ founding.no_vacation_charge }}</p>
+  </section>
+
+  <details class="quote-pay" id="pay">
+    <summary class="sc-pill sc-pill-mint">Pay slot fee</summary>
     <div class="sc-card">
     {% if bank.complete %}
+      <div class="sc-kv"><span>Amount</span><b>{{ application.slot_fee|naira }}</b></div>
       <div class="sc-kv"><span>Bank</span><b>{{ bank.bank_name }}</b></div>
       <div class="sc-kv"><span>Account number</span><b>{{ bank.account_number }}</b></div>
       <div class="sc-kv"><span>Account name</span><b>{{ bank.account_name }}</b></div>
@@ -54,10 +75,10 @@ random public_id, so one applicant can't read another's.
       <p class="sc-note" style="margin-top:0">We'll send you the account details on WhatsApp.</p>
     {% endif %}
     </div>
-    <p class="sc-note">Pay from the account in the name <strong>{{ application.paying_account_name }}</strong>.</p>
-    <p class="sc-note">This quote is valid until <strong>{{ application.quote_expires_at|date:"j F Y" }}</strong>.</p>
-    <p class="sc-note">{{ founding.refund_line }}</p>
-  </section>
+    <a class="sc-pill sc-pill-outline" href="{{ founding.whatsapp_proof_url }}" target="_blank" rel="noopener">Send proof on WhatsApp</a>
+  </details>
+  <p class="sc-note">{{ founding.refund_line }}</p>
+  {% endif %}
   {% endif %}
 
   <p class="sc-note sc-center quote-questions">Questions? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>

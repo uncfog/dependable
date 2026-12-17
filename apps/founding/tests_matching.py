@@ -7,8 +7,8 @@ from django.test import TestCase, override_settings
 
 from . import config
 from .alerts import LAGOS, parse_alert
-from .matching import name_score, record_alert, resolve_near_match
-from .models import AlertStatus, BankAlert, FoundingApplication, Status
+from .matching import name_score, record_alert, resolve_auto_match, resolve_near_match
+from .models import AlertStatus, BankAlert, PioneerApplication, Status
 from .testing import make_application
 
 GTB = """---------- Forwarded message ---------
@@ -156,12 +156,40 @@ class MatcherTests(TestCase):
             alert, _ = record_alert(GTB)
         self.assertEqual(alert.status, AlertStatus.NEAR)
         self.assertEqual(telegram.call_count, 2)
-        self.assertFalse(FoundingApplication.objects.filter(status=Status.SLOT_PAID).exists())
+        self.assertFalse(PioneerApplication.objects.filter(status=Status.SLOT_PAID).exists())
 
-    def test_waitlisted_and_paid_applications_are_not_candidates(self, telegram):
-        make_application(waitlist=True)
+    def test_waiting_and_paid_applications_are_not_candidates(self, telegram):
+        make_application(status=Status.WAITING)
+        make_application(status=Status.SLOT_PAID)
         alert, _ = record_alert(GTB)
         self.assertEqual(alert.status, AlertStatus.UNMATCHED)
+
+    def test_blank_paying_name_falls_back_to_the_school_name(self, telegram):
+        app = make_application(name="", school_name="Bright Future Schools")
+        alert, _ = record_alert(GTB)
+        self.assertEqual(alert.status, AlertStatus.MATCHED)
+        app.refresh_from_db()
+        self.assertEqual(app.status, Status.SLOT_PAID)
+
+    def test_clear_match_offers_a_one_tap_check(self, telegram):
+        app = make_application()
+        with self.captureOnCommitCallbacks(execute=True):
+            alert, _ = record_alert(GTB)
+        text, buttons = telegram.call_args.args
+        self.assertEqual(buttons[0][0]["callback_data"], f"ac:{alert.pk}:{app.pk}")
+        self.assertEqual(buttons[0][1]["callback_data"], f"au:{alert.pk}:{app.pk}")
+        self.assertIn("Confirmed", resolve_auto_match(alert.pk, app.pk, confirm=True))
+        self.assertEqual(BankAlert.objects.get(pk=alert.pk).status, AlertStatus.CONFIRMED)
+
+    def test_undo_a_clear_match(self, telegram):
+        app = make_application()
+        alert, _ = record_alert(GTB)
+        self.assertIn("Undone", resolve_auto_match(alert.pk, app.pk, confirm=False))
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.slot_paid_at), (Status.QUOTED, None))
+        alert.refresh_from_db()
+        self.assertEqual((alert.status, alert.application), (AlertStatus.REJECTED, None))
+        self.assertIn("Already handled", resolve_auto_match(alert.pk, app.pk, confirm=False))
 
     def test_confirm_and_reject(self, telegram):
         app = make_application(name="Bright Future Academy")
@@ -198,4 +226,4 @@ class ReadAlertsCommandTests(TestCase):
             call_command("founding_read_alerts", stdout=mock.MagicMock())
         self.assertEqual(BankAlert.objects.count(), 1)
         self.assertEqual(box.store.call_count, 2)
-        self.assertEqual(FoundingApplication.objects.get().status, Status.SLOT_PAID)
+        self.assertEqual(PioneerApplication.objects.get().status, Status.SLOT_PAID)

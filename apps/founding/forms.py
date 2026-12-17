@@ -1,105 +1,87 @@
 from __future__ import annotations
 
+import re
+
 from django import forms
 
 from apps.core.forms import StyledFormMixin
 
 from . import config
-from .models import FoundingApplication
-
-YES_NO = (("", "Choose one"), ("yes", "Yes"), ("no", "No"))
+from .models import PioneerApplication
 
 
-def _yes_no(label: str) -> forms.TypedChoiceField:
-    return forms.TypedChoiceField(
-        label=label, choices=YES_NO, coerce=lambda v: v == "yes", empty_value=None,
-    )
+class PioneerApplicationForm(StyledFormMixin, forms.ModelForm):
+    """The public application. No account, no password, no reference code."""
 
-
-class FoundingApplicationForm(StyledFormMixin, forms.ModelForm):
     #: A field no person sees. A bot that fills every box fills this one too.
     website = forms.CharField(required=False)
 
-    students = forms.IntegerField(
+    number_of_students = forms.IntegerField(
         label="Number of students", min_value=config.MIN_STUDENTS, max_value=config.MAX_STUDENTS,
         widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "e.g. 350"}),
     )
-    average_fee = forms.IntegerField(
+    average_fee_per_student = forms.IntegerField(
         label="Average fee per student, per term (₦)",
         min_value=config.MIN_AVERAGE_FEE, max_value=config.MAX_AVERAGE_FEE,
         widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "e.g. 85000"}),
     )
-    parents_owed = forms.IntegerField(
-        label="How many parents still owed at the end of last term?", min_value=0,
-        widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "e.g. 40"}),
-    )
-    can_do_setup_call = _yes_no("Can you do a 30-minute setup call?")
-    has_alert_email_access = _yes_no("Do you have access to the email your bank sends credit alerts to?")
-    start_term = forms.ChoiceField(
-        label="When would you like to start?", choices=(("", "Choose a term"), *config.START_TERMS),
-    )
-    slot_fee_agreed = forms.BooleanField(
-        required=True,
-        label=(
-            "I understand the slot fee reserves our place. It is not an extra charge: "
-            "it comes off our first term, and it is returned in full if you can't onboard us."
-        ),
-        error_messages={"required": "Please tick this to reserve a place."},
+    terms_per_year = forms.IntegerField(
+        label="Terms per year", min_value=config.MIN_TERMS, max_value=config.MAX_TERMS, initial=3,
+        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
     )
 
     class Meta:
-        model = FoundingApplication
+        model = PioneerApplication
         fields = [
-            "school_name", "area", "contact_name", "role", "whatsapp", "email",
-            "students", "average_fee", "parents_pay", "recorded_how", "parents_owed",
-            "fees_handled_by", "can_do_setup_call", "has_alert_email_access", "start_term",
-            "paying_account_name", "slot_fee_agreed",
+            "school_name", "contact_name", "phone", "email", "location",
+            "number_of_students", "average_fee_per_student", "terms_per_year",
+            "how_they_collect_fees", "biggest_problem", "paying_account_name",
         ]
         labels = {
-            "area": "State and area",
-            "whatsapp": "WhatsApp number",
-            "email": "Email address",
-            "parents_pay": "How do parents pay now?",
-            "recorded_how": "How are payments recorded now?",
-            "fees_handled_by": "Who handles fees?",
-            "paying_account_name": "Name on the bank account you'll pay from",
+            "phone": "Phone number (WhatsApp if you have it)",
+            "email": "Email address (optional)",
+            "location": "State and city",
+            "how_they_collect_fees": "How do you collect fees now?",
+            "biggest_problem": "Your biggest problem with fees (optional)",
+            "paying_account_name": "Name on the bank account you'll pay from (optional)",
         }
         help_texts = {
-            "paying_account_name": "Exactly as your bank shows it. We use it to spot your slot fee when it arrives.",
+            "email": "We'll send a copy of your quote here.",
+            "paying_account_name": "Exactly as your bank shows it. It helps us spot your slot fee when it arrives.",
         }
         widgets = {
-            "whatsapp": forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "080 0000 0000"}),
+            "phone": forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "080 0000 0000"}),
             "email": forms.EmailInput(attrs={"autocomplete": "email"}),
             "contact_name": forms.TextInput(attrs={"autocomplete": "name"}),
+            "biggest_problem": forms.Textarea(attrs={"rows": 3, "maxlength": 1000}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("role", "parents_pay", "recorded_how", "fees_handled_by"):
-            field = self.fields[name]
-            field.choices = [("", "Choose one"), *[c for c in field.choices if c[0]]]
+        field = self.fields["how_they_collect_fees"]
+        field.choices = [("", "Choose one"), *[c for c in field.choices if c[0]]]
         self.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})
-        self.fields["slot_fee_agreed"].widget.attrs["class"] = ""
 
     def is_bot(self) -> bool:
         return bool((self.data.get("website") or "").strip())
 
-    def clean_whatsapp(self):
-        phone = self.cleaned_data["whatsapp"].strip()
+    def clean_phone(self):
+        phone = " ".join(self.cleaned_data["phone"].split())
+        if re.search(r"[^\d\s+()\-]", phone):
+            raise forms.ValidationError("Use digits only, like 080 0000 0000.")
         digits = "".join(c for c in phone if c.isdigit())
         if not 10 <= len(digits) <= 15:
-            raise forms.ValidationError("Enter a WhatsApp number we can reach, like 080 0000 0000.")
+            raise forms.ValidationError("Enter a phone number we can reach, like 080 0000 0000.")
         return phone
 
-    def clean_start_term(self):
-        return dict(config.START_TERMS)[self.cleaned_data["start_term"]]
+    def clean_biggest_problem(self):
+        return (self.cleaned_data.get("biggest_problem") or "").strip()[:1000]
 
     def clean(self):
         data = super().clean()
-        students, owed = data.get("students"), data.get("parents_owed")
-        if students is not None and owed is not None and owed > students:
-            self.add_error("parents_owed", "This can't be more than the number of students.")
-        for name in ("school_name", "area", "contact_name", "paying_account_name"):
-            if name in data and not (data[name] or "").strip():
-                self.add_error(name, "This field is required.")
+        for name in ("school_name", "contact_name", "location"):
+            if name in data:
+                data[name] = " ".join((data[name] or "").split())
+                if not data[name]:
+                    self.add_error(name, "This field is required.")
         return data

@@ -2,24 +2,24 @@
 
 from __future__ import annotations
 
-from . import config
-from .models import HOLDS_A_PLACE, FoundingApplication
+from .models import HOLDS_A_PLACE, PioneerApplication, PioneerSettings
 
 SUFFIX = "setup done for you"
 
 
 def places_taken() -> int:
-    """Schools that have paid their slot fee (and not been refunded), onboarded ones included."""
-    return FoundingApplication.objects.filter(status__in=HOLDS_A_PLACE).count()
+    """Approved schools, onboarded ones included. Approval is what takes a place."""
+    return PioneerApplication.objects.filter(status__in=HOLDS_A_PLACE).count()
 
 
-def places_left() -> int:
-    return max(0, config.TOTAL_PLACES - places_taken())
+def places_left(settings: PioneerSettings | None = None) -> int:
+    total = (settings or PioneerSettings.load()).total_places
+    return max(0, total - places_taken())
 
 
 def button(left: int | None = None) -> dict:
     """The button's text and the line under it."""
-    total = config.TOTAL_PLACES
+    total = PioneerSettings.load().total_places
     left = places_left() if left is None else left
     if left <= 0:
         return {"label": "Join the waitlist", "line": f"Next group opens soon · {SUFFIX}", "left": 0, "waitlist": True}

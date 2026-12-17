@@ -1,7 +1,8 @@
 """A school applying to be one of the founding schools.
 
 Holds the school's details and the person to reach, and nothing about any
-parent or child: the "parents still owed" answer is a single count.
+parent or child. Prices come from PricingTier rows and PioneerSettings, both
+edited in the admin, so a price change needs no deploy.
 """
 
 from __future__ import annotations
@@ -12,95 +13,91 @@ from django.db import models
 
 
 
-class Role(models.TextChoices):
-    PROPRIETOR = "proprietor", "Proprietor"
-    PRINCIPAL = "principal", "Principal"
-    BURSAR = "bursar", "Bursar"
-
-
-class ParentsPay(models.TextChoices):
+class CollectsFees(models.TextChoices):
     TRANSFER = "transfer", "Bank transfer"
     CASH = "cash", "Cash at the school"
     POS = "pos", "POS at the school"
     MIXED = "mixed", "A mix of these"
 
 
-class RecordedHow(models.TextChoices):
-    PAPER = "paper", "Paper receipts and a ledger"
-    SPREADSHEET = "spreadsheet", "Excel or another spreadsheet"
-    SOFTWARE = "software", "School software"
-    OTHER = "other", "Another way"
-
-
-class FeesHandledBy(models.TextChoices):
-    PROPRIETOR = "proprietor", "The proprietor"
-    PRINCIPAL = "principal", "The principal"
-    BURSAR = "bursar", "A bursar or accountant"
-    OTHER = "other", "Someone else"
-
-
 class Status(models.TextChoices):
     NEW = "new", "New"
     QUOTED = "quoted", "Quoted"
+    #: Applied when no founding places were left: priced, but not asked to pay.
+    WAITING = "waiting", "Waiting list"
     SLOT_PAID = "slot_paid", "Slot paid"
+    APPROVED = "approved", "Approved"
     ONBOARDED = "onboarded", "Onboarded"
     DECLINED = "declined", "Declined"
-    #: The slot fee was returned. The place goes back to the counter.
-    REFUNDED = "refunded", "Refunded"
+    EXPIRED = "expired", "Quote expired"
 
 
-#: The statuses that hold one of the founding places.
-HOLDS_A_PLACE = (Status.SLOT_PAID, Status.ONBOARDED)
+#: The statuses that hold one of the founding places: approval takes a place.
+HOLDS_A_PLACE = (Status.APPROVED, Status.ONBOARDED)
 
 
-class FoundingApplication(models.Model):
-    #: In the thank-you page's address, so one applicant can't read another's quote.
+class PioneerApplication(models.Model):
+    """A school asking to join. Never an account: nothing here can sign in.
+
+    A School and its first admin are created from it in one place only, the
+    admin's Approve action (:func:`apps.founding.approval.approve`), which links
+    them back through ``school``.
+    """
+
+    #: Signed into the quote page's link (see ``tokens.py``); never shown on its own.
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     school_name = models.CharField(max_length=200)
-    area = models.CharField("state / area", max_length=160)
     contact_name = models.CharField("your name", max_length=160)
-    role = models.CharField("your role", max_length=12, choices=Role.choices)
-    whatsapp = models.CharField("WhatsApp number", max_length=20)
-    email = models.EmailField()
+    phone = models.CharField("phone number", max_length=20)
+    email = models.EmailField(blank=True)
+    location = models.CharField("state and city", max_length=160)
 
-    # Ranges are checked by the form, from config, so changing a limit there
-    # needs no migration.
-    students = models.PositiveIntegerField("number of students")
-    average_fee = models.PositiveIntegerField("average term fee (₦)")
-    parents_pay = models.CharField("how parents pay now", max_length=12, choices=ParentsPay.choices)
-    recorded_how = models.CharField("how payments are recorded now", max_length=12, choices=RecordedHow.choices)
-    parents_owed = models.PositiveIntegerField("parents still owing at the end of last term")
-    fees_handled_by = models.CharField("who handles fees", max_length=12, choices=FeesHandledBy.choices)
-    can_do_setup_call = models.BooleanField("can do a 30-minute setup call")
-    has_alert_email_access = models.BooleanField("has access to the bank-alert email")
-    #: The label from config.START_TERMS, stored as text so each round's terms
-    #: can change without a migration.
-    start_term = models.CharField("desired start term", max_length=80)
-    paying_account_name = models.CharField("name on the bank account they will pay from", max_length=160)
-    slot_fee_agreed = models.BooleanField("agreed to the slot fee", default=False)
+    # Ranges are checked by the form, so changing a limit needs no migration.
+    number_of_students = models.PositiveIntegerField()
+    average_fee_per_student = models.PositiveIntegerField("average fee per student, per term (₦)")
+    terms_per_year = models.PositiveSmallIntegerField(default=3)
+    #: number_of_students x average_fee_per_student, worked out on save.
+    expected_fees_collected_per_term = models.PositiveBigIntegerField(editable=False, default=0)
+
+    how_they_collect_fees = models.CharField(max_length=12, choices=CollectsFees.choices)
+    biggest_problem = models.TextField("biggest problem with fees", blank=True)
+    #: Not asked for by name in the brief: kept, optional, because the bank-alert
+    #: reader matches a slot fee by the payer's name. Blank means the contact's
+    #: and the school's names are tried instead.
+    paying_account_name = models.CharField("name on the account you'll pay from", max_length=160, blank=True)
 
     tier = models.PositiveSmallIntegerField(null=True, blank=True)
-    quote_price = models.PositiveIntegerField("quote price (₦ a term)", null=True, blank=True)
-    quote_slot_fee = models.PositiveIntegerField("quote slot fee (₦)", null=True, blank=True)
-    quote_expires_at = models.DateTimeField("quote expiry", null=True, blank=True)
+    term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
+    slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
+    quote_valid_until = models.DateTimeField(null=True, blank=True)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW, db_index=True)
-    #: Applied when no places were left: quoted, but not asked to pay a slot fee.
-    waitlist = models.BooleanField(default=False)
+    school = models.ForeignKey(
+        "schools.School", null=True, blank=True, on_delete=models.SET_NULL, related_name="pioneer_applications",
+        help_text="Set when the application is approved and the school is created.",
+    )
     slot_paid_at = models.DateTimeField(null=True, blank=True)
-    refunded_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
     onboarded_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
     #: Your notes, including one line per status change made from the admin.
     admin_note = models.TextField("notes", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
-        verbose_name = "founding application"
+        verbose_name = "Pioneer application"
 
     def __str__(self) -> str:
         return f"{self.school_name} · {self.contact_name}"
+
+    def save(self, *args, **kwargs):
+        self.expected_fees_collected_per_term = (self.number_of_students or 0) * (self.average_fee_per_student or 0)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and {"number_of_students", "average_fee_per_student"} & set(update_fields):
+            kwargs["update_fields"] = {*update_fields, "expected_fees_collected_per_term"}
+        super().save(*args, **kwargs)
 
     def add_note(self, text: str, when=None) -> None:
         from django.utils import timezone
@@ -111,13 +108,96 @@ class FoundingApplication(models.Model):
 
     @property
     def fees_per_term(self) -> int:
-        return self.students * self.average_fee
+        return (self.number_of_students or 0) * (self.average_fee_per_student or 0)
 
     @property
     def first_term_balance(self) -> int | None:
-        if self.quote_price is None or self.quote_slot_fee is None:
+        if self.term_price is None or self.slot_fee is None:
             return None
-        return self.quote_price - self.quote_slot_fee
+        return self.term_price - self.slot_fee
+
+    def quote_has_expired(self, now=None) -> bool:
+        """A quote that is still open for payment, past its date."""
+        from django.utils import timezone
+
+        if self.status == Status.EXPIRED:
+            return True
+        if self.status != Status.QUOTED or self.quote_valid_until is None:
+            return False
+        return (now or timezone.now()) > self.quote_valid_until
+
+    @property
+    def payer_names(self) -> list[str]:
+        """The names a slot-fee payment could arrive under: the paying account's
+        if they gave one, otherwise their own name and the school's."""
+        if (self.paying_account_name or "").strip():
+            return [self.paying_account_name]
+        return [n for n in (self.contact_name, self.school_name) if (n or "").strip()]
+
+
+class PricingTier(models.Model):
+    """One row of the price table. Edit in the admin; no deploy needed.
+
+    A school's tier is the one with the highest ``fees_from`` at or below its
+    fees collected per term (see :func:`apps.founding.quote.tier_for`). Naira are
+    whole numbers, so "above ₦30M" is written as from ₦30,000,001.
+    """
+
+    number = models.PositiveSmallIntegerField(unique=True)
+    label = models.CharField(max_length=60, help_text='How the pricing page words the range, e.g. "₦10M to ₦30M".')
+    fees_from = models.PositiveBigIntegerField(
+        "fees per term from (₦)", unique=True,
+        help_text="The lowest fees collected per term in this tier, inclusive.",
+    )
+    term_price = models.PositiveIntegerField("price per term (₦)")
+    slot_fee = models.PositiveIntegerField("slot fee (₦)")
+
+    class Meta:
+        ordering = ["fees_from"]
+        verbose_name = "pricing tier"
+
+    def __str__(self) -> str:
+        return f"Tier {self.number}: {self.label}"
+
+
+class PioneerSettings(models.Model):
+    """The one row of settings for Join the Pioneers. Edit in the admin.
+
+    Credentials stay in environment variables; nothing secret is stored here.
+    """
+
+    total_places = models.PositiveSmallIntegerField("founding places", default=10)
+    quote_valid_days = models.PositiveSmallIntegerField("quote valid for (days)", default=7)
+    price_hold_months = models.PositiveSmallIntegerField("price held for (months)", default=12)
+    increase_cap_percent = models.PositiveSmallIntegerField("yearly increase cap after that (%)", default=15)
+    bank_name = models.CharField(max_length=80, blank=True)
+    account_number = models.CharField(max_length=20, blank=True)
+    account_name = models.CharField(max_length=160, blank=True)
+    whatsapp_number = models.CharField(
+        "WhatsApp number", max_length=20, blank=True,
+        help_text="International format without +, e.g. 2348135513401. Proof of payment goes here.",
+    )
+    telegram_chat_id = models.CharField(
+        "Telegram chat id", max_length=40, blank=True,
+        help_text="Where new applications are announced. Blank uses the TELEGRAM_CHAT_ID environment variable.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Pioneer settings"
+        verbose_name_plural = "Pioneer settings"
+
+    def __str__(self) -> str:
+        return "Pioneer settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls) -> "PioneerSettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
 
 class AlertStatus(models.TextChoices):
@@ -146,7 +226,7 @@ class BankAlert(models.Model):
     has_time = models.BooleanField(default=True)
     status = models.CharField(max_length=12, choices=AlertStatus.choices, default=AlertStatus.NEW, db_index=True)
     application = models.ForeignKey(
-        FoundingApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_alerts",
+        PioneerApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_alerts",
         help_text="The application this payment was matched to.",
     )
     #: The best name score against the applications considered, for checking by eye.

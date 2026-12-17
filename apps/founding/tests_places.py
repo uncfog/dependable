@@ -1,8 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from . import config
-from .models import FoundingApplication, Status
+from .models import PioneerSettings, Status
 from .places import button, places_left
 from .testing import make_application
 
@@ -21,47 +20,28 @@ class PlacesTests(TestCase):
             with self.subTest(left=left):
                 self.assertEqual((button(left)["label"], button(left)["line"]), (label, line))
 
-    def test_counter_counts_paid_and_onboarded_not_refunded(self):
+    def test_only_approval_takes_a_place(self):
         self.assertEqual(places_left(), 10)
-        a = make_application()
-        a.status = Status.SLOT_PAID
-        a.save()
-        b = make_application()
-        b.status = Status.ONBOARDED
-        b.save()
-        make_application()  # quoted: holds nothing
+        for status in (Status.NEW, Status.QUOTED, Status.WAITING, Status.SLOT_PAID, Status.DECLINED, Status.EXPIRED):
+            make_application(status=status)
+        self.assertEqual(places_left(), 10)
+        make_application(status=Status.APPROVED)
+        make_application(status=Status.ONBOARDED)
         self.assertEqual(places_left(), 8)
-        a.status = Status.REFUNDED
-        a.save()
-        self.assertEqual(places_left(), 9)
+
+    def test_total_is_configurable(self):
+        s = PioneerSettings.load()
+        s.total_places = 15
+        s.save()
+        self.assertEqual(places_left(), 15)
+        self.assertContains(self.client.get(reverse("founding:apply")), "Only 15 schools this term")
 
     def test_never_below_zero(self):
-        for _ in range(config.TOTAL_PLACES + 1):
-            app = make_application()
-            app.status = Status.SLOT_PAID
-            app.save()
+        for _ in range(11):
+            make_application(status=Status.ONBOARDED)
         self.assertEqual(places_left(), 0)
-
-    def test_full_turns_the_form_into_the_waitlist(self):
-        for _ in range(config.TOTAL_PLACES):
-            app = make_application()
-            app.status = Status.SLOT_PAID
-            app.save()
-        page = self.client.get(reverse("founding:apply"))
-        self.assertContains(page, "Next group opens soon · setup done for you")
-        self.assertContains(page, "Join the waitlist")
-        from .tests_apply import valid_data
-
-        response = self.client.post(reverse("founding:apply"), valid_data())
-        app = FoundingApplication.objects.latest("pk")
-        self.assertTrue(app.waitlist)
-        thanks = self.client.get(response["Location"])
-        self.assertContains(thanks, "You're on the waitlist")
-        self.assertNotContains(thanks, "To reserve your place")
 
     def test_two_left_on_the_form(self):
         for _ in range(8):
-            app = make_application()
-            app.status = Status.SLOT_PAID
-            app.save()
+            make_application(status=Status.ONBOARDED)
         self.assertContains(self.client.get(reverse("founding:apply")), "Last 2 places · setup done for you")

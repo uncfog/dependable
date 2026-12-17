@@ -8,7 +8,8 @@ import re
 
 from django.conf import settings
 from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -16,12 +17,13 @@ from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.ratelimit import HOUR, Limit, client_ip
 
-from .forms import FoundingApplicationForm
-from .matching import resolve_near_match
-from .models import EventKind, FoundingApplication, FoundingEvent
-from .notify import notify_new_application, telegram_call
+from .forms import PioneerApplicationForm
+from .matching import resolve_auto_match, resolve_near_match
+from .models import EventKind, FoundingEvent, Status
+from .notify import notify_new_application, telegram_call, telegram_chat_id
 from .places import button
-from .services import apply_quote, page_context
+from .services import apply_quote, page_context, refresh_quote
+from .tokens import quote_path, read_token
 
 #: Applications from one address in an hour. A school office can share an address,
 #: but no one needs to apply more than a few times.
@@ -42,10 +44,10 @@ class ApplyView(View):
 
     def get(self, request):
         FoundingEvent.objects.create(kind=EventKind.FORM_VIEW)
-        return self._render(request, FoundingApplicationForm())
+        return self._render(request, PioneerApplicationForm())
 
     def post(self, request):
-        form = FoundingApplicationForm(request.POST)
+        form = PioneerApplicationForm(request.POST)
         if form.is_bot():
             return HttpResponseRedirect(reverse("founding:apply"))
         if not APPLY_CLIENT.allow(client_ip(request)):
@@ -54,13 +56,12 @@ class ApplyView(View):
             return self._render(request, form, status=429)
         if not form.is_valid():
             return self._render(request, form, status=400)
+        # Full up: the same form saves the school on the waiting list instead.
         application = apply_quote(form.save(commit=False))
-        # Full up: the same form puts the school on the waitlist for the next group.
-        application.waitlist = button()["waitlist"]
         application.save()
         FoundingEvent.objects.create(kind=EventKind.SUBMIT)
         notify_new_application(application)
-        return HttpResponseRedirect(reverse("founding:thanks", args=[application.public_id]))
+        return HttpResponseRedirect(quote_path(application))
 
 
 class PricingView(View):
@@ -75,22 +76,53 @@ class PricingView(View):
         })
 
 
-class ThanksView(View):
-    template_name = "founding/thanks.html"
+class QuoteView(View):
+    """One applicant's quote, reached only by its signed link.
 
-    def get(self, request, public_id):
-        application = get_object_or_404(FoundingApplication, public_id=public_id)
-        return render(request, self.template_name, {
+    Never lists or searches applications, and a forged or unknown token is a
+    plain 404, so the page can't be used to find out about anyone else.
+    """
+
+    template_name = "founding/quote.html"
+
+    def _application(self, token):
+        application = read_token(token)
+        if application is None:
+            raise Http404
+        return application
+
+    def get(self, request, token):
+        application = self._application(token)
+        expired = application.quote_has_expired()
+        if expired and application.status == Status.QUOTED:
+            application.status = Status.EXPIRED
+            application.save(update_fields=["status"])
+        response = render(request, self.template_name, {
             **page_context(),
             "application": application,
+            "expired": expired,
+            "waiting": application.status == Status.WAITING,
             "public_preview": True,
             "page_title": "Your SchoolCord quote",
         })
+        response["Referrer-Policy"] = "no-referrer"
+        response["X-Robots-Tag"] = "noindex"
+        return response
+
+    def post(self, request, token):
+        """Ask for a fresh quote after this one expired."""
+        application = self._application(token)
+        if request.POST.get("action") == "refresh" and refresh_quote(application):
+            from .notify import send_telegram, application_summary
+
+            send_telegram("Fresh quote requested\n" + application_summary(application))
+        return HttpResponseRedirect(request.path)
 
 
 @method_decorator(csrf_exempt, name="dispatch")
 class TelegramWebhookView(View):
-    """Your Confirm / Reject taps on a near-match message.
+    """Your taps in Telegram: Confirm / Reject on a near match, and Looks right /
+    Not theirs on an automatic one.
 
     Accepted only with Telegram's secret-token header, and only from your chat.
     Always answers 200 so Telegram doesn't retry; what happened goes back to you
@@ -110,11 +142,15 @@ class TelegramWebhookView(View):
             return JsonResponse({"ok": True})
         query = update.get("callback_query") or {}
         chat_id = str(((query.get("message") or {}).get("chat") or {}).get("id", ""))
-        if not query or chat_id != str(settings.TELEGRAM_CHAT_ID):
+        if not query or chat_id != telegram_chat_id():
             return JsonResponse({"ok": True})
-        match = re.fullmatch(r"f([cr]):(\d+):(\d+)", query.get("data") or "")
-        if match:
-            answer = resolve_near_match(int(match.group(2)), int(match.group(3)), confirm=match.group(1) == "c")
+        data = query.get("data") or ""
+        near = re.fullmatch(r"f([cr]):(\d+):(\d+)", data)
+        auto = re.fullmatch(r"a([cu]):(\d+):(\d+)", data)
+        if near:
+            answer = resolve_near_match(int(near.group(2)), int(near.group(3)), confirm=near.group(1) == "c")
+        elif auto:
+            answer = resolve_auto_match(int(auto.group(2)), int(auto.group(3)), confirm=auto.group(1) == "c")
         else:
             answer = "I didn't understand that button."
         telegram_call("answerCallbackQuery", {"callback_query_id": query.get("id"), "text": answer[:190]})

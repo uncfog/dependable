@@ -4,7 +4,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import FoundingApplication
+from .models import PioneerApplication
 from .tests_apply import valid_data
 
 
@@ -25,28 +25,43 @@ class NewApplicationNotifyTests(TestCase):
         message = next(m for m in mail.outbox if m.to == ["ada@example.com"])
         self.assertIn("₦60,000 a term", message.subject)
         for line in (
-            "Based on 200 students at ₦50,000 a term, your SCHOOLCORD price is ₦60,000 a term. "
+            "Based on 200 students at ₦50,000 a term, your SchoolCord price is ₦60,000 a term. "
             "We'll confirm this on your setup call.",
-            "Pay the slot fee of ₦20,000. This is not an extra charge. It comes off your first term.",
+            "Pay the slot fee of ₦20,000. This is not an extra charge. It is credited against your first term.",
             "First term balance:    ₦40,000",
-            "Pay from the account in the name Bright Future Schools Ltd.",
             "This quote is valid until",
             "returned in full",
+            "See your quote any time: https://www.theschoolcord.com/founding/quote/",
         ):
             self.assertIn(line, message.body)
         self.assertEqual(message.alternatives[0][1], "text/html")
+
+    def test_no_email_given_sends_no_quote_email(self):
+        with mock.patch("apps.founding.notify.telegram_call", return_value={"ok": True}):
+            self.client.post(reverse("founding:apply"), valid_data(email=""))
+        self.assertEqual([m.to for m in mail.outbox], [["owner@example.com"]])
 
     def test_owner_gets_email_and_telegram(self):
         call = self.apply()
         owner = next(m for m in mail.outbox if m.to == ["owner@example.com"])
         self.assertIn("Bright Future School", owner.subject)
-        app = FoundingApplication.objects.get()
-        self.assertIn(f"/admin/founding/foundingapplication/{app.pk}/change/", owner.body)
+        app = PioneerApplication.objects.get()
+        self.assertIn(f"/admin/founding/pioneerapplication/{app.pk}/change/", owner.body)
         method, payload = call.call_args.args
         self.assertEqual(method, "sendMessage")
         self.assertEqual(payload["chat_id"], "42")
         self.assertIn("Bright Future School", payload["text"])
-        self.assertIn("Tier 2", payload["text"])
+        for part in ("Tier 2", "₦60,000 a term", "slot fee ₦20,000", "0803 123 4567"):
+            self.assertIn(part, payload["text"])
+
+    def test_chat_from_pioneer_settings_wins(self):
+        from .models import PioneerSettings
+
+        s = PioneerSettings.load()
+        s.telegram_chat_id = "-1007"
+        s.save()
+        call = self.apply()
+        self.assertEqual(call.call_args.args[1]["chat_id"], "-1007")
 
     @override_settings(FOUNDING_NOTIFY_EMAIL="", PLATFORM_OWNER_EMAIL="")
     def test_nothing_configured_still_saves(self):
@@ -61,7 +76,7 @@ class NewApplicationNotifyTests(TestCase):
         with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError), \
                 self.assertLogs("apps.founding.notify", "ERROR"):
             self.apply()
-        self.assertEqual(FoundingApplication.objects.count(), 1)
+        self.assertEqual(PioneerApplication.objects.count(), 1)
 
     def test_a_telegram_failure_is_swallowed(self):
         with mock.patch("urllib.request.urlopen", side_effect=OSError), \

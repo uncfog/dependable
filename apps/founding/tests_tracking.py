@@ -15,7 +15,7 @@ class TrackingTests(TestCase):
         self.client.get(reverse("founding:apply"))
         self.client.get(reverse("pricing"))
         self.client.post(reverse("founding:apply"), valid_data())
-        self.client.post(reverse("founding:apply"), valid_data(whatsapp=""))  # invalid: not counted
+        self.client.post(reverse("founding:apply"), valid_data(phone=""))  # invalid: not counted
         self.assertEqual(self.counts(), {"form_view": 2, "submit": 1, "pricing_view": 1})
 
     def test_admin_shows_the_conversion(self):

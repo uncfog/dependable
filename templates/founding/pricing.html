@@ -16,7 +16,7 @@ and unchanged.
   <div class="sc-card" role="table" aria-label="Price a term">
     <div class="sc-kv" role="row"><span role="columnheader">Fees collected a term</span><b role="columnheader">Price a term</b></div>
     {% for tier in founding.tiers %}
-      <div class="sc-kv" role="row"><span role="cell">{{ tier.label }}</span><b role="cell">{{ tier.price|naira }}</b></div>
+      <div class="sc-kv" role="row"><span role="cell">{{ tier.label }}</span><b role="cell">{{ tier.term_price|naira }}</b></div>
     {% endfor %}
   </div>
   <p class="sc-note">{{ founding.no_vacation_charge }}</p>

@@ -3,9 +3,13 @@ from django.contrib import admin, messages
 from django.template.response import TemplateResponse
 from django.utils import timezone
 
+from .approval import ApprovalError, approve
 from .matching import mark_slot_paid, record_alert
-from .models import AlertStatus, BankAlert, EventKind, FoundingApplication, FoundingEvent, Status
+from .models import (
+    AlertStatus, BankAlert, EventKind, FoundingEvent, PioneerApplication, PioneerSettings, PricingTier, Status,
+)
 from .places import places_left
+from .services import expire_stale_quotes, extend_quote
 
 
 class NoteForm(forms.Form):
@@ -15,21 +19,41 @@ class NoteForm(forms.Form):
     )
 
 
-def _with_note(title: str, verb: str):
-    """An admin action that asks for a note first, then calls ``verb(app, note)``."""
+class ApproveForm(NoteForm):
+    email = forms.EmailField(
+        label="Email for their first admin", required=False,
+        help_text="Leave blank to use the email on the application. They get the welcome email and a link to choose a password.",
+    )
+
+
+def _with_note(title: str, verb: str, form_class=NoteForm, one_at_a_time=False):
+    """An admin action that asks for a note first, then calls ``verb(request, app, data)``.
+
+    ``verb`` returns False to skip an application, or a string to report why.
+    """
 
     def decorator(apply):
         def action(modeladmin, request, queryset):
+            if one_at_a_time and queryset.count() != 1:
+                modeladmin.message_user(request, f"{title}: choose one application at a time.", messages.WARNING)
+                return None
             if request.POST.get("confirm"):
-                form = NoteForm(request.POST)
+                form = form_class(request.POST)
                 if form.is_valid():
-                    done = sum(1 for app in queryset if apply(app, form.cleaned_data["note"].strip()) is not False)
+                    done = 0
+                    for app in queryset:
+                        result = apply(request, app, form.cleaned_data)
+                        if isinstance(result, str):
+                            modeladmin.message_user(request, result, messages.ERROR)
+                        elif result is not False:
+                            done += 1
                     modeladmin.message_user(
-                        request, f"{verb}: {done} application(s). Places left: {places_left()}.", messages.SUCCESS,
+                        request, f"{verb}: {done} application(s). Places left: {places_left()}.",
+                        messages.SUCCESS if done else messages.WARNING,
                     )
                     return None
             else:
-                form = NoteForm()
+                form = form_class()
             return TemplateResponse(request, "admin/founding/note_action.html", {
                 **modeladmin.admin_site.each_context(request),
                 "title": title,
@@ -52,52 +76,108 @@ def _line(prefix: str, note: str) -> str:
 
 
 @_with_note("Mark slot paid", "Marked slot paid")
-def mark_paid(app, note):
-    if app.status in (Status.SLOT_PAID, Status.ONBOARDED):
-        return False
-    mark_slot_paid(app, _line("Slot paid, marked by hand", note))
+def mark_paid(request, app, data):
+    if app.status not in (Status.QUOTED, Status.EXPIRED, Status.WAITING, Status.NEW):
+        return f"{app.school_name} is {app.get_status_display().lower()}: not marked paid."
+    mark_slot_paid(app, _line("Slot paid, marked by hand", data["note"]))
 
 
-@_with_note("Mark refunded (returns the place)", "Marked refunded")
-def mark_refunded(app, note):
-    if app.status == Status.REFUNDED:
-        return False
-    app.status = Status.REFUNDED
+@_with_note("Approve (creates the school and its first admin)", "Approved", ApproveForm, one_at_a_time=True)
+def approve_application(request, app, data):
+    try:
+        result = approve(app.pk, email=data.get("email") or "", note=data["note"].strip())
+    except ApprovalError as error:
+        return str(error)
+    if not result.emailed:
+        messages.warning(
+            request,
+            f"{result.school.name} was created, but the welcome email didn't send (check PUBLIC_BASE_URL and mail). "
+            f"They can use \"Forgot password\" with {result.owner.email}.",
+        )
+
+
+@_with_note("Decline", "Declined")
+def decline(request, app, data):
+    if app.status in (Status.APPROVED, Status.ONBOARDED, Status.DECLINED):
+        return f"{app.school_name} is {app.get_status_display().lower()}: not declined."
+    paid = app.status == Status.SLOT_PAID
+    app.status = Status.DECLINED
+    app.add_note(_line("Declined" + (" (slot fee to refund)" if paid else ""), data["note"]))
+    app.save(update_fields=["status", "admin_note"])
+
+
+@_with_note("Extend quote by another validity period", "Extended")
+def extend(request, app, data):
+    if app.status not in (Status.QUOTED, Status.EXPIRED):
+        return f"{app.school_name} is {app.get_status_display().lower()}: nothing to extend."
+    extend_quote(app)
+    app.add_note(_line(f"Quote extended to {app.quote_valid_until:%Y-%m-%d}", data["note"]))
+    app.save(update_fields=["status", "quote_valid_until", "admin_note"])
+
+
+@_with_note("Mark slot fee refunded", "Marked refunded")
+def mark_refunded(request, app, data):
+    if app.refunded_at or app.slot_paid_at is None:
+        return f"{app.school_name}: no slot fee to refund."
     app.refunded_at = timezone.now()
-    app.add_note(_line("Slot fee refunded", note))
-    app.save(update_fields=["status", "refunded_at", "admin_note"])
+    app.add_note(_line("Slot fee refunded", data["note"]))
+    app.save(update_fields=["refunded_at", "admin_note"])
 
 
-@_with_note("Mark onboarded", "Marked onboarded")
-def mark_onboarded(app, note):
-    if app.status == Status.ONBOARDED:
-        return False
-    app.status = Status.ONBOARDED
-    app.onboarded_at = timezone.now()
-    app.add_note(_line("Onboarded", note))
-    app.save(update_fields=["status", "onboarded_at", "admin_note"])
-
-
-@admin.register(FoundingApplication)
-class FoundingApplicationAdmin(admin.ModelAdmin):
+@admin.register(PioneerApplication)
+class PioneerApplicationAdmin(admin.ModelAdmin):
     list_display = (
-        "school_name", "area", "contact_name", "role", "whatsapp", "students",
-        "tier", "quote_price", "quote_slot_fee", "status", "waitlist", "quote_expires_at", "created_at",
+        "school_name", "location", "contact_name", "phone", "number_of_students",
+        "tier", "term_price", "slot_fee", "status", "quote_valid_until", "school", "created_at",
     )
-    list_filter = (
-        "status", "waitlist", "tier", "role", "start_term", "parents_pay", "recorded_how",
-        "can_do_setup_call", "has_alert_email_access", "created_at",
-    )
-    search_fields = (
-        "school_name", "area", "contact_name", "whatsapp", "email", "paying_account_name",
-    )
+    list_filter = ("status", "tier", "how_they_collect_fees", "created_at")
+    search_fields = ("school_name", "location", "contact_name", "phone", "email", "paying_account_name")
     date_hierarchy = "created_at"
-    readonly_fields = ("public_id", "created_at", "slot_paid_at", "refunded_at", "onboarded_at")
-    actions = [mark_paid, mark_refunded, mark_onboarded]
+    readonly_fields = (
+        "public_id", "expected_fees_collected_per_term", "school", "created_at",
+        "slot_paid_at", "approved_at", "onboarded_at", "refunded_at",
+    )
+    actions = [mark_paid, approve_application, decline, extend, mark_refunded]
+
+    def has_add_permission(self, request):
+        # Applications come from the public form only.
+        return False
 
     def changelist_view(self, request, extra_context=None):
+        expire_stale_quotes()
         extra_context = {**(extra_context or {}), "subtitle": f"Founding places left: {places_left()}"}
         return super().changelist_view(request, extra_context)
+
+
+@admin.register(PricingTier)
+class PricingTierAdmin(admin.ModelAdmin):
+    """The price table. Changes apply to the next quote; quotes already given keep their price."""
+
+    list_display = ("number", "label", "fees_from", "term_price", "slot_fee")
+    list_editable = ("label", "fees_from", "term_price", "slot_fee")
+    ordering = ("fees_from",)
+
+
+@admin.register(PioneerSettings)
+class PioneerSettingsAdmin(admin.ModelAdmin):
+    fieldsets = (
+        ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_months", "increase_cap_percent")}),
+        ("Where slot fees are paid", {"fields": ("bank_name", "account_number", "account_name")}),
+        ("Contact", {"fields": ("whatsapp_number", "telegram_chat_id")}),
+    )
+
+    def has_add_permission(self, request):
+        return not PioneerSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        from django.shortcuts import redirect
+        from django.urls import reverse
+
+        obj = PioneerSettings.load()
+        return redirect(reverse("admin:founding_pioneersettings_change", args=[obj.pk]))
 
 
 class BankAlertAddForm(forms.ModelForm):

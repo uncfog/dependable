@@ -29,7 +29,9 @@ from apps.core.templatetags.money import naira
 
 from . import config
 from .alerts import LAGOS
+from .models import Status
 from .services import page_context
+from .tokens import quote_path
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +41,15 @@ TELEGRAM_API = "https://api.telegram.org"
 # --- Telegram ------------------------------------------------------------
 
 
+def telegram_chat_id() -> str:
+    """Pioneer settings' chat id if filled in, else the TELEGRAM_CHAT_ID variable."""
+    from .models import PioneerSettings
+
+    return (PioneerSettings.load().telegram_chat_id or "").strip() or str(settings.TELEGRAM_CHAT_ID or "")
+
+
 def telegram_configured() -> bool:
-    return bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID)
+    return bool(settings.TELEGRAM_BOT_TOKEN and telegram_chat_id())
 
 
 def telegram_call(method: str, payload: dict) -> dict | None:
@@ -67,7 +76,7 @@ def send_telegram(text: str, buttons: list[list[dict]] | None = None) -> bool:
     if not telegram_configured():
         logger.info("Telegram message skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set.")
         return False
-    payload = {"chat_id": settings.TELEGRAM_CHAT_ID, "text": text, "disable_web_page_preview": True}
+    payload = {"chat_id": telegram_chat_id(), "text": text, "disable_web_page_preview": True}
     if buttons:
         payload["reply_markup"] = {"inline_keyboard": buttons}
     result = telegram_call("sendMessage", payload)
@@ -88,19 +97,22 @@ def _context(application) -> dict:
         origin, host = site
         context.update(
             site_url=origin, protocol=urlsplit(origin).scheme, domain=host,
-            admin_url=origin + reverse("admin:founding_foundingapplication_change", args=[application.pk]),
+            admin_url=origin + reverse("admin:founding_pioneerapplication_change", args=[application.pk]),
+            quote_url=origin + quote_path(application),
         )
     return context
 
 
 def send_applicant_email(application) -> bool:
-    """The applicant's quote, the same as the thank-you page."""
+    """The applicant's quote, the same as the quote page. Only if they gave an email."""
+    if not application.email:
+        return False
     context = _context(application)
     try:
         message = EmailMultiAlternatives(
             subject=(
-                "You're on the SchoolCord waitlist" if application.waitlist
-                else f"Your SchoolCord quote: {naira(application.quote_price)} a term"
+                "You're on the SchoolCord waiting list" if application.status == Status.WAITING
+                else f"Your SchoolCord quote: {naira(application.term_price)} a term"
             ),
             body=render_to_string("founding/email/quote.txt", context),
             to=[application.email],
@@ -132,17 +144,16 @@ def send_owner_email(application) -> bool:
 
 
 def application_summary(application) -> str:
+    """The Telegram line for a new application: school, tier, quote and phone."""
+    waiting = application.status == Status.WAITING
     return (
-        f"New Pioneer application{' (WAITLIST)' if application.waitlist else ''}\n"
-        f"{application.school_name} ({application.area})\n"
-        f"{application.contact_name}, {application.get_role_display()}\n"
-        f"WhatsApp {application.whatsapp} · {application.email}\n"
-        f"{application.students} students × {naira(application.average_fee)} = {naira(application.fees_per_term)} a term\n"
-        f"Tier {application.tier}: {naira(application.quote_price)} a term, slot fee {naira(application.quote_slot_fee)}\n"
-        f"Pays from: {application.paying_account_name}\n"
-        f"Setup call: {'yes' if application.can_do_setup_call else 'no'} · "
-        f"Alert email: {'yes' if application.has_alert_email_access else 'no'}\n"
-        f"Start: {application.start_term}"
+        f"New Pioneer application{' (WAITING LIST)' if waiting else ''}\n"
+        f"{application.school_name} ({application.location})\n"
+        f"Tier {application.tier}: {naira(application.term_price)} a term, slot fee {naira(application.slot_fee)}\n"
+        f"{application.contact_name} · {application.phone}"
+        f"{' · ' + application.email if application.email else ''}\n"
+        f"{application.number_of_students} students × {naira(application.average_fee_per_student)} = "
+        f"{naira(application.fees_per_term)} a term"
     )
 
 
@@ -176,9 +187,9 @@ def send_near_match(alert, candidate) -> bool:
         "Is this a slot fee?\n"
         f"Alert #{alert.pk}: {_alert_line(alert)}\n"
         f"Application: {application.school_name} ({application.contact_name})\n"
-        f"They said they'd pay from: {application.paying_account_name}\n"
-        f"Slot fee {naira(application.quote_slot_fee)} · quote expires "
-        f"{timezone.localtime(application.quote_expires_at, LAGOS):%-d %b %Y}\n"
+        f"Names tried: {' / '.join(application.payer_names)}\n"
+        f"Slot fee {naira(application.slot_fee)} · quote valid until "
+        f"{timezone.localtime(application.quote_valid_until, LAGOS):%-d %b %Y}\n"
         f"Why I'm asking: {', '.join(reasons)}"
     )
     buttons = [[
@@ -189,10 +200,17 @@ def send_near_match(alert, candidate) -> bool:
 
 
 def send_slot_paid(application, alert) -> bool:
+    """A clear match: the slot is marked paid. One tap confirms it or undoes it."""
     from .places import places_left
 
+    buttons = [[
+        {"text": "✅ Looks right", "callback_data": f"ac:{alert.pk}:{application.pk}"},
+        {"text": "↩️ Not theirs", "callback_data": f"au:{alert.pk}:{application.pk}"},
+    ]]
     return send_telegram(
         f"Slot paid: {application.school_name}\n"
         f"Alert #{alert.pk}: {_alert_line(alert)}\n"
-        f"Places left: {places_left()} of {config.TOTAL_PLACES}"
+        f"Next: approve it in the admin to create the school.\n"
+        f"Places left: {places_left()}",
+        buttons,
     )
