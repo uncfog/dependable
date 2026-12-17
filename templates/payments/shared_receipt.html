@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load money %}
 
 {% block page_subtitle %}
@@ -22,6 +23,7 @@
 {% endif %}
 
 <div class="receipt-sheet mx-auto max-w-2xl">
+  <img class="print-logo" src="{% static 'img/logo.svg' %}" alt="SchoolCord" width="150" height="32">
   <article class="card overflow-hidden">
     <header class="flex flex-wrap items-start justify-between gap-4 border-b border-ink-200 px-6 py-5">
       <div class="flex items-start gap-3">

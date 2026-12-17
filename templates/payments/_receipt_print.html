@@ -1,6 +1,7 @@
 <style>
   @media print {
-    /* Everything but the sheet goes: no sidebar, no header, no buttons. */
+    /* Everything but the sheet goes: no sidebar, no header, no buttons.
+       Black on white with no backgrounds, the logo at the top. */
     body * { visibility: hidden; }
     .receipt-sheet, .receipt-sheet * { visibility: visible; }
     .receipt-sheet {
@@ -9,14 +10,15 @@
       width: 100%;
       max-width: none;
     }
-    .receipt-sheet .card {
-      border: 1px solid #999;
-      box-shadow: none;
+    .receipt-sheet, .receipt-sheet * {
+      color: #000000 !important;
+      background: #FFFFFF !important;
+      box-shadow: none !important;
     }
-    /* Printers drop background colours by default, which would blank the
-       initial-square fallback. Force it, and the logo image with it. */
-    .receipt-sheet img,
-    .receipt-sheet [aria-hidden="true"] {
+    .receipt-sheet .card { border: 1px solid #000000; }
+    .receipt-sheet .border-b, .receipt-sheet .border-t { border-color: #000000 !important; }
+    /* The school's logo prints as it is. */
+    .receipt-sheet img {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
