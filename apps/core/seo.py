@@ -247,7 +247,7 @@ def site_origin(request=None) -> str:
 
 def social_image_url(request=None) -> str:
     """The product logo, absolute -- link previews will not follow a relative URL."""
-    return site_origin(request) + static("img/schoolcord-logo.png")
+    return site_origin(request) + static("img/logo.png")
 
 
 # ===========================================================================

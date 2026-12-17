@@ -561,7 +561,7 @@ class MailcheckCommandTests(TestCase):
         self.run_command("--to", "someone@example.com", "--welcome")
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Welcome", mail.outbox[0].subject)
-        self.assertIn("schoolcord-logo", mail.outbox[0].alternatives[0][0])
+        self.assertIn("img/logo.png", mail.outbox[0].alternatives[0][0])
         self.assertEqual(School.all_objects.count(), before)
 
     @override_settings(PUBLIC_BASE_URL="")

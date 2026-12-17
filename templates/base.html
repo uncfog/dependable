@@ -13,13 +13,13 @@
   <meta name="theme-color" content="#12203A">
 
   {% comment %}
-  SVG first: every current browser prefers it and gets a mark that stays crisp
-  at any size, including the 16px tab. `alternate icon` is what older browsers
+  SVG first: every current browser prefers it. favicon.svg is the 16px mark
+  (navy disc, cream notebook, green ribbon; no face or cord at that size). `alternate icon` is what older browsers
   fall back to, and apple-touch-icon is what iOS uses when a school pins the
   dashboard to a home screen -- which, on a phone-first roster, they do.
   {% endcomment %}
-  <link rel="icon" href="{% static 'img/schoolcord-logo.svg' %}" type="image/svg+xml">
-  <link rel="alternate icon" href="{% static 'img/schoolcord-logo.png' %}" type="image/png">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="alternate icon" href="{% static 'img/favicon.ico' %}" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">

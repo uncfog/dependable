@@ -153,7 +153,7 @@ class WelcomeEmailTests(TestCase):
         src = match.group(1)
         self.assertTrue(src.startswith("https://"), src)
         self.assertTrue(src.endswith(".png"), src)
-        self.assertIn("schoolcord-logo", src)
+        self.assertIn("img/logo.png", src)
 
     def test_no_svg_reaches_a_mail_client(self):
         self.sign_up()

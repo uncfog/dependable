@@ -1253,7 +1253,7 @@ class SystemEmailTests(UITestCase):
         src = match.group("src")
         self.assertTrue(src.startswith("http"), src)
         self.assertTrue(src.endswith(".png"), src)
-        self.assertIn("schoolcord-logo", src)
+        self.assertIn("img/logo.png", src)
 
     def test_no_svg_reaches_a_mail_client(self):
         self.assertNotIn(".svg", self.html())

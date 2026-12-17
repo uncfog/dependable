@@ -144,7 +144,7 @@ class RobotsTxtTests(TestCase):
         self.assertTrue(any(line.startswith("Disallow") for line in rule_sets[0]))
 
     def test_public_pages_are_crawlable(self):
-        for path in PUBLIC_PATHS + MACHINE_PATHS + ["/static/img/schoolcord-logo.png"]:
+        for path in PUBLIC_PATHS + MACHINE_PATHS + ["/static/img/logo.png"]:
             with self.subTest(path=path):
                 self.assertTrue(_longest_match_allows(self.rules, path))
 
@@ -255,7 +255,7 @@ class PublicPageHeadTests(TestCase):
 
     def test_link_previews_use_the_logo_at_an_absolute_url(self):
         _, head = self.head("/")
-        self.assertEqual(head.meta["og:image"], f"{ORIGIN}/static/img/schoolcord-logo.png")
+        self.assertEqual(head.meta["og:image"], f"{ORIGIN}/static/img/logo.png")
         self.assertEqual(head.meta["twitter:image"], head.meta["og:image"])
         self.assertEqual(head.meta["twitter:card"], "summary")
         self.assertEqual(head.meta["og:url"], f"{ORIGIN}/")
@@ -321,7 +321,7 @@ class StructuredDataTests(TestCase):
             self.assertEqual(node["url"], f"{ORIGIN}/")
 
     def test_the_logo_is_absolute(self):
-        logo = f"{ORIGIN}/static/img/schoolcord-logo.png"
+        logo = f"{ORIGIN}/static/img/logo.png"
         self.assertEqual(self.nodes["Organization"]["logo"]["url"], logo)
         self.assertEqual(self.nodes["SoftwareApplication"]["image"], logo)
 

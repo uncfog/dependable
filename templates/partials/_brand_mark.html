@@ -1,26 +1,18 @@
 {% load static %}{% comment %}
-SchoolCord's official logo: the product's mark, not a tenant's.
-
-Two points with one cord between them -- the school and the parent on the same
-line. Built from the brand tokens (#EEF3FB ground, #0F2A52 / #1B4680 / #2E63B0
-marks), so it sits in the palette rather than beside it.
-
-Served from static as SVG with a PNG fallback rather than inlined, because it
-is now a real asset with a filename: one file to replace when the mark is
-revised, and one cached request instead of the same markup on every page.
-
-The mark carries its own light ground, so unlike the placeholder it replaced it
-needs no dark/light variant -- it reads on the brand-900 sidebar and on the
-white auth card alike. Any `tone` passed by a caller is ignored on purpose.
+SchoolCord's own mark: the notebook in its ring (the "A: Logo sheet" board).
+Navy notebook, cream face, green cord dots and ribbon. Drawn by
+scripts/make_logo.py into static/img/.
 
 Params:
   size  Tailwind size class for the box. Default size-9.
+  tone  "light" on a navy ground (the sidebar): the mark sits on a solid
+        cream disc instead of its outlined ring.
   alt   Override the alt text. Default "" -- the mark almost always sits beside
         the wordmark, where announcing it twice helps nobody.
 {% endcomment %}
-<img src="{% static 'img/schoolcord-logo.svg' %}"
-     onerror="this.onerror=null;this.src='{% static 'img/schoolcord-logo.png' %}'"
+<img src="{% if tone == 'light' %}{% static 'img/logo-mark-cream.svg' %}{% else %}{% static 'img/logo-mark.svg' %}{% endif %}"
+     onerror="this.onerror=null;this.src='{% static 'img/logo.png' %}'"
      alt="{{ alt|default:'' }}"
-     width="112" height="112"
-     class="{{ size|default:'size-9' }} shrink-0 rounded-md"
+     width="48" height="48"
+     class="{{ size|default:'size-9' }} shrink-0 rounded-full"
      {% if not alt %}aria-hidden="true"{% endif %}>

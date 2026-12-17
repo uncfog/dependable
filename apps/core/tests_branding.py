@@ -177,12 +177,31 @@ class PasswordResetBrandingTests(TestCase):
 class ProductLogoTests(TestCase):
     """SchoolCord's own mark: the asset, and every surface it has to reach."""
 
-    SVG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "schoolcord-logo.svg"
-    PNG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "schoolcord-logo.png"
+    SVG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "logo-mark.svg"
+    PNG = pathlib.Path(settings.BASE_DIR) / "static" / "img" / "logo.png"
+    IMG = pathlib.Path(settings.BASE_DIR) / "static" / "img"
 
-    #: The brand tokens the mark is built from. Asserted so that a logo swapped
-    #: in later cannot quietly drift off the palette the rest of the UI uses.
-    BRAND_HEX = ("#EEF3FB", "#0F2A52", "#1B4680", "#2E63B0")
+    #: The brand tokens the mark is built from (static/css/tokens.css: navy,
+    #: cream, green). Asserted so that a logo swapped in later cannot quietly
+    #: drift off the palette the rest of the UI uses.
+    BRAND_HEX = ("#12203A", "#FBFAF6", "#1B6B4F")
+
+    def test_every_logo_file_is_present(self):
+        for name in ("logo.svg", "logo-cream.svg", "logo-mark.svg", "logo-mark-cream.svg",
+                     "app-icon.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png",
+                     "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.png"):
+            with self.subTest(name=name):
+                self.assertTrue((self.IMG / name).exists(), name)
+
+    def test_the_16px_mark_has_no_face_or_cord(self):
+        markup = (self.IMG / "favicon.svg").read_text(encoding="utf-8")
+        self.assertNotIn("circle cx=\"25\"", markup)       # no eyes
+        self.assertNotIn("stroke-dasharray", markup)       # no cord dots
+
+    def test_the_old_logo_files_are_gone(self):
+        for name in ("schoolcord-logo.svg", "schoolcord-logo.png", "schoolcord-mark.svg"):
+            with self.subTest(name=name):
+                self.assertFalse((self.IMG / name).exists(), name)
 
     def test_both_asset_formats_are_present(self):
         self.assertTrue(self.SVG.exists(), self.SVG)
@@ -213,9 +232,8 @@ class ProductLogoTests(TestCase):
             reverse("password_reset"),
         ):
             with self.subTest(url=url):
-                self.assertContains(
-                    self.client.get(url), "img/schoolcord-logo.svg"
-                )
+                # The tab icon on every page; the mark itself where the page has a header.
+                self.assertContains(self.client.get(url), "img/favicon.svg")
 
     def test_the_favicon_offers_svg_first_with_a_png_fallback(self):
         body = self.client.get(reverse("login")).content.decode()
@@ -226,7 +244,7 @@ class ProductLogoTests(TestCase):
 
     def test_the_png_fallback_is_wired_for_browsers_that_refuse_the_svg(self):
         body = self.client.get(reverse("login")).content.decode()
-        self.assertIn("img/schoolcord-logo.png", body)
+        self.assertIn("img/favicon.ico", body)
 
 
 class ProductLogoOnSignedInSurfacesTests(TestCase):
@@ -245,21 +263,21 @@ class ProductLogoOnSignedInSurfacesTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("core:onboarding"))
 
-        self.assertContains(response, "img/schoolcord-logo.svg")
+        self.assertContains(response, "img/logo-mark.svg")
         self.assertContains(response, f"Welcome to {PRODUCT_NAME}")
 
     def test_the_platform_dashboard_shows_it(self):
         self.client.force_login(self.platform)
         self.assertContains(
             self.client.get(reverse("core:platform_overview")),
-            "img/schoolcord-logo.svg",
+            "img/logo-mark",
         )
 
     def test_the_sidebar_carries_it_on_every_signed_in_screen(self):
         self.client.force_login(self.owner)
         self.assertContains(
             self.client.get(reverse("core:school_dashboard")),
-            "img/schoolcord-logo.svg",
+            "img/logo-mark",
         )
 
 
@@ -295,11 +313,11 @@ class PasswordResetEmailLogoTests(TestCase):
         source = match.group(1)
         # A mail client has no site to be relative to.
         self.assertTrue(source.startswith("http"), source)
-        self.assertIn("img/schoolcord-logo.png", source)
+        self.assertIn("img/logo.png", source)
 
     def test_the_logo_is_a_png_because_email_clients_do_not_render_svg(self):
         html = self.send().alternatives[0][0]
-        self.assertNotIn("schoolcord-logo.svg", html)
+        self.assertNotIn(".svg", html)
 
     def test_a_client_that_blocks_images_still_sees_the_product_name(self):
         html = self.send().alternatives[0][0]

@@ -5428,11 +5428,15 @@ h2.auth-title {
 .sc-top-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .sc-brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .sc-logo {
-  width: var(--sc-icon-btn); height: var(--sc-icon-btn); flex: 0 0 auto;
-  border-radius: 50%; background: #ffffff; display: grid; place-items: center;
+  width: 40px; height: 40px; flex: 0 0 auto; display: block; border-radius: 50%;
 }
-.sc-logo-sm { width: 40px; height: 40px; }
-.sc-wm { font-weight: 800; font-size: 24px; letter-spacing: -0.4px; }
+.sc-logo-sm { width: 26px; height: 26px; }
+/* The wordmark: Fraunces 600, a hair of negative tracking. From 24px tall up;
+   below that the mark stands alone. */
+.sc-wm {
+  font-family: var(--sc-font-display); font-weight: 600; font-size: 22px;
+  letter-spacing: -0.01em; font-synthesis-weight: none;
+}
 .sc-iconbtn, .sc-back {
   width: var(--sc-icon-btn); height: var(--sc-icon-btn); flex: 0 0 auto;
   border-radius: 50%; display: grid; place-items: center;
@@ -5707,8 +5711,8 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-stepper > i { background-color: var(--sc-line); }
 .sc-stepper > i.is-done { background-color: var(--sc-ok); }
 .sc-signup-brand { margin: 6px 0 10px; }
-.sc-signup-brand .sc-wm { font-size: 20px; }
-.sc-logo-ring { border: 1.5px solid var(--sc-line); }
+.sc-signup-brand .sc-wm { font-size: 19px; }
+.sc-logo-ring { width: 26px; height: 26px; }
 .sc-form .field-input {
   width: 100%; height: var(--sc-h-input); border-radius: var(--sc-r-input);
   background: var(--sc-surface); border: 1.5px solid var(--sc-line); color: var(--sc-ink);
