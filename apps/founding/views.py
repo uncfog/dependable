@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
-from django.http import HttpResponseRedirect
+import hmac
+import json
+import re
+
+from django.conf import settings
+from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.views import View
+from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.ratelimit import HOUR, Limit, client_ip
 
 from .forms import FoundingApplicationForm
+from .matching import resolve_near_match
 from .models import FoundingApplication
-from .notify import notify_new_application
+from .notify import notify_new_application, telegram_call
 from .places import button
 from .services import apply_quote, page_context
 
@@ -65,3 +73,41 @@ class ThanksView(View):
             "page_title": "Your SchoolCord quote",
         })
 
+
+@method_decorator(csrf_exempt, name="dispatch")
+class TelegramWebhookView(View):
+    """Your Confirm / Reject taps on a near-match message.
+
+    Accepted only with Telegram's secret-token header, and only from your chat.
+    Always answers 200 so Telegram doesn't retry; what happened goes back to you
+    in the chat.
+    """
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        secret = settings.TELEGRAM_WEBHOOK_SECRET
+        given = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not secret or not hmac.compare_digest(given, secret):
+            return HttpResponseForbidden()
+        try:
+            update = json.loads(request.body or b"{}")
+        except ValueError:
+            return JsonResponse({"ok": True})
+        query = update.get("callback_query") or {}
+        chat_id = str(((query.get("message") or {}).get("chat") or {}).get("id", ""))
+        if not query or chat_id != str(settings.TELEGRAM_CHAT_ID):
+            return JsonResponse({"ok": True})
+        match = re.fullmatch(r"f([cr]):(\d+):(\d+)", query.get("data") or "")
+        if match:
+            answer = resolve_near_match(int(match.group(2)), int(match.group(3)), confirm=match.group(1) == "c")
+        else:
+            answer = "I didn't understand that button."
+        telegram_call("answerCallbackQuery", {"callback_query_id": query.get("id"), "text": answer[:190]})
+        message = query.get("message") or {}
+        if message.get("message_id"):
+            telegram_call("editMessageText", {
+                "chat_id": chat_id, "message_id": message["message_id"],
+                "text": f"{message.get('text', '')}\n\n{answer}"[:4000],
+            })
+        return JsonResponse({"ok": True})

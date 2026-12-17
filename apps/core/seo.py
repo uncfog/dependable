@@ -159,6 +159,8 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/add-your-school/done/",
     # Join the Pioneers: each applicant's own quote.
     "/founding/thanks/",
+    # Telegram's Confirm / Reject taps: POST only, and secret.
+    "/founding/telegram/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.
