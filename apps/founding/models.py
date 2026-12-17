@@ -45,6 +45,12 @@ class Status(models.TextChoices):
     SLOT_PAID = "slot_paid", "Slot paid"
     ONBOARDED = "onboarded", "Onboarded"
     DECLINED = "declined", "Declined"
+    #: The slot fee was returned. The place goes back to the counter.
+    REFUNDED = "refunded", "Refunded"
+
+
+#: The statuses that hold one of the founding places.
+HOLDS_A_PLACE = (Status.SLOT_PAID, Status.ONBOARDED)
 
 
 class FoundingApplication(models.Model):
@@ -80,6 +86,13 @@ class FoundingApplication(models.Model):
     quote_expires_at = models.DateTimeField("quote expiry", null=True, blank=True)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW, db_index=True)
+    #: Applied when no places were left: quoted, but not asked to pay a slot fee.
+    waitlist = models.BooleanField(default=False)
+    slot_paid_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    onboarded_at = models.DateTimeField(null=True, blank=True)
+    #: Your notes, including one line per status change made from the admin.
+    admin_note = models.TextField("notes", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -88,6 +101,13 @@ class FoundingApplication(models.Model):
 
     def __str__(self) -> str:
         return f"{self.school_name} · {self.contact_name}"
+
+    def add_note(self, text: str, when=None) -> None:
+        from django.utils import timezone
+
+        when = timezone.localtime(when or timezone.now())
+        line = f"[{when:%Y-%m-%d %H:%M}] {text}".strip()
+        self.admin_note = f"{self.admin_note}\n{line}".strip()
 
     @property
     def fees_per_term(self) -> int:
@@ -98,3 +118,43 @@ class FoundingApplication(models.Model):
         if self.quote_price is None or self.quote_slot_fee is None:
             return None
         return self.quote_price - self.quote_slot_fee
+
+
+class AlertStatus(models.TextChoices):
+    NEW = "new", "Not matched yet"
+    UNREADABLE = "unreadable", "Couldn't read it"
+    MATCHED = "matched", "Matched: slot paid"
+    NEAR = "near", "Near match: waiting for you"
+    CONFIRMED = "confirmed", "Near match: you confirmed"
+    REJECTED = "rejected", "Near match: you rejected"
+    UNMATCHED = "unmatched", "No application matched"
+
+
+class BankAlert(models.Model):
+    """One credit alert, read from a forwarded bank email or pasted in the admin.
+
+    ``fingerprint`` is unique, so the same alert read twice (a second forward,
+    a re-run of the reader) is only ever counted once.
+    """
+
+    fingerprint = models.CharField(max_length=64, unique=True, editable=False)
+    raw_text = models.TextField("alert text")
+    amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    sender_name = models.CharField(max_length=200, blank=True)
+    occurred_at = models.DateTimeField("time of the payment", null=True, blank=True)
+    #: False when the alert gave a date but no time of day.
+    has_time = models.BooleanField(default=True)
+    status = models.CharField(max_length=12, choices=AlertStatus.choices, default=AlertStatus.NEW, db_index=True)
+    application = models.ForeignKey(
+        FoundingApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_alerts",
+        help_text="The application this payment was matched to.",
+    )
+    #: The best name score against the applications considered, for checking by eye.
+    best_score = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.amount or '?'} from {self.sender_name or '?'}"
