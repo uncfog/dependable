@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<form method="post">{% csrf_token %}
+  <p>{{ title }} for:</p>
+  <ul>{% for app in queryset %}<li>{{ app }} ({{ app.get_status_display }})</li>
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ app.pk }}">{% endfor %}</ul>
+  {{ form.as_p }}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="confirm" value="yes">
+  <input type="submit" value="{{ title }}">
+  <a href="." class="button cancel-link">Cancel</a>
+</form>
+{% endblock %}
