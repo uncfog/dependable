@@ -257,14 +257,84 @@ Students, and require 44px links in those lists.
 ### Installing to a phone (`apps/core/pwa.py`)
 
 `/manifest.webmanifest` and `/sw.js` let a phone add the app to its home screen. The service
-worker stores static files and `static/offline.html`, and nothing else. Pages always come
-from the network, and without one the offline page appears, so no record or payment is kept
-on a device and signing out has nothing to clear. Signed-in responses also carry
-`Cache-Control: private, no-store`. There is no offline mode for records or money.
+worker keeps the app shell: the static files (styles, scripts, fonts, logo),
+`static/offline.html`, and the offline workspace's page at `/office/`, which holds no data.
+Ordinary signed-in pages always come from the network and carry
+`Cache-Control: private, no-store`. Offline, a staff page falls back to `/office/` on a device
+that was set up for offline work, and to the offline page otherwise; parent pages
+(`/parents/`, `/parent-app/`) always get the offline page.
+
+The cache name is versioned (static file names plus the `/office/` template), and an
+activated worker deletes every other cache. A new worker waits: signed-in pages and the
+workspace show "A new version of SchoolCord is ready" with an Update button, and only that
+tap swaps it in and reloads, so nobody's half-typed form is reloaded away.
 
 `PWA_ENABLED=false` is the off switch: `/sw.js` then removes itself and its caches from
-every device on its next check. It is off by default in `dev.py`. A release changes the
-cache name, because the name comes from the versioned static file names.
+every device on its next check. It is off by default in `dev.py`.
+
+### Working offline (`apps/offline/`, `static/js/offline/`)
+
+School staff (owner, principal, bursar) can keep working with no connection.
+
+**Setting a device up.** A person signs in online once, opens `/office/` (the connection
+badge in the header links there), and sets a 4 to 6 digit PIN. The PIN is stored only as a
+PBKDF2-SHA256 hash (150,000 rounds, random 16-byte salt) in IndexedDB. Offline, the PIN
+opens the workspace. It locks after `OFFLINE_LOCK_MINUTES` of inactivity, and after
+`OFFLINE_PIN_ATTEMPTS` wrong PINs it needs an online sign-in. If the device hasn't fetched a
+fresh copy for `OFFLINE_SESSION_DAYS`, offline use stops until the person signs in again.
+Unsent changes are kept through all of these.
+
+**What is kept.** `GET /offline/api/snapshot/` (`snapshot.py`) builds the copy under the
+user's tenant scope and capabilities: students (with balances when they may see payments),
+classes, current terms, recent payments and fees by class. It never includes bank details,
+parent payment pages, staff or users. It lives in IndexedDB only (`db.js`), never in
+localStorage or a URL. The store is wiped on sign-out and when a different person or school
+signs in on the device. Signing out with unsent changes warns first.
+
+**The queue.** Each change is an action `{id (UUID), kind, created_at, user, device, data,
+status}`, where status is waiting, syncing, synced or failed. Actions are sent in order to
+`POST /offline/api/sync/` (`sync.py`, CSRF-protected): on app open, on the `online` event,
+by Background Sync from the service worker, and with Sync now. A connection error retries
+with backoff (5 s doubling to 5 min). A refused action stays in Waiting to sync with the
+server's reason and a Retry button (and Edit for a new student or class); it is never
+dropped.
+
+**On the server** every action is checked again: role (`KINDS` maps each kind to a
+capability), school and campus (tenant scope), amounts, dates, references and that the
+student exists, using the same forms and payment rules as the web pages. The UUID is the
+idempotency key (`SyncAction.client_id` is unique), so a repeat returns the first answer.
+`local:<uuid>` lets a payment refer to a student added offline earlier in the queue.
+
+| Kind | Capability | What it does |
+| --- | --- | --- |
+| `record_payment` | `record_payments` | `payments.record.RecordForm` for one child. Append-only. |
+| `add_student`, `edit_student` | `manage_students` | `StudentForm` |
+| `add_class`, `edit_class` | `manage_academics` | `ClassForm` |
+| `add_adjustment` | `manage_fees` | A discount, scholarship, waiver or charge, with its reason. |
+
+**Conflicts.** Edits are per-field last-write-wins. A field the server hasn't changed since
+the device's copy takes the offline value. If both changed, the later change wins, and a
+`SyncConflict` is recorded either way for the school to check at `/offline/conflicts/`
+(`manage_students`; the workspace shows the count). The server wins outright for a deleted
+record, a closed term (fee changes are locked) and a term change after an offline payment
+(refused, with Retry to credit the new current term).
+
+**Receipt numbers.** Offline, each device numbers receipts `T-0001` upward, clearly marked
+provisional. On sync the server saves the payment and its real `RCP-…` number comes back;
+every receipt shown or shared after that carries the final number.
+
+**Needs a connection** (disabled offline, with a message): online payments by parents,
+matching bank alerts, sending email or SMS, adding staff or changing roles.
+
+**Not built.** SchoolCord has no attendance feature, so there is nothing to take offline.
+
+**Settings.** `OFFLINE_ENABLED` (true), `OFFLINE_SESSION_DAYS` (14), `OFFLINE_LOCK_MINUTES`
+(5), `OFFLINE_PIN_ATTEMPTS` (5), `OFFLINE_RECENT_PAYMENTS` (300). The workspace also needs
+`PWA_ENABLED`.
+
+**Tests.** `apps/offline/tests.py` (the endpoint) and `e2e/test_offline.py` (network off,
+throttled, dropped mid-sync, two devices, expiry, PIN, sign-out). The browser tests need a
+file-based SQLite test database, so set `SQLITE_TEST_NAME=e2e-test.sqlite3` (CI does).
 
 ## 5. Database and multi-tenancy
 
@@ -965,6 +1035,16 @@ lives in the database on its `SchoolMessagingConfig`.
 
 The slot-fee bank account falls back to `BILLING_BANK_NAME`, `BILLING_ACCOUNT_NUMBER`
 and `BILLING_ACCOUNT_NAME` when Pioneer settings leaves it blank.
+
+### Working offline (`apps/offline/`)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OFFLINE_ENABLED` | `true` | The `/office/` workspace and its sync endpoints. Needs `PWA_ENABLED`. |
+| `OFFLINE_SESSION_DAYS` | `14` | Days a device may work without fetching a fresh copy before it must sign in again. |
+| `OFFLINE_LOCK_MINUTES` | `5` | Inactivity before the workspace asks for the PIN. |
+| `OFFLINE_PIN_ATTEMPTS` | `5` | Wrong PINs before the device needs an online sign-in. |
+| `OFFLINE_RECENT_PAYMENTS` | `300` | Recent payments kept on the device. |
 
 ### Process / platform
 

@@ -20,10 +20,19 @@ PROBE_TIMEOUT_SECONDS = 0.75
 
 
 def _sqlite(base_dir: Path) -> dict:
-    return {
+    config = {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": str(base_dir / "db.sqlite3"),
     }
+    # The browser tests (e2e/) run a live server that takes several requests at
+    # once (the offline workspace, its service worker, two devices). An in-memory
+    # test database is one connection shared by every thread, which can't take
+    # that; a file gives each thread its own connection, as Postgres does.
+    test_name = os.environ.get("SQLITE_TEST_NAME", "").strip()
+    if test_name:
+        config["TEST"] = {"NAME": test_name}
+        config["OPTIONS"] = {"timeout": 20, "transaction_mode": "IMMEDIATE"}
+    return config
 
 
 def _postgres_from_env() -> dict | None:

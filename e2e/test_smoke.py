@@ -229,11 +229,14 @@ class InstalledAppTests(BrowserTestCase):
             }"""
         )
         self.assertTrue(stored)
-        self.assertEqual([url for url in stored if not url.startswith("/static/")], [])
+        # Static files, and the offline workspace's page, which holds no data of its own.
+        self.assertEqual([url for url in stored if not url.startswith("/static/")], ["/office/"])
 
         page.context.set_offline(True)
         self.addCleanup(page.context.set_offline, False)
         page.goto(self.live_server_url + "/payments/", wait_until="domcontentloaded")
+        # Staff get the offline workspace's gate: no PIN set yet, so nothing opens.
+        page.wait_for_selector(".office-gate-title")
         self.assertIn("offline", page.locator("h1").inner_text().lower())
         self.assertNotIn("TELLER-0001", page.content())
         self.assertNotIn("Adeyemi", page.content())

@@ -57,6 +57,8 @@ jobs:
     timeout-minutes: 20
     env:
       DB_ENGINE: sqlite
+      # A file, not memory: the live server takes several requests at once.
+      SQLITE_TEST_NAME: e2e-test.sqlite3
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

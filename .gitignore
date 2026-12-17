@@ -13,3 +13,4 @@ media/
 .idea/
 .vscode/
 .DS_Store
+e2e-test.sqlite3
