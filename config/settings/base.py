@@ -99,6 +99,8 @@ INSTALLED_APPS = [
     "apps.parents",
     # The landing page's chat widget and quick poll.
     "apps.leads",
+    # Join the Pioneers: founding-school applications, quotes and slot fees.
+    "apps.founding",
     # Schools not on SchoolCord yet, so parents can find them and ask them to join.
     # Names and places only: no contact details, and no pay route.
     "apps.directory",
