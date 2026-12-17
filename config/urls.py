@@ -75,6 +75,8 @@ urlpatterns = [
     # The parent app: parents' own pages, and the school's side of it.
     # The landing page's chat and poll, and the platform owner's list of them.
     path("", include("apps.leads.urls")),
+    # Join the Pioneers: the founding-school application and its quote.
+    path("founding/", include("apps.founding.urls")),
     path("parents/", include("apps.parents.urls")),
     path("parent-app/", include("apps.parents.staff_urls")),
     # The school's own public enquiry page, at /<school-slug>/enquiry/. Before

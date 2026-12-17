@@ -78,6 +78,15 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         ),
     ),
     PublicPage(
+        url_name="founding:apply",
+        label="Join the Pioneers",
+        title=f"Join the Pioneers · {PRODUCT_NAME}",
+        description=(
+            f"Be one of the first schools on {PRODUCT_NAME}. Places are limited "
+            "because we set up each school personally. See your price straight away."
+        ),
+    ),
+    PublicPage(
         url_name="core:about",
         label="About",
         title=f"About {PRODUCT_NAME}",
@@ -148,6 +157,8 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/leads/",
     # Add your school's thank-you page; the form itself is public.
     "/add-your-school/done/",
+    # Join the Pioneers: each applicant's own quote.
+    "/founding/thanks/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.

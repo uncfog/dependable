@@ -1,0 +1,69 @@
+{% extends "sc/base.html" %}
+{% comment %}
+Join the Pioneers (apps/founding). The same sc-* page as Add your school and
+sign-up; the widgets keep StyledFormMixin's classes and `.sc-form` draws them.
+Copy and numbers come from apps/founding/config.py.
+{% endcomment %}
+{% block sc_screen %}
+<div class="sc-form">
+  <div class="sc-top">
+    {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home %}
+    {% include "sc/_chat.html" %}
+  </div>
+  <h1 class="sc-h">Join the Pioneers</h1>
+  <p class="sc-lede">Only {{ founding.total_places }} schools this term &middot; setup done for you</p>
+  <p class="sc-note">{{ founding.why_limited }} Tell us about your school and you'll see your price straight away.</p>
+  <p class="sc-note">Prefer to talk? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
+
+  {% if form.non_field_errors %}
+    <div class="sc-err" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+  {% endif %}
+
+  <form method="post" action="{% url 'founding:apply' %}" novalidate>
+    {% csrf_token %}
+    <div hidden aria-hidden="true"><label>Website {{ form.website }}</label></div>
+
+    <fieldset class="sc-card">
+      <legend class="sc-label">Your school</legend>
+      {% include "sc/_form_field.html" with field=form.school_name %}
+      {% include "sc/_form_field.html" with field=form.area %}
+      {% include "sc/_form_field.html" with field=form.students %}
+      {% include "sc/_form_field.html" with field=form.average_fee %}
+    </fieldset>
+
+    <fieldset class="sc-card">
+      <legend class="sc-label">You</legend>
+      {% include "sc/_form_field.html" with field=form.contact_name %}
+      {% include "sc/_form_field.html" with field=form.role %}
+      {% include "sc/_form_field.html" with field=form.whatsapp %}
+      {% include "sc/_form_field.html" with field=form.email %}
+    </fieldset>
+
+    <fieldset class="sc-card">
+      <legend class="sc-label">How fees work today</legend>
+      {% include "sc/_form_field.html" with field=form.parents_pay %}
+      {% include "sc/_form_field.html" with field=form.recorded_how %}
+      {% include "sc/_form_field.html" with field=form.parents_owed %}
+      {% include "sc/_form_field.html" with field=form.fees_handled_by %}
+    </fieldset>
+
+    <fieldset class="sc-card">
+      <legend class="sc-label">Getting started</legend>
+      {% include "sc/_form_field.html" with field=form.can_do_setup_call %}
+      {% include "sc/_form_field.html" with field=form.has_alert_email_access %}
+      {% include "sc/_form_field.html" with field=form.start_term %}
+      {% include "sc/_form_field.html" with field=form.paying_account_name %}
+      <label class="sc-check">
+        {{ form.slot_fee_agreed }}
+        <span>{{ form.slot_fee_agreed.label }}</span>
+      </label>
+      {% for error in form.slot_fee_agreed.errors %}<p class="sc-err" style="margin-top:0">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <div class="sc-gap"></div>
+    <button class="sc-pill sc-pill-mint" type="submit">See my price</button>
+  </form>
+  <p class="sc-note sc-center">{{ founding.refund_line }}</p>
+  <div class="sc-gap"></div>
+</div>
+{% endblock %}

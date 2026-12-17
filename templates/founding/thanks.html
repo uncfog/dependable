@@ -1,0 +1,51 @@
+{% extends "sc/base.html" %}
+{% load money %}
+{% comment %}
+The quote, straight after applying (apps/founding). Reached by the application's
+random public_id, so one applicant can't read another's.
+{% endcomment %}
+{% block sc_screen %}
+  {% include "sc/_okring.html" %}
+  <h1 class="sc-h sc-center">Your SchoolCord quote</h1>
+  <p class="sc-lede">
+    Based on {{ application.students }} students at {{ application.average_fee|naira }} a term,
+    your SCHOOLCORD price is {{ application.quote_price|naira }} a term.
+    We'll confirm this on your setup call.
+  </p>
+
+  <div class="sc-card">
+    <b>To reserve your place</b>
+    <p class="sc-note">
+      Pay the slot fee of <strong>{{ application.quote_slot_fee|naira }}</strong>.
+      This is not an extra charge. It comes off your first term.
+    </p>
+    <div class="sc-kv"><span>Setup</span><b>Free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}</b></div>
+  </div>
+
+  <div class="sc-card" role="table" aria-label="What you pay">
+    <div class="sc-kv" role="row"><span role="rowheader">First term price</span><b role="cell">{{ application.quote_price|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Less slot fee credit</span><b role="cell">&minus;{{ application.quote_slot_fee|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">First term balance</span><b role="cell">{{ application.first_term_balance|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Every term after</span><b role="cell">{{ application.quote_price|naira }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Price held for</span><b role="cell">{{ founding.price_hold_months }} months</b></div>
+  </div>
+  <p class="sc-note">{{ founding.no_vacation_charge }} After {{ founding.price_hold_months }} months, increases are capped at {{ founding.increase_cap }}% a year.</p>
+
+  <div class="sc-card">
+    <b>Pay the slot fee to</b>
+    {% if bank.complete %}
+      <div class="sc-kv"><span>Bank</span><b>{{ bank.bank_name }}</b></div>
+      <div class="sc-kv"><span>Account number</span><b class="sc-mono">{{ bank.account_number }}</b></div>
+      <div class="sc-kv"><span>Account name</span><b>{{ bank.account_name }}</b></div>
+    {% else %}
+      <p class="sc-note">We'll send you the account details on WhatsApp.</p>
+    {% endif %}
+    <p class="sc-note">Pay from the account in the name <strong>{{ application.paying_account_name }}</strong>.</p>
+    <p class="sc-note">This quote is valid until <strong>{{ application.quote_expires_at|date:"j F Y" }}</strong>.</p>
+    <p class="sc-note">{{ founding.refund_line }}</p>
+  </div>
+
+  <p class="sc-note sc-center">Questions? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
+  <p class="sc-note sc-center"><a class="sc-link" href="{% url 'core:landing' %}">Back to the home page</a></p>
+  <div class="sc-gap"></div>
+{% endblock %}
