@@ -44,6 +44,7 @@ SIGNUP = {
 }
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 @override_settings(PUBLIC_BASE_URL=SITE)
 class WelcomeEmailTests(TestCase):
     def sign_up(self, **overrides):

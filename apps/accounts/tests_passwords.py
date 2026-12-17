@@ -264,6 +264,7 @@ class GeneratorEndpointTests(TestCase):
         self.assertIn("error", response.json())
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupFormPolicyTests(TestCase):
     """The policy reaches the form a user actually meets.
 

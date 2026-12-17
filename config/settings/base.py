@@ -279,14 +279,23 @@ BILLING_ACCOUNT_NAME = os.environ.get("BILLING_ACCOUNT_NAME", "")
 BILLING_ACCOUNT_NUMBER = os.environ.get("BILLING_ACCOUNT_NUMBER", "")
 
 # --- Join the Pioneers (apps/founding) ------------------------------------
-# Every price, place count and line of copy is in apps/founding/config.py. Only
-# credentials and addresses are here. Each one left blank switches its channel
+# A new school arrives by applying (/founding/) and being approved in the admin,
+# which is the only place a school is created from an application. The old
+# self-serve signup (/signup/) creates a school and a login with no approval, so
+# it is off unless this is set; while off, /signup/ redirects to the application.
+PUBLIC_SIGNUP_ENABLED = env_bool("PUBLIC_SIGNUP_ENABLED", False)
+#
+# Prices, slot fees, places, quote validity, bank details, the WhatsApp number
+# and the Telegram chat are edited in the admin (Pricing tiers, Pioneer
+# settings); copy is in apps/founding/config.py. Only credentials and addresses
+# are here. Each one left blank switches its channel
 # off and is logged, so a fresh checkout sends nothing anywhere.
 #
 # Where new applications are emailed. Blank falls back to PLATFORM_OWNER_EMAIL.
 FOUNDING_NOTIFY_EMAIL = os.environ.get("FOUNDING_NOTIFY_EMAIL", "").strip()
 # A Telegram bot (from @BotFather) and the chat it messages you in.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+# The chat can also be set in Pioneer settings, which wins when filled in.
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 # Any long random string. Telegram sends it back with each Confirm/Reject tap,
 # so no one else can post to the webhook. Blank switches the webhook off.

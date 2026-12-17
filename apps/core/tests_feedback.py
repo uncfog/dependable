@@ -22,7 +22,7 @@ from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.roles import Role
@@ -72,6 +72,7 @@ class FeedbackTestCase(TestCase):
         cls.bursar = User.objects.filter(role=Role.BURSAR).first()
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SigningInAndOutTests(FeedbackTestCase):
     """The two actions that previously confirmed themselves with nothing."""
 
@@ -177,6 +178,7 @@ class RefusalTests(FeedbackTestCase):
         self.assertNotIn(reverse("login"), html)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupScreenTests(FeedbackTestCase):
     """Sign-up is its own screen, like Log in (16 Dec review, fix 13).
 

@@ -7,7 +7,7 @@ footer all read from one constant.
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.branding import PRODUCT_SUBHEAD, PRODUCT_TAGLINE
@@ -121,6 +121,7 @@ class PlatformDashboardLinkTests(TestCase):
         self.assertIn(f"<a {href('staff:list')}", html)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class TaglineTests(TestCase):
     OLD = "School management that starts with the fees"
 

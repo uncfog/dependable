@@ -9,7 +9,7 @@ statements the NDPA turns into obligations, not about the prose.
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.branding import PRIVACY_EMAIL, PRODUCT_NAME
@@ -80,6 +80,7 @@ class PrivacyPageTests(TestCase):
         self.assertIn(PrivacyView.POLICY_UPDATED.strftime("%B %Y"), body)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class PrivacyIsLinkedTests(TestCase):
     """Reachable without knowing the URL."""
 

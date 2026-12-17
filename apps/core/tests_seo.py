@@ -184,6 +184,7 @@ class RobotsTxtTests(TestCase):
         self.assertEqual(forgotten, [])
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 @override_settings(PUBLIC_BASE_URL=ORIGIN)
 class SitemapTests(TestCase):
     def test_it_lists_the_public_pages_on_the_canonical_domain(self):
@@ -225,6 +226,7 @@ class LlmsTxtTests(TestCase):
         self.assertIn("school's", self.body)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 @override_settings(PUBLIC_BASE_URL=ORIGIN)
 class PublicPageHeadTests(TestCase):
     def head(self, path):

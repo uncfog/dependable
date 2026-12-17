@@ -9,7 +9,7 @@ POST reopens on, and the bank account screen.
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.academics.curriculum import create_classes
@@ -22,6 +22,7 @@ from .tests_auth import signup_post
 User = get_user_model()
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupFieldTests(TestCase):
     url = reverse("core:signup")
 

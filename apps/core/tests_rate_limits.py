@@ -176,6 +176,7 @@ class PasswordResetLimitTests(RateLimitTestCase):
         self.assertEqual(len(mail.outbox), ratelimit.RESET_EMAIL.limit)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupLimitTests(RateLimitTestCase):
     def signup(self, number):
         return self.client.post(

@@ -574,6 +574,7 @@ class FontTests(BrowserTestCase):
         self.assertTrue(page.evaluate("document.fonts.check('16px \"DM Sans\"')"))
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupStepperTests(BrowserTestCase):
     def test_a_new_school_walks_the_steps_to_the_bank_and_on_to_plans(self):
         page = self.page_for(PHONE)

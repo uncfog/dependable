@@ -386,6 +386,19 @@ class SignupView(FormView):
         context["login_form"] = AuthenticationForm()
         return context
 
+    def dispatch(self, request, *args, **kwargs):
+        # Self-serve signup creates a school and a login with no approval. A new
+        # school now applies to join and is approved in the admin, so this route
+        # is closed unless PUBLIC_SIGNUP_ENABLED is set; GET and POST alike go to
+        # the application, and nothing is created.
+        from django.conf import settings
+
+        if not settings.PUBLIC_SIGNUP_ENABLED:
+            if request.user.is_authenticated:
+                return HttpResponseRedirect(home_url_for(request.user))
+            return HttpResponseRedirect(reverse("founding:apply"))
+        return super().dispatch(request, *args, **kwargs)
+
     def get(self, request, *args, **kwargs):
         if request.user.is_authenticated:
             return HttpResponseRedirect(home_url_for(request.user))

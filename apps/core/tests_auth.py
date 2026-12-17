@@ -19,7 +19,7 @@ from io import StringIO
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.academics.models import Class, Level
@@ -96,6 +96,7 @@ class PublicPagesTests(TestCase):
         self.assertNotIn('name="school_name"', html)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupTests(TestCase):
     url = reverse("core:signup")
 
@@ -431,6 +432,7 @@ class PasswordResetTests(SeededRoleTestCase):
         self.assertContains(response, "Reset your password")
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class OnboardingTests(SeededRoleTestCase):
     def test_a_brand_new_school_has_everything_still_to_do(self):
         self.client.post(reverse("core:signup"), signup_post())
@@ -527,6 +529,7 @@ class DashboardScopingTests(SeededRoleTestCase):
         self.assertNotContains(response, "Annex")
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class PlanBeforeOnboardingTests(TestCase):
     """A plan picked on the landing page rides through sign-up to Plans & billing,
     which offers the way on to onboarding until the school gets there."""

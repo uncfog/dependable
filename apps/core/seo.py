@@ -167,7 +167,7 @@ PRIVATE_PATHS: tuple[str, ...] = (
     # Add your school's thank-you page; the form itself is public.
     "/add-your-school/done/",
     # Join the Pioneers: each applicant's own quote.
-    "/founding/thanks/",
+    "/founding/quote/",
     # Telegram's Confirm / Reject taps: POST only, and secret.
     "/founding/telegram/",
     "/media/",
@@ -327,6 +327,15 @@ def structured_data(request) -> str:
 # ===========================================================================
 
 
+def listed_pages() -> list[PublicPage]:
+    """The public pages to advertise. The self-serve signup only while it is open:
+    closed, /signup/ just redirects to the Pioneer application."""
+    return [
+        page for page in PUBLIC_PAGES
+        if page.url_name != "core:signup" or settings.PUBLIC_SIGNUP_ENABLED
+    ]
+
+
 class PublicPageSitemap(Sitemap):
     """Every page in :data:`PUBLIC_PAGES`, at its canonical address.
 
@@ -336,7 +345,7 @@ class PublicPageSitemap(Sitemap):
     """
 
     def items(self):
-        return [page.url_name for page in PUBLIC_PAGES]
+        return [page.url_name for page in listed_pages()]
 
     def location(self, item):
         return reverse(item)
@@ -359,7 +368,7 @@ def robots_rules() -> list[str]:
     ``/accounts/login/`` has to be seen before ``/accounts/`` shuts it.
     """
     allows = ["/$"]  # The home page itself, not everything beneath it.
-    allows += [reverse(page.url_name) for page in PUBLIC_PAGES if reverse(page.url_name) != "/"]
+    allows += [reverse(page.url_name) for page in listed_pages() if reverse(page.url_name) != "/"]
     allows += ["/llms.txt", "/static/"]
     return [f"Allow: {path}" for path in allows] + [
         f"Disallow: {path}" for path in PRIVATE_PATHS

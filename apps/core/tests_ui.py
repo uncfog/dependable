@@ -1435,6 +1435,7 @@ class ButtonLoadingTests(TestCase):
 # ===========================================================================
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class PasswordRevealTests(UITestCase):
     JS = pathlib.Path(settings.BASE_DIR) / "static" / "js" / "password.js"
 

@@ -17,7 +17,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.branding import PRODUCT_NAME
@@ -62,6 +62,7 @@ class TemplateCommentSyntaxTests(TestCase):
         )
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class RenderedPageTests(TestCase):
     """What actually reaches the browser, on the pages a stranger can see."""
 
@@ -174,6 +175,7 @@ class PasswordResetBrandingTests(TestCase):
         self.assertIn(PRODUCT_NAME, mail.outbox[0].from_email)
 
 
+@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class ProductLogoTests(TestCase):
     """SchoolCord's own mark: the asset, and every surface it has to reach."""
 
