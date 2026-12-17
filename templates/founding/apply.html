@@ -11,7 +11,7 @@ Copy and numbers come from apps/founding/config.py.
     {% include "sc/_chat.html" %}
   </div>
   <h1 class="sc-h">Join the Pioneers</h1>
-  <p class="sc-lede">Only {{ founding.total_places }} schools this term &middot; setup done for you</p>
+  <p class="sc-lede">{{ button.line }}</p>
   <p class="sc-note">{{ founding.why_limited }} Tell us about your school and you'll see your price straight away.</p>
   <p class="sc-note">Prefer to talk? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
 
@@ -65,7 +65,7 @@ Copy and numbers come from apps/founding/config.py.
     </fieldset>
 
     <div class="sc-gap"></div>
-    <button class="sc-pill sc-pill-mint" type="submit">See my price</button>
+    <button class="sc-pill sc-pill-mint" type="submit">{% if button.waitlist %}Join the waitlist{% else %}See my price{% endif %}</button>
   </form>
   <p class="sc-note sc-center">{{ founding.refund_line }}</p>
   <div class="sc-gap"></div>

@@ -13,6 +13,12 @@ random public_id, so one applicant can't read another's.
     We'll confirm this on your setup call.
   </p>
 
+  {% if application.waitlist %}
+  <div class="sc-card">
+    <b>You're on the waitlist</b>
+    <p class="sc-note">All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
+  </div>
+  {% else %}
   <div class="sc-card">
     <b>To reserve your place</b>
     <p class="sc-note">
@@ -44,6 +50,7 @@ random public_id, so one applicant can't read another's.
     <p class="sc-note">This quote is valid until <strong>{{ application.quote_expires_at|date:"j F Y" }}</strong>.</p>
     <p class="sc-note">{{ founding.refund_line }}</p>
   </div>
+  {% endif %}
 
   <p class="sc-note sc-center">Questions? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
   <p class="sc-note sc-center"><a class="sc-link" href="{% url 'core:landing' %}">Back to the home page</a></p>

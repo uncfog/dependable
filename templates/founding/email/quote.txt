@@ -4,7 +4,9 @@ Thank you for applying to be one of {{ product_name }}'s founding schools.
 
 Based on {{ application.students }} students at {{ application.average_fee|naira }} a term, your SCHOOLCORD price is {{ application.quote_price|naira }} a term. We'll confirm this on your setup call.
 
-TO RESERVE YOUR PLACE
+{% if application.waitlist %}YOU'RE ON THE WAITLIST
+All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.
+{% else %}TO RESERVE YOUR PLACE
 Pay the slot fee of {{ application.quote_slot_fee|naira }}. This is not an extra charge. It comes off your first term.
 Setup: free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
 
@@ -24,7 +26,7 @@ Account name: {{ bank.account_name }}
 {% endif %}Pay from the account in the name {{ application.paying_account_name }}.
 This quote is valid until {{ application.quote_expires_at|date:"j F Y" }}.
 {{ founding.refund_line }}
-
+{% endif %}
 {{ founding.why_limited }}
 
 Questions? Message us on WhatsApp: {{ founding.whatsapp_display }}

@@ -12,6 +12,7 @@ from apps.core.ratelimit import HOUR, Limit, client_ip
 from .forms import FoundingApplicationForm
 from .models import FoundingApplication
 from .notify import notify_new_application
+from .places import button
 from .services import apply_quote, page_context
 
 #: Applications from one address in an hour. A school office can share an address,
@@ -26,6 +27,7 @@ class ApplyView(View):
         return render(request, self.template_name, {
             **page_context(),
             "form": form,
+            "button": button(),
             "public_preview": True,
             "page_title": "Join the Pioneers",
         }, status=status)
@@ -44,6 +46,8 @@ class ApplyView(View):
         if not form.is_valid():
             return self._render(request, form, status=400)
         application = apply_quote(form.save(commit=False))
+        # Full up: the same form puts the school on the waitlist for the next group.
+        application.waitlist = button()["waitlist"]
         application.save()
         notify_new_application(application)
         return HttpResponseRedirect(reverse("founding:thanks", args=[application.public_id]))
@@ -60,3 +64,4 @@ class ThanksView(View):
             "public_preview": True,
             "page_title": "Your SchoolCord quote",
         })
+

@@ -74,7 +74,7 @@ class ApplyPageTests(TestCase):
     def test_page_copy(self):
         response = self.client.get(self.url)
         self.assertContains(response, "Join the Pioneers")
-        self.assertContains(response, "Only 10 schools this term &middot; setup done for you")
+        self.assertContains(response, "Only 10 schools this term · setup done for you")
         self.assertContains(response, "Prefer to talk? Message us on")
         self.assertContains(response, "0813 551 3401")
         self.assertContains(response, "we set up each school personally")

@@ -95,7 +95,10 @@ def send_applicant_email(application) -> bool:
     context = _context(application)
     try:
         message = EmailMultiAlternatives(
-            subject=f"Your SchoolCord quote: {naira(application.quote_price)} a term",
+            subject=(
+                "You're on the SchoolCord waitlist" if application.waitlist
+                else f"Your SchoolCord quote: {naira(application.quote_price)} a term"
+            ),
             body=render_to_string("founding/email/quote.txt", context),
             to=[application.email],
         )
@@ -127,7 +130,7 @@ def send_owner_email(application) -> bool:
 
 def application_summary(application) -> str:
     return (
-        f"New Pioneer application\n"
+        f"New Pioneer application{' (WAITLIST)' if application.waitlist else ''}\n"
         f"{application.school_name} ({application.area})\n"
         f"{application.contact_name}, {application.get_role_display()}\n"
         f"WhatsApp {application.whatsapp} · {application.email}\n"
@@ -145,3 +148,4 @@ def notify_new_application(application) -> None:
     send_applicant_email(application)
     send_owner_email(application)
     send_telegram(application_summary(application))
+
