@@ -4,7 +4,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from .matching import mark_slot_paid, record_alert
-from .models import AlertStatus, BankAlert, FoundingApplication, Status
+from .models import AlertStatus, BankAlert, EventKind, FoundingApplication, FoundingEvent, Status
 from .places import places_left
 
 
@@ -145,3 +145,33 @@ class BankAlertAdmin(admin.ModelAdmin):
         from django.urls import reverse
 
         return redirect(reverse("admin:founding_bankalert_change", args=[obj.pk]))
+
+
+@admin.register(FoundingEvent)
+class FoundingEventAdmin(admin.ModelAdmin):
+    """Counts of form views and submissions. Filter by date to see a period."""
+
+    list_display = ("kind", "created_at")
+    list_filter = ("kind", "created_at")
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context)
+        try:
+            queryset = response.context_data["cl"].queryset
+        except (AttributeError, KeyError):
+            return response
+        views = queryset.filter(kind=EventKind.FORM_VIEW).count()
+        submits = queryset.filter(kind=EventKind.SUBMIT).count()
+        pricing = queryset.filter(kind=EventKind.PRICING_VIEW).count()
+        rate = f"{submits / views:.0%}" if views else "n/a"
+        response.context_data["subtitle"] = (
+            f"Form views: {views} · Submissions: {submits} · Conversion: {rate} · Pricing views: {pricing}"
+        )
+        return response

@@ -158,3 +158,24 @@ class BankAlert(models.Model):
 
     def __str__(self) -> str:
         return f"{self.amount or '?'} from {self.sender_name or '?'}"
+
+
+class EventKind(models.TextChoices):
+    FORM_VIEW = "form_view", "Form viewed"
+    SUBMIT = "submit", "Application submitted"
+    PRICING_VIEW = "pricing_view", "Pricing page viewed"
+
+
+class FoundingEvent(models.Model):
+    """One page view or submission, for basic counts. No IP, cookie or visitor id."""
+
+    kind = models.CharField(max_length=16, choices=EventKind.choices, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "page view or submission"
+        verbose_name_plural = "page views and submissions"
+
+    def __str__(self) -> str:
+        return self.get_kind_display()

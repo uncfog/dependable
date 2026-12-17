@@ -18,7 +18,7 @@ from apps.core.ratelimit import HOUR, Limit, client_ip
 
 from .forms import FoundingApplicationForm
 from .matching import resolve_near_match
-from .models import FoundingApplication
+from .models import EventKind, FoundingApplication, FoundingEvent
 from .notify import notify_new_application, telegram_call
 from .places import button
 from .services import apply_quote, page_context
@@ -41,6 +41,7 @@ class ApplyView(View):
         }, status=status)
 
     def get(self, request):
+        FoundingEvent.objects.create(kind=EventKind.FORM_VIEW)
         return self._render(request, FoundingApplicationForm())
 
     def post(self, request):
@@ -57,6 +58,7 @@ class ApplyView(View):
         # Full up: the same form puts the school on the waitlist for the next group.
         application.waitlist = button()["waitlist"]
         application.save()
+        FoundingEvent.objects.create(kind=EventKind.SUBMIT)
         notify_new_application(application)
         return HttpResponseRedirect(reverse("founding:thanks", args=[application.public_id]))
 
@@ -65,6 +67,7 @@ class PricingView(View):
     """The public pricing page: the tiers, the setup fee and the founding perks."""
 
     def get(self, request):
+        FoundingEvent.objects.create(kind=EventKind.PRICING_VIEW)
         return render(request, "founding/pricing.html", {
             **page_context(),
             "public_preview": True,
