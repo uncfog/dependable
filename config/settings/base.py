@@ -108,6 +108,8 @@ INSTALLED_APPS = [
     "apps.audit",
     # In-app notifications and reminders, read off the audit log. Never emailed or texted.
     "apps.notifications",
+    # Working with no connection: the /office/ workspace and its sync queue.
+    "apps.offline",
     # Authenticator codes and recovery codes for two-step sign-in.
     "django_otp",
     "django_otp.plugins.otp_totp",
@@ -380,6 +382,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 #: Setting it to false removes the service worker from every device. Off in
 #: development (see dev.py), where static files aren't versioned and would go stale.
 PWA_ENABLED = env_bool("PWA_ENABLED", default=True)
+
+# --- Working offline (apps/offline) ------------------------------------------
+# Staff keep a copy of their school on the device and work with no connection;
+# changes queue and sync when it returns. Needs PWA_ENABLED (the service worker).
+OFFLINE_ENABLED = env_bool("OFFLINE_ENABLED", default=True)
+# After this many days without signing in online, the device must sign in again.
+OFFLINE_SESSION_DAYS = int(os.environ.get("OFFLINE_SESSION_DAYS", "14"))
+# Minutes without a tap before the PIN is asked for again.
+OFFLINE_LOCK_MINUTES = int(os.environ.get("OFFLINE_LOCK_MINUTES", "5"))
+# Wrong PINs before the device must sign in online.
+OFFLINE_PIN_ATTEMPTS = int(os.environ.get("OFFLINE_PIN_ATTEMPTS", "5"))
+# How many recent payments a device keeps.
+OFFLINE_RECENT_PAYMENTS = int(os.environ.get("OFFLINE_RECENT_PAYMENTS", "300"))
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 # ---------------------------------------------------------------------------

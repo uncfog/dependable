@@ -8,6 +8,7 @@ from django.views.generic import RedirectView
 from apps.core import pwa, seo
 from apps.core.branding import PRODUCT_NAME
 from apps.founding import views as founding_views
+from apps.offline import views as offline_views
 from apps.core.views import (
     BrandedLogoutView,
     BrandedPasswordResetConfirmView,
@@ -78,6 +79,9 @@ urlpatterns = [
     path("", include("apps.leads.urls")),
     # Join the Pioneers: the founding-school application and its quote.
     path("founding/", include("apps.founding.urls")),
+    # Working offline: the workspace, its snapshot and sync calls, and conflicts.
+    path("office/", offline_views.OfficeView.as_view(), name="office"),
+    path("offline/", include("apps.offline.urls")),
     path("pricing/", founding_views.PricingView.as_view(), name="pricing"),
     path("parents/", include("apps.parents.urls")),
     path("parent-app/", include("apps.parents.staff_urls")),

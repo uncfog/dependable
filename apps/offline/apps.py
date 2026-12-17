@@ -1,0 +1,8 @@
+from django.apps import AppConfig
+
+
+class OfflineConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.offline"
+    label = "offline"
+    verbose_name = "Working offline"
