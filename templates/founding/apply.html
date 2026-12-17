@@ -24,7 +24,8 @@ Copy and numbers come from apps/founding/config.py.
     <div hidden aria-hidden="true"><label>Website {{ form.website }}</label></div>
 
     <fieldset class="sc-card">
-      <legend class="sc-label">Your school</legend>
+      <legend class="sr-only">Your school</legend>
+      <b style="font-size:19px;letter-spacing:-.3px" aria-hidden="true">Your school</b>
       {% include "sc/_form_field.html" with field=form.school_name %}
       {% include "sc/_form_field.html" with field=form.area %}
       {% include "sc/_form_field.html" with field=form.students %}
@@ -32,7 +33,8 @@ Copy and numbers come from apps/founding/config.py.
     </fieldset>
 
     <fieldset class="sc-card">
-      <legend class="sc-label">You</legend>
+      <legend class="sr-only">You</legend>
+      <b style="font-size:19px;letter-spacing:-.3px" aria-hidden="true">You</b>
       {% include "sc/_form_field.html" with field=form.contact_name %}
       {% include "sc/_form_field.html" with field=form.role %}
       {% include "sc/_form_field.html" with field=form.whatsapp %}
@@ -40,7 +42,8 @@ Copy and numbers come from apps/founding/config.py.
     </fieldset>
 
     <fieldset class="sc-card">
-      <legend class="sc-label">How fees work today</legend>
+      <legend class="sr-only">How fees work today</legend>
+      <b style="font-size:19px;letter-spacing:-.3px" aria-hidden="true">How fees work today</b>
       {% include "sc/_form_field.html" with field=form.parents_pay %}
       {% include "sc/_form_field.html" with field=form.recorded_how %}
       {% include "sc/_form_field.html" with field=form.parents_owed %}
@@ -48,7 +51,8 @@ Copy and numbers come from apps/founding/config.py.
     </fieldset>
 
     <fieldset class="sc-card">
-      <legend class="sc-label">Getting started</legend>
+      <legend class="sr-only">Getting started</legend>
+      <b style="font-size:19px;letter-spacing:-.3px" aria-hidden="true">Getting started</b>
       {% include "sc/_form_field.html" with field=form.can_do_setup_call %}
       {% include "sc/_form_field.html" with field=form.has_alert_email_access %}
       {% include "sc/_form_field.html" with field=form.start_term %}
