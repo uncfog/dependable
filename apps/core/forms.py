@@ -11,7 +11,6 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.utils.text import slugify
 
 from apps.academics.models import Level
@@ -342,47 +341,26 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
 
     # -- creation ------------------------------------------------------------
 
-    @transaction.atomic
     def save(self):
         """Create the school, its first branch and the owner, or nothing at all.
 
-        One transaction: a signup that produced a School with no owner would
-        leave a tenant nobody can sign in to, and no screen from which to fix it.
+        One transaction (see :mod:`apps.core.school_setup`): a signup that
+        produced a School with no owner would leave a tenant nobody can sign in
+        to, and no screen from which to fix it.
         """
-        from .roles import Role
+        from .school_setup import create_school_with_owner
 
-        User = get_user_model()
-
-        school = School.all_objects.create(
-            name=self.cleaned_data["school_name"],
-            contact_email=self.cleaned_data["email"],
-            town=" ".join(self.cleaned_data.get("town", "").split()),
-            student_band=self.cleaned_data.get("student_band", ""),
-        )
-        branch = Branch.all_objects.create(
-            school=school, name=self.DEFAULT_BRANCH_NAME
-        )
-        sections = self.cleaned_data.get("sections") or []
-        if sections:
-            from apps.academics.curriculum import create_classes
-
-            # One class per rung: a school that has not told us its arms gets
-            # "SSS 1", not a guess at "SSS 1 Arts" and "SSS 1 Science".
-            create_classes(school, branch, sections, streams=False)
-        owner = User.objects.create_user(
-            username=self.username(),
+        return create_school_with_owner(
+            school_name=self.cleaned_data["school_name"],
             email=self.cleaned_data["email"],
-            password=self.cleaned_data["password"],
             first_name=self.first_name,
             last_name=self.last_name,
-            role=Role.SCHOOL_OWNER,
-            school=school,
-            # Deliberately no branch: an owner sees every campus, and pinning
-            # them to the first one would narrow them the day they open a second.
-            branch=None,
-            job_title="Proprietor",
+            town=self.cleaned_data.get("town", ""),
+            student_band=self.cleaned_data.get("student_band", ""),
+            sections=self.cleaned_data.get("sections") or [],
+            password=self.cleaned_data["password"],
+            username=self.username(),
         )
-        return school, branch, owner
 
 
 class SchoolProfileForm(BankCheckMixin, StyledFormMixin, forms.ModelForm):

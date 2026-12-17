@@ -1,8 +1,12 @@
 {% autoescape off %}Hello{% if owner.get_full_name %} {{ owner.get_full_name }}{% endif %},
 
 {{ school.name }} is set up on {{ product_name }}, with {{ branch.name }} as its
-first campus. Your account works now -- there is nothing to confirm and no link
-you have to click first.
+first campus. {% if set_password_url %}Choose your password here, then sign in
+with this email address:
+
+{{ set_password_url }}
+{% else %}Your account works now -- there is nothing to confirm and no link
+you have to click first.{% endif %}
 
 Four things to do, and each one can wait until you are ready:
 {% for step in steps %}
@@ -12,7 +16,7 @@ Four things to do, and each one can wait until you are ready:
 They run in that order because each one uses what the last set up: fees are
 priced per class, and a child is enrolled into one.
 
-Pick up where you left off:
+{% if set_password_url %}Once you have a password, pick up here:{% else %}Pick up where you left off:{% endif %}
 
 {{ onboarding_url }}
 

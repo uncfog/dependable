@@ -75,7 +75,18 @@ WELCOME_STEPS: tuple[tuple[str, str], ...] = (
 )
 
 
-def send_welcome_email(school, branch, owner) -> bool:
+def _set_password_url(origin: str, user) -> str:
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    return origin + reverse("password_reset_confirm", kwargs={
+        "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+        "token": default_token_generator.make_token(user),
+    })
+
+
+def send_welcome_email(school, branch, owner, *, set_password: bool = False) -> bool:
     """Welcome a new school and point it at the setup it has left.
 
     Returns ``True`` only if a message was handed to the mail backend. Never
@@ -112,6 +123,9 @@ def send_welcome_email(school, branch, owner) -> bool:
         ],
         "site_url": origin,
         "onboarding_url": origin + reverse("core:onboarding"),
+        # An approved Pioneer has no password yet: the welcome carries the same
+        # one-time link the password-reset email would.
+        "set_password_url": _set_password_url(origin, owner) if set_password else "",
         # The shell builds the logo's absolute URL out of these, the same way the
         # password-reset mail does -- see templates/email/_base.html.
         "protocol": urlsplit(origin).scheme,

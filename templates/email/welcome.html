@@ -25,9 +25,11 @@ appear nowhere. See templates/email/_base.html.
     Hello{% if owner.get_full_name %} {{ owner.get_full_name }}{% endif %},
   </p>
   <p style="margin:0 0 14px 0;">
-    Your school account is ready and you can sign in to it now — there is nothing
+    {% if set_password_url %}Your school account is ready. Choose your password
+    with the button below, then sign in with this email address.
+    {% else %}Your school account is ready and you can sign in to it now — there is nothing
     to confirm and no link you have to click first.
-    <strong style="color:#12203A;">{{ branch.name }}</strong> is set up as your
+    {% endif %}    <strong style="color:#12203A;">{{ branch.name }}</strong> is set up as your
     first campus, and you can add more whenever you need them.
   </p>
   <p style="margin:0 0 6px 0;">
@@ -68,7 +70,11 @@ appear nowhere. See templates/email/_base.html.
 {% endblock %}
 
 {% block cta %}
-  {% include "email/_button.html" with url=onboarding_url label="Finish setting up" %}
+  {% if set_password_url %}
+    {% include "email/_button.html" with url=set_password_url label="Choose your password" %}
+  {% else %}
+    {% include "email/_button.html" with url=onboarding_url label="Finish setting up" %}
+  {% endif %}
 {% endblock %}
 
 {% block outro %}
