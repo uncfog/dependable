@@ -596,6 +596,35 @@ you hear about SchoolCord?" chips, saved as `leads.SchoolLead` (and counted in
 `HeardAbout`). Leads show on the platform's Enquiries page under "Schools to add". The
 done page offers WhatsApp, the phone and email, and "Set it up yourself" (`/signup/`).
 
+### Join the Pioneers (`apps/founding/`)
+
+The founding-school offer. Every number and line of copy (10 places, 7-day
+quotes, the five tiers with their prices and slot fees, setup fee, price hold
+and cap, refund line, WhatsApp, bank details, start terms, match thresholds)
+is in `apps/founding/config.py`; only credentials are environment variables.
+
+- `/founding/` — the application form (rate limited, honeypot). Saving it prices
+  the school (`quote.quote`: students × average term fee → tier, price, slot
+  fee), sets status *quoted* and a 7-day expiry, emails the applicant the
+  quote, and emails and Telegrams the owner. `/founding/thanks/<uuid>/` shows
+  the quote.
+- `/pricing/` — the public pricing page, from the same config. The in-app plans
+  (`apps/schools/plans.py`) are separate.
+- **Places** — `places.places_left()` is 10 minus applications that are
+  *slot paid* or *onboarded*; *refunded* frees the place. `{% founding_button %}`
+  draws the splash button and its line; at 0 it becomes "Join the waitlist" and
+  new applications are saved with `waitlist=True` (not asked to pay).
+- **Slot fees** — `manage.py founding_read_alerts` reads forwarded credit alerts
+  over IMAP (or paste one in the admin under *Bank alerts*). `alerts.py` reads
+  amount, sender and time; `matching.py` matches amount = quoted slot fee,
+  sender ≈ "name on the paying account", time inside the quote window. One clear
+  match → *slot paid*. A near match → Telegram message with Confirm / Reject,
+  answered at `/founding/telegram/` (secret-token header). Each alert is stored
+  once (unique fingerprint), so it can't be counted twice.
+- **Admin** — actions *Mark slot paid*, *Mark refunded*, *Mark onboarded*, each
+  with a dated note. *Page views and submissions* counts form views,
+  submissions and pricing views (no visitor data).
+
 ### Records import (`apps/onboarding/`)
 
 One workbook brings a school's existing records in. Any of its six sheets can be left
@@ -902,6 +931,22 @@ lives in the database on its `SchoolMessagingConfig`.
 | `MEDIA_PUBLIC_BASE_URL` | all | empty | Only for `MEDIA_PRIVATE_BUCKET=false`: the public base URL, e.g. `https://<ref>.supabase.co/storage/v1/object/public/media`. Ignored for a private bucket. Leave unset. |
 | `MEDIA_PREFIX` | all | empty | Key prefix inside the bucket, to share it with something else. Do not also put it in `MEDIA_PUBLIC_BASE_URL`. |
 
+### Join the Pioneers (`apps/founding/`)
+
+| Variable | Where | Default | What it does |
+| --- | --- | --- | --- |
+| `FOUNDING_NOTIFY_EMAIL` | all | empty | Where new applications are emailed. Blank falls back to `PLATFORM_OWNER_EMAIL`; both blank, no owner email. |
+| `TELEGRAM_BOT_TOKEN` | all | empty | Bot from @BotFather. Blank: no Telegram messages. |
+| `TELEGRAM_CHAT_ID` | all | empty | Your chat with the bot. Only taps from this chat are accepted. |
+| `TELEGRAM_WEBHOOK_SECRET` | all | empty | Long random string; Telegram sends it with each Confirm/Reject tap. Blank: the webhook refuses everything. |
+| `FOUNDING_IMAP_HOST` | all | empty | Alert mailbox server, e.g. `imap.gmail.com`. |
+| `FOUNDING_IMAP_USER` | all | empty | Alert mailbox login. |
+| `FOUNDING_IMAP_PASSWORD` | all | empty | Alert mailbox password (Gmail: an app password). |
+| `FOUNDING_IMAP_FOLDER` | all | `INBOX` | Folder the forwarded alerts land in. |
+
+The slot-fee bank account falls back to `BILLING_BANK_NAME`, `BILLING_ACCOUNT_NUMBER`
+and `BILLING_ACCOUNT_NAME` when `apps/founding/config.py` leaves it blank.
+
 ### Process / platform
 
 | Variable | Where | Default | Purpose |
@@ -1060,6 +1105,12 @@ The command must exit when done (both do). Missing runs are harmless — the
 public board computes `has_lapsed` live — but reminders will not be sent and
 expired enquiries will not be closed until the job runs. Only needed for schools
 with the admissions module on.
+
+Join the Pioneers reads bank alerts on its own cron service, the same way:
+
+- **Cron schedule**: `*/10 * * * *`
+- **Start command**: `python manage.py founding_read_alerts --settings=config.settings.prod`
+- **Variables**: the same as the web service
 
 ### Notifications: what is told at once, and the daily summary
 
