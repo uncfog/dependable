@@ -5662,6 +5662,13 @@ a.sc-row, button.sc-row { cursor: pointer; }
 }
 .show-intro body { overflow: hidden; }
 .intro:focus { outline: none; }
+/* When the welcome has shown, the intro fades away by itself and the front
+   page is there. sc.js clears .show-intro when this ends. */
+.show-intro .intro { animation: intro-out 0.5s ease 7.2s forwards; }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+/* Skip is a quiet text link: no ring for a mouse or a tap, the ring only
+   for a keyboard. */
+.intro-skip:focus:not(:focus-visible) { outline: none; }
 .intro-skip {
   position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px;
   min-height: 44px; padding: 0 16px; border: 0; background: none;
@@ -5713,11 +5720,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
   margin-top: 22px; max-width: 260px; font-family: var(--f-display); font-style: italic;
   font-size: 20px; line-height: 1.35; animation: intro-in 0.6s ease 3.4s both;
 }
-.intro-welcome { margin: 18px 0 28px; font-family: var(--f-display); font-size: 30px; font-weight: 500; }
-.intro-continue {
-  width: 260px; background: var(--c-navy); color: var(--c-cream); border: 0;
-  border-radius: var(--r-button); cursor: pointer;
-}
+.intro-welcome { margin: 18px 0 0; font-family: var(--f-display); font-size: 30px; font-weight: 500; }
 @keyframes intro-show { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes intro-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

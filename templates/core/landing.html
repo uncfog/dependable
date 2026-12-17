@@ -15,7 +15,7 @@ Light-only: the page is navy whatever the theme.
 
 The intro is CSS only. A few lines in <head> decide whether to show it: once
 per browser session (sessionStorage), never under prefers-reduced-motion, and
-never without script (then the page simply opens). Skip and Continue close it.
+never without script (then the page simply opens). It fades into the page by itself when it has played; Skip ends it early.
 {% endcomment %}
 
 {% block html_attrs %} data-theme="light" data-theme-lock{% endblock %}

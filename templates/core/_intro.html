@@ -1,10 +1,10 @@
 {% load static %}{% comment %}
 The intro ("A: Intro animation"), about six seconds, CSS only. Shown when
 <html> has .show-intro (set in landing.html's head). Three stages: the ring
-draws round the notebook and the name comes in; a fee receipt; the welcome
-with Continue. Skip is there from the first frame.
+draws round the notebook and the name comes in; a fee receipt; the welcome,
+which then fades into the front page by itself. Skip is there throughout.
 {% endcomment %}
-<div class="intro" role="dialog" aria-modal="true" aria-label="Welcome to {{ product_name }}" data-intro>
+<div class="intro" role="region" aria-label="Welcome to {{ product_name }}" data-intro>
   <button type="button" class="intro-skip" data-intro-close>Skip</button>
   <div class="intro-stage intro-s1" aria-hidden="true">
     <svg class="intro-mark" viewBox="0 0 48 48" width="96" height="96">
@@ -35,6 +35,5 @@ with Continue. Skip is there from the first frame.
   <div class="intro-stage intro-s3">
     <img src="{% static 'img/logo-mark.svg' %}" width="64" height="64" alt="">
     <p class="intro-welcome">Welcome to {{ product_name }}</p>
-    <button type="button" class="sc-pill intro-continue" data-intro-close>Continue</button>
   </div>
 </div>
