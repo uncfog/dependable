@@ -46,7 +46,9 @@ class SplashCopyTests(SplashTestCase):
     def test_three_ways_in(self):
         self.assertRegex(self.html, rf'href="{reverse("parents:find_school")}">Pay school fees</a>')
         self.assertRegex(self.html, rf'href="{reverse("login")}">Log in</a>')
-        self.assertRegex(self.html, rf'href="{reverse("leads:add_school")}">Add your school</a>')
+        self.assertRegex(self.html, rf'href="{reverse("founding:apply")}">Join the Pioneers</a>')
+        self.assertIn("Only 10 schools this term · setup done for you", self.html)
+        self.assertNotIn(">Add your school</a>", self.html)
         self.assertRegex(self.html, rf'href="{reverse("core:privacy")}">Privacy policy</a>')
 
     def test_the_chat_button_is_icon_only_with_a_label(self):
