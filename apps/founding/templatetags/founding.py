@@ -6,9 +6,12 @@ register = template.Library()
 
 
 @register.inclusion_tag("founding/_button.html")
-def founding_button(css_class="sc-pill sc-pill-glass"):
-    """The "Join the Pioneers" button, with the places line under it."""
-    return {"button": button(), "css_class": css_class}
+def founding_button(css_class="sc-pill sc-pill-glass", line_class="sc-legal"):
+    """The "Join the Pioneers" button, with the places line under it.
+
+    The defaults suit the navy splash; pale pages pass their own classes.
+    """
+    return {"button": button(), "css_class": css_class, "line_class": line_class}
 
 
 @register.simple_tag

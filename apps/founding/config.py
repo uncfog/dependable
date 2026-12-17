@@ -45,7 +45,7 @@ class Tier:
 
 
 TIERS: tuple[Tier, ...] = (
-    Tier(1, "Under ₦10M in fees a term", 30_000, 10_000),
+    Tier(1, "Under ₦10M", 30_000, 10_000),
     Tier(2, "₦10M to ₦30M", 60_000, 20_000),
     Tier(3, "₦30M to ₦80M", 120_000, 40_000),
     Tier(4, "₦80M to ₦200M", 250_000, 75_000),

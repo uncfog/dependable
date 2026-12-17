@@ -61,6 +61,17 @@ class ApplyView(View):
         return HttpResponseRedirect(reverse("founding:thanks", args=[application.public_id]))
 
 
+class PricingView(View):
+    """The public pricing page: the tiers, the setup fee and the founding perks."""
+
+    def get(self, request):
+        return render(request, "founding/pricing.html", {
+            **page_context(),
+            "public_preview": True,
+            "page_title": "Pricing",
+        })
+
+
 class ThanksView(View):
     template_name = "founding/thanks.html"
 

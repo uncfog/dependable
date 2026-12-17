@@ -87,6 +87,15 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         ),
     ),
     PublicPage(
+        url_name="pricing",
+        label="Pricing",
+        title=f"Pricing · {PRODUCT_NAME}",
+        description=(
+            f"What {PRODUCT_NAME} costs a term, by how much your school collects in "
+            "fees, and what founding schools get: free setup and a price held for a year."
+        ),
+    ),
+    PublicPage(
         url_name="core:about",
         label="About",
         title=f"About {PRODUCT_NAME}",
