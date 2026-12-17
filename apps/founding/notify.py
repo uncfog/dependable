@@ -21,11 +21,14 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.branding import branding
 from apps.core.emails import _site
 from apps.core.templatetags.money import naira
 
+from . import config
+from .alerts import LAGOS
 from .services import page_context
 
 logger = logging.getLogger(__name__)
@@ -149,3 +152,47 @@ def notify_new_application(application) -> None:
     send_owner_email(application)
     send_telegram(application_summary(application))
 
+
+# --- Slot payments ------------------------------------------------------
+
+
+def _alert_line(alert) -> str:
+    when = timezone.localtime(alert.occurred_at, LAGOS) if alert.occurred_at else None
+    stamp = when.strftime("%-d %b %Y, %H:%M") if when and alert.has_time else (when.strftime("%-d %b %Y") if when else "?")
+    return f"{naira(alert.amount)} from {alert.sender_name} on {stamp}"
+
+
+def send_near_match(alert, candidate) -> bool:
+    """Ask you whether a near-match payment is this school's slot fee."""
+    application = candidate.application
+    reasons = []
+    if candidate.score < config.CLEAR_NAME_SCORE:
+        reasons.append(f"name {round(candidate.score * 100)}% alike")
+    if candidate.late:
+        reasons.append("paid after the quote expired")
+    if not reasons:
+        reasons.append("more than one school could match")
+    text = (
+        "Is this a slot fee?\n"
+        f"Alert #{alert.pk}: {_alert_line(alert)}\n"
+        f"Application: {application.school_name} ({application.contact_name})\n"
+        f"They said they'd pay from: {application.paying_account_name}\n"
+        f"Slot fee {naira(application.quote_slot_fee)} · quote expires "
+        f"{timezone.localtime(application.quote_expires_at, LAGOS):%-d %b %Y}\n"
+        f"Why I'm asking: {', '.join(reasons)}"
+    )
+    buttons = [[
+        {"text": "✅ Confirm", "callback_data": f"fc:{alert.pk}:{application.pk}"},
+        {"text": "❌ Reject", "callback_data": f"fr:{alert.pk}:{application.pk}"},
+    ]]
+    return send_telegram(text, buttons)
+
+
+def send_slot_paid(application, alert) -> bool:
+    from .places import places_left
+
+    return send_telegram(
+        f"Slot paid: {application.school_name}\n"
+        f"Alert #{alert.pk}: {_alert_line(alert)}\n"
+        f"Places left: {places_left()} of {config.TOTAL_PLACES}"
+    )

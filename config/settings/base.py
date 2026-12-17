@@ -288,6 +288,12 @@ FOUNDING_NOTIFY_EMAIL = os.environ.get("FOUNDING_NOTIFY_EMAIL", "").strip()
 # A Telegram bot (from @BotFather) and the chat it messages you in.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+# The mailbox forwarded bank credit alerts arrive in, read by
+# `manage.py founding_read_alerts`. For Gmail use an app password.
+FOUNDING_IMAP_HOST = os.environ.get("FOUNDING_IMAP_HOST", "").strip()
+FOUNDING_IMAP_USER = os.environ.get("FOUNDING_IMAP_USER", "").strip()
+FOUNDING_IMAP_PASSWORD = os.environ.get("FOUNDING_IMAP_PASSWORD", "")
+FOUNDING_IMAP_FOLDER = os.environ.get("FOUNDING_IMAP_FOLDER", "INBOX").strip() or "INBOX"
 
 # --- Public links -------------------------------------------------------
 # Where this deployment answers from, e.g. https://app.schoolcord.com. Needed
