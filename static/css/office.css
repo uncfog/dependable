@@ -1,0 +1,219 @@
+/* ==========================================================================
+   Working offline: the connection badge and update prompt (every signed-in
+   staff page) and the offline workspace at /office/.
+   Reads the brand tokens in tokens.css; no colour is written here twice.
+   ========================================================================== */
+
+/* -- The connection badge ------------------------------------------------- */
+.net-badge {
+  display: inline-flex; align-items: center; gap: .4rem;
+  min-height: 2rem; padding: .25rem .7rem; border-radius: var(--r-round);
+  font: 600 .75rem/1 var(--f-body); letter-spacing: .01em; text-decoration: none; white-space: nowrap;
+  background: var(--c-green-tint); color: var(--c-green-2); border: 1px solid transparent;
+}
+.net-badge[hidden] { display: none; }
+.net-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; flex: none; }
+.net-badge[data-state="offline"],
+.net-badge[data-state="waiting"] { background: var(--c-soft); color: var(--c-navy); border-color: var(--c-line); }
+.net-badge[data-state="syncing"] { background: var(--c-soft); color: var(--c-navy); }
+.net-badge[data-state="syncing"] .net-dot { animation: net-pulse 1s ease-in-out infinite; }
+.net-badge[data-state="problem"] { background: var(--c-warning-tint); color: var(--c-warning); }
+.net-badge:focus-visible { outline: 2px solid var(--c-green); outline-offset: 2px; }
+@keyframes net-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .net-badge[data-state="syncing"] .net-dot { animation: none; } }
+[data-theme="dark"] .net-badge { background: var(--c-dark-green-tint); color: var(--c-dark-green); }
+[data-theme="dark"] .net-badge[data-state="offline"],
+[data-theme="dark"] .net-badge[data-state="waiting"],
+[data-theme="dark"] .net-badge[data-state="syncing"] { background: var(--c-dark-soft); color: var(--c-dark-text); border-color: var(--c-dark-line); }
+[data-theme="dark"] .net-badge[data-state="problem"] { background: var(--c-dark-warning-tint); color: var(--c-dark-warning); }
+
+/* -- "A new version is ready" --------------------------------------------- */
+.net-update {
+  position: fixed; z-index: 70; left: 50%; transform: translateX(-50%);
+  bottom: calc(5.5rem + env(safe-area-inset-bottom)); width: min(30rem, calc(100% - 2rem));
+  display: flex; align-items: center; gap: .75rem; padding: .75rem .75rem .75rem 1rem;
+  border-radius: var(--r-card); background: var(--c-navy); color: var(--c-on-navy);
+  font: 500 .875rem/1.35 var(--f-body); box-shadow: 0 10px 30px rgb(11 21 40 / .25);
+}
+.net-update[hidden] { display: none; }
+.net-update span { flex: 1; }
+.net-update-btn, .net-update-later {
+  min-height: var(--size-touch); padding: 0 1rem; border-radius: var(--r-round); border: 0;
+  font: 600 .875rem var(--f-body); cursor: pointer;
+}
+.net-update-btn { background: var(--c-green-light); color: var(--c-navy-3); }
+.net-update-later { background: transparent; color: var(--c-on-navy-muted); padding: 0 .5rem; }
+@media (min-width: 1024px) { .net-update { bottom: 1.5rem; } }
+
+/* ==========================================================================
+   The workspace
+   ========================================================================== */
+body.office {
+  margin: 0; min-height: 100vh; background: var(--c-cream); color: var(--c-navy);
+  font: 400 1rem/1.5 var(--f-body); -webkit-text-size-adjust: 100%;
+}
+.office *, .office *::before, .office *::after { box-sizing: border-box; }
+.office [hidden] { display: none !important; }
+.office button, .office input, .office select { font: inherit; }
+.office input, .office select { color: var(--c-navy); }
+
+/* -- The gate: sign in once, PIN, locked, expired ------------------------- */
+.office-gate-wrap { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+.office-gate { width: min(24rem, 100%); text-align: center; display: grid; gap: 1rem; justify-items: center;
+  padding-top: 18vh; }
+.office-gate-wrap .office-gate { padding-top: 0; }
+.office-gate-title { font: 500 1.75rem/1.2 var(--f-display); margin: 0; }
+.office-gate-text { margin: 0; color: var(--c-muted); }
+.office-gate-note { margin: 0; color: var(--c-muted); font-size: .875rem; }
+.office-gate .office-form { width: 100%; text-align: left; }
+.office-pin { letter-spacing: .5em; text-align: center; font: 500 1.5rem var(--f-label) !important; }
+
+/* -- Buttons, fields ------------------------------------------------------ */
+.office-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: var(--size-touch); padding: 0 1.1rem; border-radius: var(--r-round);
+  border: 1px solid var(--c-line); background: var(--c-white); color: var(--c-navy);
+  font-weight: 600; font-size: .9375rem; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.office-btn:hover { background: var(--c-soft); }
+.office-btn-primary { background: var(--c-navy); border-color: var(--c-navy); color: var(--c-on-navy); }
+.office-btn-primary:hover { background: var(--c-navy-2); }
+.office-btn-small { min-height: 2.25rem; padding: 0 .8rem; font-size: .8125rem; }
+.office-btn-full { width: 100%; min-height: var(--size-cta); }
+.office-btn:focus-visible, .office-input:focus-visible, .office-tab:focus-visible, .office-row:focus-visible,
+.office-link:focus-visible, .office-chip input:focus-visible + span { outline: 2px solid var(--c-green); outline-offset: 2px; }
+.office-link { background: none; border: 0; padding: 0; color: var(--c-green); text-decoration: underline; cursor: pointer; font-weight: 600; }
+[aria-disabled="true"].office-btn, a[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+
+.office-form { display: grid; gap: .9rem; }
+.office-field { display: grid; gap: .35rem; }
+.office-label { font-size: .8125rem; font-weight: 600; color: var(--c-navy); }
+.office-hint { font-size: .8125rem; color: var(--c-muted); }
+.office-input {
+  width: 100%; min-height: var(--size-field); padding: 0 .9rem; border-radius: var(--r-input);
+  border: 1px solid var(--c-faint); background: var(--c-white);
+}
+select.office-input { padding-right: 2rem; }
+.office-error { margin: 0; color: var(--c-error); font-size: .875rem; font-weight: 500; }
+.office-check { display: flex; gap: .6rem; align-items: center; min-height: var(--size-touch); }
+.office-check input { width: 1.25rem; height: 1.25rem; accent-color: var(--c-green); }
+.office-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.office-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.office-chip span {
+  display: inline-flex; align-items: center; min-height: var(--size-touch); padding: 0 1.1rem;
+  border-radius: var(--r-round); border: 1px solid var(--c-line); background: var(--c-white); cursor: pointer; font-weight: 600;
+}
+.office-chip input:checked + span { background: var(--c-navy); border-color: var(--c-navy); color: var(--c-on-navy); }
+
+/* -- The app frame -------------------------------------------------------- */
+.office-app { max-width: 46rem; margin: 0 auto; padding: 0 1rem calc(2rem + env(safe-area-inset-bottom)); }
+.office-top {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: .6rem;
+  padding: calc(.75rem + env(safe-area-inset-top)) 0 .75rem; background: var(--c-cream);
+  border-bottom: 1px solid var(--c-line-2);
+}
+.office-logo { flex: none; }
+.office-titles { flex: 1; min-width: 0; }
+.office-school { font: 500 1.125rem/1.2 var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.office-who { font-size: .8125rem; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.office-menu { position: relative; }
+.office-menu-list {
+  position: absolute; right: 0; top: calc(100% + .4rem); z-index: 30; min-width: 14rem; display: grid;
+  background: var(--c-white); border: 1px solid var(--c-line); border-radius: 14px; padding: .35rem;
+  box-shadow: 0 12px 30px rgb(11 21 40 / .14);
+}
+.office-menu-list button, .office-menu-list a {
+  min-height: var(--size-touch); padding: 0 .75rem; text-align: left; border: 0; background: none;
+  border-radius: 10px; cursor: pointer; text-decoration: none; display: flex; align-items: center; font-weight: 500;
+}
+.office-menu-list button:hover, .office-menu-list a:hover { background: var(--c-soft); }
+@media (max-width: 30rem) { .office-top [data-sync-now] { display: none; } }
+
+.office-banner {
+  margin: .75rem 0 0; padding: .8rem 1rem; border-radius: 14px; background: var(--c-navy); color: var(--c-on-navy);
+  font-weight: 500; font-size: .9375rem;
+}
+.office-banner a { color: var(--c-green-light); font-weight: 600; }
+.office-stamp { margin: .5rem 0 0; font: 400 .75rem var(--f-label); color: var(--c-muted); }
+.office-tabs {
+  display: flex; gap: .4rem; overflow-x: auto; padding: .75rem 0 .25rem; scrollbar-width: none;
+}
+.office-tab {
+  flex: none; min-height: 2.5rem; display: inline-flex; align-items: center; padding: 0 1rem;
+  border-radius: var(--r-round); border: 1px solid var(--c-line); background: var(--c-white);
+  color: var(--c-navy); text-decoration: none; font-weight: 600; font-size: .875rem;
+}
+.office-tab[aria-current="page"] { background: var(--c-navy); border-color: var(--c-navy); color: var(--c-on-navy); }
+.office-main { padding-top: .75rem; display: grid; gap: .9rem; }
+
+.office-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.office-h2 { font: 500 1.5rem/1.2 var(--f-display); margin: 0; }
+.office-h3 { font: 600 .75rem/1 var(--f-label); text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); margin: .5rem 0 0; }
+.office-empty, .office-note { margin: 0; color: var(--c-muted); font-size: .9375rem; }
+.office-note { padding: .75rem 1rem; border-radius: 14px; background: var(--c-soft); }
+.office-back { justify-self: start; background: none; border: 0; padding: .25rem 0; color: var(--c-green); font-weight: 600; cursor: pointer; min-height: var(--size-touch); }
+
+/* -- Lists and cards ------------------------------------------------------ */
+.office-list { display: grid; background: var(--c-white); border: 1px solid var(--c-line-2); border-radius: var(--r-card); overflow: hidden; }
+.office-row {
+  display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.5rem; padding: .7rem 1rem;
+  border: 0; border-top: 1px solid var(--c-line-2); background: none; text-align: left; cursor: pointer;
+}
+.office-row:first-child { border-top: 0; }
+button.office-row:hover { background: var(--c-soft); }
+.office-row-static { cursor: default; }
+.office-row-main { flex: 1; min-width: 0; display: grid; gap: .15rem; }
+.office-row-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.office-row-meta { font-size: .8125rem; color: var(--c-muted); }
+.office-row-end { display: grid; justify-items: end; gap: .25rem; flex: none; }
+.office-amount { font: 500 .9375rem var(--f-label); }
+.office-amount.is-owing { color: var(--c-error); }
+.office-tag { display: inline-block; padding: .15rem .55rem; border-radius: var(--r-round); font: 600 .6875rem/1.4 var(--f-body); white-space: nowrap; }
+.office-tag-waiting, .office-tag-syncing { background: var(--c-warning-tint); color: var(--c-warning); }
+.office-tag-synced { background: var(--c-green-tint); color: var(--c-green-2); }
+.office-tag-failed { background: var(--c-error-tint); color: var(--c-error); }
+
+.office-card { background: var(--c-white); border: 1px solid var(--c-line-2); border-radius: var(--r-card); padding: 1.1rem 1.2rem; display: grid; gap: .4rem; justify-items: start; }
+.office-card-navy { background: var(--c-navy); border-color: var(--c-navy); color: var(--c-on-navy); justify-items: stretch; }
+.office-label-light { font: 500 .75rem var(--f-label); text-transform: uppercase; letter-spacing: .08em; color: var(--c-on-navy-muted); }
+.office-big { font: 500 2rem/1.1 var(--f-display); }
+.office-row-meta-light { font-size: .875rem; color: var(--c-on-navy-copy); }
+.office-detail { margin: .25rem 0 0; display: grid; font-size: .9375rem; }
+.office-detail span { font-size: .75rem; color: var(--c-muted); }
+.office-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.office-bar { display: block; height: .4rem; border-radius: var(--r-round); background: var(--c-soft); overflow: hidden; margin-top: .25rem; }
+.office-bar span { display: block; height: 100%; background: var(--c-green); }
+.office-bar-light { background: rgb(255 255 255 / .15); }
+.office-bar-light span { background: var(--c-green-light); }
+
+/* -- Sheets --------------------------------------------------------------- */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgb(11 21 40 / .45); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: min(34rem, 100%); max-height: 92vh; overflow-y: auto; background: var(--c-cream);
+  border-radius: 24px 24px 0 0; padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); display: grid; gap: 1rem;
+}
+@media (min-width: 40rem) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 24px; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+/* -- The receipt ---------------------------------------------------------- */
+.office-receipt { background: var(--c-white); border: 1px solid var(--c-line); border-radius: var(--r-card); padding: 1.25rem; display: grid; gap: .35rem; }
+.office-receipt-school { font: 500 1.25rem var(--f-display); }
+.office-receipt-kind { font: 500 .75rem var(--f-label); text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); }
+.office-receipt-number { font: 500 1.5rem var(--f-label); }
+.office-receipt-flag { margin: 0; padding: .6rem .8rem; border-radius: 12px; background: var(--c-warning-tint); color: var(--c-warning); font-size: .875rem; font-weight: 500; }
+.office-receipt-lines { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: .5rem 0 0; }
+.office-receipt-lines dt { color: var(--c-muted); font-size: .875rem; }
+.office-receipt-lines dd { margin: 0; font-weight: 500; }
+
+.office-toast {
+  position: fixed; z-index: 60; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 2rem); padding: .8rem 1.1rem; border-radius: 14px;
+  background: var(--c-navy); color: var(--c-on-navy); font-weight: 500;
+}
+
+#print-area { display: none; }
+@media print {
+  body.office > *:not(#print-area) { display: none !important; }
+  #print-area { display: block; }
+  #print-area .office-receipt { border: 1px solid #000; }
+}

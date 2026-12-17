@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+{% comment %}
+The offline workspace's page. It holds no data whatsoever -- no name, no school,
+no figures -- so the service worker may keep it and open it with no connection.
+Everything on screen is drawn by static/js/offline/office.js from this device's
+own store (IndexedDB), and only once the person is signed in online or has
+unlocked it with their PIN. See apps/offline and docs/TECHNICAL.md.
+{% endcomment %}
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SchoolCord</title>
+  <meta name="theme-color" content="#12203A">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SchoolCord">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/office.css' %}">
+  <script src="{% static 'js/offline/db.js' %}" defer></script>
+  <script src="{% static 'js/offline/sync.js' %}" defer></script>
+  <script src="{% static 'js/offline/status.js' %}" defer></script>
+  <script src="{% static 'js/offline/office.js' %}" defer></script>
+</head>
+<body class="office" data-login-url="{% url 'login' %}" data-home-url="/"
+      data-logo="{% static 'img/logo-mark.svg' %}">
+  <div id="office" aria-live="polite">
+    <div class="office-gate">
+      <img src="{% static 'img/logo-mark.svg' %}" alt="" width="56" height="56">
+      <p class="office-gate-text">Opening SchoolCord&hellip;</p>
+      <noscript><p class="office-gate-text">SchoolCord needs JavaScript to work offline.</p></noscript>
+    </div>
+  </div>
+  <div id="print-area" aria-hidden="true"></div>
+  {% include "offline/_update_banner.html" %}
+</body>
+</html>
