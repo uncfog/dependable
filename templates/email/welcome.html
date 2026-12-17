@@ -27,7 +27,7 @@ appear nowhere. See templates/email/_base.html.
   <p style="margin:0 0 14px 0;">
     Your school account is ready and you can sign in to it now — there is nothing
     to confirm and no link you have to click first.
-    <strong style="color:#1c2432;">{{ branch.name }}</strong> is set up as your
+    <strong style="color:#12203A;">{{ branch.name }}</strong> is set up as your
     first campus, and you can add more whenever you need them.
   </p>
   <p style="margin:0 0 6px 0;">
@@ -45,17 +45,17 @@ appear nowhere. See templates/email/_base.html.
       <tr>
         <td style="vertical-align:top;padding:6px 10px 6px 0;width:26px;">
           <span style="display:inline-block;width:22px;height:22px;line-height:22px;
-                       border-radius:11px;background-color:#eef3fb;color:#1d3f79;
-                       font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+                       border-radius:11px;background-color:#F1EFE7;color:#12203A;
+                       font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                        Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;
                        text-align:center;">{{ forloop.counter }}</span>
         </td>
         <td style="vertical-align:top;padding:6px 0;
-                   font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+                   font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                    Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;
-                   color:#435065;">
-          <strong style="color:#1c2432;">{{ step.label }}</strong><br>
-          <span style="font-size:14px;color:#5a6b85;">{{ step.description }}</span>
+                   color:#566074;">
+          <strong style="color:#12203A;">{{ step.label }}</strong><br>
+          <span style="font-size:14px;color:#566074;">{{ step.description }}</span>
         </td>
       </tr>
     {% endfor %}
@@ -74,13 +74,13 @@ appear nowhere. See templates/email/_base.html.
 {% block outro %}
   <tr>
     <td style="padding:12px 28px 24px 28px;
-               font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+               font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;
-               color:#6b7891;">
+               color:#566074;">
       <p style="margin:0 0 12px 0;">
         Or sign in any time at
-        <a href="{{ site_url }}" style="color:#1d3f79;word-break:break-all;">{{ site_url }}</a>
-        with <strong style="color:#435065;">{{ owner.email }}</strong>.
+        <a href="{{ site_url }}" style="color:#12203A;word-break:break-all;">{{ site_url }}</a>
+        with <strong style="color:#566074;">{{ owner.email }}</strong>.
       </p>
       <p style="margin:0;">
         Bring the register you already keep — the roster imports from a

@@ -18,23 +18,23 @@ Pages fill `greeting`, `body` and optionally `panel`.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ school.name }}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f6f8fb;">
+<body style="margin:0;padding:0;background-color:#FBFAF6;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-         style="background-color:#f6f8fb;padding:24px 12px;">
+         style="background-color:#FBFAF6;padding:24px 12px;">
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-               style="max-width:560px;background-color:#ffffff;border:1px solid #dfe4ed;
-                      border-radius:8px;font-family:'Public Sans',Helvetica,Arial,sans-serif;
-                      color:#1c2432;">
+               style="max-width:560px;background-color:#ffffff;border:1px solid #E4E1D8;
+                      border-radius:8px;font-family:'DM Sans',Helvetica,Arial,sans-serif;
+                      color:#12203A;">
 
           <tr>
-            <td style="padding:24px 28px 8px;border-bottom:1px solid #eef1f6;">
-              <p style="margin:0;font-size:18px;font-weight:600;color:#0f2547;">
+            <td style="padding:24px 28px 8px;border-bottom:1px solid #F1EFE7;">
+              <p style="margin:0;font-size:18px;font-weight:600;color:#12203A;">
                 {{ school.name }}
               </p>
               {% if branch %}
-                <p style="margin:2px 0 16px;font-size:13px;color:#6b7891;">
+                <p style="margin:2px 0 16px;font-size:13px;color:#566074;">
                   {{ branch.name }}
                 </p>
               {% else %}
@@ -44,7 +44,7 @@ Pages fill `greeting`, `body` and optionally `panel`.
           </tr>
 
           <tr>
-            <td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#2e3849;">
+            <td style="padding:24px 28px;font-size:15px;line-height:1.6;color:#26314A;">
               <p style="margin:0 0 16px;">{% block greeting %}Dear {{ applicant.parent_name }},{% endblock %}</p>
 
               {% block body %}{% endblock %}
@@ -52,21 +52,21 @@ Pages fill `greeting`, `body` and optionally `panel`.
               {% block panel %}{% endblock %}
 
               <p style="margin:24px 0 0;">Warm regards,</p>
-              <p style="margin:2px 0 0;font-weight:600;color:#0f2547;">{{ school.name }}</p>
+              <p style="margin:2px 0 0;font-weight:600;color:#12203A;">{{ school.name }}</p>
             </td>
           </tr>
 
           {% if office_phone or office_email %}
             <tr>
-              <td style="padding:16px 28px 24px;border-top:1px solid #eef1f6;
-                         font-size:13px;color:#5a6b85;">
+              <td style="padding:16px 28px 24px;border-top:1px solid #F1EFE7;
+                         font-size:13px;color:#566074;">
                 {% if office_phone %}
                   Call <a href="tel:{{ office_phone }}"
-                          style="color:#1d3f79;">{{ office_phone }}</a>{% if office_email %} &middot; {% endif %}
+                          style="color:#12203A;">{{ office_phone }}</a>{% if office_email %} &middot; {% endif %}
                 {% endif %}
                 {% if office_email %}
                   Email <a href="mailto:{{ office_email }}"
-                           style="color:#1d3f79;">{{ office_email }}</a>
+                           style="color:#12203A;">{{ office_email }}</a>
                 {% endif %}
               </td>
             </tr>

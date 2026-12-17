@@ -96,7 +96,7 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute('content', getComputedStyle(root)
-        .getPropertyValue('--color-panel').trim() || '#0f2547');
+        .getPropertyValue('--color-panel').trim() || '#12203A');
     }
 
     syncToggles(theme);

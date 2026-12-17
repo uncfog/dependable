@@ -11,11 +11,11 @@ from . import billing, teardown
 from .models import Branch, PlanOrder, PlanPrice, PlanPriceChange, School, SchoolModule, SchoolStatus
 
 _STATUS_COLOURS = {
-    SchoolStatus.ACTIVE: "#0f7a52",
-    SchoolStatus.TRIALING: "#1d3f79",
-    SchoolStatus.PAST_DUE: "#a86a09",
-    SchoolStatus.SUSPENDED: "#b32424",
-    SchoolStatus.CANCELLED: "#5a6b85",
+    SchoolStatus.ACTIVE: "#1B6B4F",
+    SchoolStatus.TRIALING: "#12203A",
+    SchoolStatus.PAST_DUE: "#8A5A00",
+    SchoolStatus.SUSPENDED: "#B42318",
+    SchoolStatus.CANCELLED: "#566074",
 }
 
 
@@ -55,8 +55,8 @@ class SchoolAdmin(TenantScopedAdminMixin):
         return format_html(
             '<span style="background:{}1a;color:{};padding:2px 8px;'
             'border-radius:8px;font-weight:600;font-size:12px">{}</span>',
-            _STATUS_COLOURS.get(obj.status, "#5a6b85"),
-            _STATUS_COLOURS.get(obj.status, "#5a6b85"),
+            _STATUS_COLOURS.get(obj.status, "#566074"),
+            _STATUS_COLOURS.get(obj.status, "#566074"),
             obj.get_status_display(),
         )
 

@@ -15,7 +15,7 @@ How a transfer ended, for each person it concerns. `outcome` is one of:
   {% if outcome == "received" %}
     <p style="margin:0 0 14px 0;">Hello{% if person.get_full_name %} {{ person.get_full_name }}{% endif %},</p>
     <p style="margin:0 0 14px 0;">
-      You are now the owner of <strong style="color:#1c2432;">{{ school.name }}</strong>.
+      You are now the owner of <strong style="color:#12203A;">{{ school.name }}</strong>.
       Everything the school had is there, unchanged: its campuses, students, payments,
       plan and history. Sign in with {{ person.email }}.
     </p>
@@ -23,19 +23,19 @@ How a transfer ended, for each person it concerns. `outcome` is one of:
     <p style="margin:0 0 14px 0;">Hello{% if person.get_full_name %} {{ person.get_full_name }}{% endif %},</p>
     <p style="margin:0 0 14px 0;">
       {{ transfer.to_name }} ({{ transfer.to_email }}) accepted and now owns
-      <strong style="color:#1c2432;">{{ school.name }}</strong>.
+      <strong style="color:#12203A;">{{ school.name }}</strong>.
       {% if transfer.afterwards == "stay_principal" %}You are principal of {{ transfer.stay_branch.name }} and can sign in as before.{% else %}Your account has been switched off. Nothing you recorded has been deleted.{% endif %}
     </p>
   {% else %}
     <p style="margin:0 0 14px 0;">
       {{ transfer.to_name }} ({{ transfer.to_email }}) declined to take over
-      <strong style="color:#1c2432;">{{ school.name }}</strong>. Nothing has changed: you
+      <strong style="color:#12203A;">{{ school.name }}</strong>. Nothing has changed: you
       are still the owner. You can start a new transfer from Account settings.
     </p>
   {% endif %}
   <p style="margin:0 0 14px 0;">
     Not what you expected? Write to
-    <a href="mailto:{{ contact_email }}" style="color:#1d3f79;">{{ contact_email }}</a>.
+    <a href="mailto:{{ contact_email }}" style="color:#12203A;">{{ contact_email }}</a>.
   </p>
 {% endblock %}
 

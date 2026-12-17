@@ -1260,8 +1260,8 @@ class SystemEmailTests(UITestCase):
 
     def test_it_carries_the_brand(self):
         html = self.html()
-        self.assertIn("#0f2547", html)   # the header band
-        self.assertIn("#1d3f79", html)   # the button
+        self.assertIn("background-color:#12203A;padding", html)   # the navy header band
+        self.assertIn("color:#FBFAF6;text-decoration:none", html)   # cream on the navy button
         self.assertIn("SchoolCord", html)
 
     def test_a_blocked_image_still_leaves_the_brand_on_the_page(self):

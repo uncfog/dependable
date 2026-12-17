@@ -6,36 +6,36 @@
   <p style="margin:0 0 14px 0;">Hello {{ application.contact_name }},</p>
   <p style="margin:0 0 14px 0;">
     Based on {{ application.students }} students at {{ application.average_fee|naira }} a term,
-    your SCHOOLCORD price is <strong style="color:#1c2432;">{{ application.quote_price|naira }} a term</strong>.
+    your SCHOOLCORD price is <strong style="color:#12203A;">{{ application.quote_price|naira }} a term</strong>.
     We'll confirm this on your setup call.
   </p>
   {% if application.waitlist %}
-  <p style="margin:0 0 14px 0;"><strong style="color:#1c2432;">You're on the waitlist.</strong>
+  <p style="margin:0 0 14px 0;"><strong style="color:#12203A;">You're on the waitlist.</strong>
     All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
   {% else %}
   <p style="margin:0 0 14px 0;">
-    <strong style="color:#1c2432;">To reserve your place,</strong> pay the slot fee of
-    <strong style="color:#1c2432;">{{ application.quote_slot_fee|naira }}</strong>.
+    <strong style="color:#12203A;">To reserve your place,</strong> pay the slot fee of
+    <strong style="color:#12203A;">{{ application.quote_slot_fee|naira }}</strong>.
     This is not an extra charge. It comes off your first term.
     Setup is free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
   </p>
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 14px 0;border-collapse:collapse;">
-    <tr><td style="padding:6px 0;border-bottom:1px solid #e6ebf3;">First term price</td><td align="right" style="padding:6px 0;border-bottom:1px solid #e6ebf3;">{{ application.quote_price|naira }}</td></tr>
-    <tr><td style="padding:6px 0;border-bottom:1px solid #e6ebf3;">Less slot fee credit</td><td align="right" style="padding:6px 0;border-bottom:1px solid #e6ebf3;">&minus;{{ application.quote_slot_fee|naira }}</td></tr>
-    <tr><td style="padding:6px 0;border-bottom:1px solid #e6ebf3;"><strong>First term balance</strong></td><td align="right" style="padding:6px 0;border-bottom:1px solid #e6ebf3;"><strong>{{ application.first_term_balance|naira }}</strong></td></tr>
-    <tr><td style="padding:6px 0;border-bottom:1px solid #e6ebf3;">Every term after</td><td align="right" style="padding:6px 0;border-bottom:1px solid #e6ebf3;">{{ application.quote_price|naira }}</td></tr>
+    <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">First term price</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">{{ application.quote_price|naira }}</td></tr>
+    <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">Less slot fee credit</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">&minus;{{ application.quote_slot_fee|naira }}</td></tr>
+    <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;"><strong>First term balance</strong></td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;"><strong>{{ application.first_term_balance|naira }}</strong></td></tr>
+    <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">Every term after</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">{{ application.quote_price|naira }}</td></tr>
     <tr><td style="padding:6px 0;">Price held for</td><td align="right" style="padding:6px 0;">{{ founding.price_hold_months }} months</td></tr>
   </table>
-  <p style="margin:0 0 14px 0;font-size:14px;color:#6b7891;">{{ founding.no_vacation_charge }} After {{ founding.price_hold_months }} months, increases are capped at {{ founding.increase_cap }}% a year.</p>
-  <p style="margin:0 0 6px 0;"><strong style="color:#1c2432;">Pay the slot fee to</strong></p>
+  <p style="margin:0 0 14px 0;font-size:14px;color:#566074;">{{ founding.no_vacation_charge }} After {{ founding.price_hold_months }} months, increases are capped at {{ founding.increase_cap }}% a year.</p>
+  <p style="margin:0 0 6px 0;"><strong style="color:#12203A;">Pay the slot fee to</strong></p>
   {% if bank.complete %}
-  <p style="margin:0 0 14px 0;">{{ bank.bank_name }}<br>Account number: <strong style="color:#1c2432;">{{ bank.account_number }}</strong><br>Account name: {{ bank.account_name }}</p>
+  <p style="margin:0 0 14px 0;">{{ bank.bank_name }}<br>Account number: <strong style="color:#12203A;">{{ bank.account_number }}</strong><br>Account name: {{ bank.account_name }}</p>
   {% else %}
   <p style="margin:0 0 14px 0;">We'll send you the account details on WhatsApp.</p>
   {% endif %}
-  <p style="margin:0 0 14px 0;">Pay from the account in the name <strong style="color:#1c2432;">{{ application.paying_account_name }}</strong>.
-    This quote is valid until <strong style="color:#1c2432;">{{ application.quote_expires_at|date:"j F Y" }}</strong>.</p>
+  <p style="margin:0 0 14px 0;">Pay from the account in the name <strong style="color:#12203A;">{{ application.paying_account_name }}</strong>.
+    This quote is valid until <strong style="color:#12203A;">{{ application.quote_expires_at|date:"j F Y" }}</strong>.</p>
   <p style="margin:0 0 14px 0;">{{ founding.refund_line }}</p>
   {% endif %}
-  <p style="margin:0;">{{ founding.why_limited }} Questions? Message us on WhatsApp: <a href="{{ founding.whatsapp_url }}" style="color:#1d3f79;">{{ founding.whatsapp_display }}</a>.</p>
+  <p style="margin:0;">{{ founding.why_limited }} Questions? Message us on WhatsApp: <a href="{{ founding.whatsapp_url }}" style="color:#12203A;">{{ founding.whatsapp_display }}</a>.</p>
 {% endblock %}

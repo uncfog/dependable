@@ -258,7 +258,7 @@
     var tour = factory({
       steps: steps,
       animate: !still,
-      overlayColor: '#0f2547',
+      overlayColor: '#12203A',
       overlayOpacity: 0.62,
       smoothScroll: !still,
       allowClose: true,

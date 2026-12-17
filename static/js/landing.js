@@ -15,9 +15,9 @@
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // The logo's navy and blues, with a little of the lime the buttons use.
-const WASH = ["#2E63B0", "#1B4680", "#5F7A14", "#081A38"];
-const STRETCH = ["#081A38", "#0F2A52", "#1B4680", "#2E63B0", "#5886CB",
-                 "#B8CDEC", "#EEF3FB", "#D2F04E", "#A8C23A"];
+const WASH = ["#1B6B4F", "#1B2D4F", "#1B6B4F", "#0B1528"];
+const STRETCH = ["#0B1528", "#12203A", "#1B2D4F", "#1B6B4F", "#9FE0C2",
+                 "#D9D5CA", "#F1EFE7", "#9FE0C2", "#1B6B4F"];
 
 function attempt(name, start) {
   try {
@@ -107,7 +107,7 @@ export function start(engines) {
       typewriter.replaceChildren();
       typewriter.classList.add("sc-typewriter-live");
       return engines.typewriter.createTypewriter(typewriter, {
-        text, color: "#2E63B0", speed: 16, columns: 30, hold: 3200,
+        text, color: "#1B6B4F", speed: 16, columns: 30, hold: 3200,
         label: "SchoolCord", sound: false,
       });
     });
@@ -116,7 +116,7 @@ export function start(engines) {
   const iso = document.querySelector("[data-sc-iso]");
   if (iso && engines.isoLattice) {
     attempt("isometric figure", () => engines.isoLattice.createIsoLattice(iso, {
-      shapes: ["steps", "pillars", "cube"], interval: 4, color: "#D2F04E",
+      shapes: ["steps", "pillars", "cube"], interval: 4, color: "#9FE0C2",
       glow: 0.55, size: 0.62, theme: "dark",
     }));
   }
@@ -124,7 +124,7 @@ export function start(engines) {
   const orb = document.querySelector("[data-sc-orb]");
   if (orb && engines.liveOrb) {
     attempt("orb", () => engines.liveOrb.createLiveOrb(orb, {
-      variant: "custom", color: "#D2F04E", eyeColor: "#0F2A52", theme: "dark",
+      variant: "custom", color: "#9FE0C2", eyeColor: "#12203A", theme: "dark",
     }));
   }
 

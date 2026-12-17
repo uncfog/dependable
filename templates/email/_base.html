@@ -14,8 +14,10 @@ Written like email, not like the rest of the app:
   * every style inline. Mail clients strip <style> blocks and class attributes, so
     the design tokens are reproduced here as literal hex -- the same trade the
     admin skin makes, for the same reason: there is no stylesheet to read from;
-  * no web font. `Public Sans` is named first for the handful of clients that have
-    it locally, then the stack falls back to what the machine has;
+  * no web font. `Fraunces` (headings, the wordmark) and `DM Sans` (text) are
+    named first for the clients that have them, then the stacks fall back to
+    Georgia and the system sans. The colours are the tokens in
+    static/css/tokens.css, written out;
   * `width` attributes *and* inline widths on the images, because Outlook reads the
     attribute and ignores the style.
 
@@ -59,7 +61,7 @@ as `extra_email_context`.
   <meta name="supported-color-schemes" content="light">
   <title>{% block subject %}{{ product_name }}{% endblock %}</title>
 </head>
-<body style="margin:0;padding:0;width:100%;background-color:#f6f8fb;
+<body style="margin:0;padding:0;width:100%;background-color:#FBFAF6;
              -webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
 
   {% comment %}
@@ -74,14 +76,14 @@ as `extra_email_context`.
   </div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-         style="background-color:#f6f8fb;">
+         style="background-color:#FBFAF6;">
     <tr>
       <td align="center" style="padding:24px 12px;">
 
         <table role="presentation" width="560" cellpadding="0" cellspacing="0"
                border="0"
                style="width:100%;max-width:560px;background-color:#ffffff;
-                      border:1px solid #dfe4ed;border-radius:12px;
+                      border:1px solid #E4E1D8;border-radius:20px;
                       overflow:hidden;">
 
           {% comment %}
@@ -92,7 +94,7 @@ as `extra_email_context`.
           differs from the design is worse than the design's own solid.
           {% endcomment %}
           <tr>
-            <td style="background-color:#0f2547;padding:20px 28px;">
+            <td style="background-color:#12203A;padding:20px 28px;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;padding-right:12px;">
@@ -101,13 +103,12 @@ as `extra_email_context`.
                          alt="{{ product_name }}"
                          style="display:block;border:0;outline:none;
                                 text-decoration:none;width:36px;height:36px;
-                                border-radius:8px;">
+                                border-radius:18px;">
                   </td>
                   <td style="vertical-align:middle;">
-                    <span style="font-family:'Public Sans',-apple-system,'Segoe UI',
-                                 Roboto,Helvetica,Arial,sans-serif;font-size:17px;
-                                 font-weight:700;letter-spacing:0.02em;
-                                 color:#ffffff;">{{ product_name }}</span>
+                    <span style="font-family:'Fraunces',Georgia,'Times New Roman',serif;
+                                 font-size:20px;font-weight:600;letter-spacing:-0.01em;
+                                 color:#FBFAF6;">{{ product_name }}</span>
                   </td>
                 </tr>
               </table>
@@ -116,13 +117,13 @@ as `extra_email_context`.
 
           <tr>
             <td style="padding:28px 28px 8px 28px;
-                       font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+                       font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                        Helvetica,Arial,sans-serif;">
-              <h1 style="margin:0 0 14px 0;font-size:20px;line-height:28px;
-                         font-weight:600;color:#0f2547;">
+              <h1 style="margin:0 0 14px 0;font-family:'Fraunces',Georgia,'Times New Roman',serif;
+                         font-size:24px;line-height:30px;font-weight:500;color:#12203A;">
                 {% block heading %}{% endblock %}
               </h1>
-              <div style="font-size:16px;line-height:25px;color:#435065;">
+              <div style="font-size:16px;line-height:25px;color:#566074;">
                 {% block body %}{% endblock %}
               </div>
             </td>
@@ -138,18 +139,18 @@ as `extra_email_context`.
           message people distrust.
           {% endcomment %}
           <tr>
-            <td style="padding:18px 28px 22px 28px;border-top:1px solid #eef1f6;
-                       background-color:#f6f8fb;
-                       font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+            <td style="padding:18px 28px 22px 28px;border-top:1px solid #F1EFE7;
+                       background-color:#FBFAF6;
+                       font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                        Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;
-                       color:#5a6b85;">
-              <strong style="color:#0f2547;">{{ product_name }}</strong>
+                       color:#566074;">
+              <strong style="color:#12203A;">{{ product_name }}</strong>
               &nbsp;&middot;&nbsp;{{ product_tagline }}<br>
               Questions? Write to
               <a href="mailto:{{ contact_email }}"
-                 style="color:#1d3f79;text-decoration:underline;">{{ contact_email }}</a>.
+                 style="color:#12203A;text-decoration:underline;">{{ contact_email }}</a>.
               <br>
-              <span style="color:#94a0b5;">
+              <span style="color:#8A91A2;">
                 This message was sent to you because somebody asked for it from a
                 {{ product_name }} account. We never ask for your password by email.
               </span>
@@ -159,9 +160,9 @@ as `extra_email_context`.
         </table>
 
         <div style="max-width:560px;margin:14px auto 0;
-                    font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+                    font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                     Helvetica,Arial,sans-serif;font-size:12px;line-height:19px;
-                    color:#94a0b5;text-align:center;">
+                    color:#8A91A2;text-align:center;">
           &copy; {% now "Y" %} {{ product_name }}
         </div>
 

@@ -10,27 +10,27 @@
 
 {% block panel %}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-         style="background-color:#f6f8fb;border:1px solid #dfe4ed;border-radius:6px;
+         style="background-color:#FBFAF6;border:1px solid #E4E1D8;border-radius:6px;
                 margin:8px 0 16px;">
     <tr>
       <td style="padding:16px 18px;">
         <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:.05em;
-                  text-transform:uppercase;color:#6b7891;">Your reference</p>
-        <p style="margin:4px 0 0;font-family:'IBM Plex Mono',Consolas,monospace;
-                  font-size:20px;font-weight:600;color:#0f2547;">{{ reference }}</p>
-        <p style="margin:6px 0 0;font-size:13px;color:#5a6b85;">
+                  text-transform:uppercase;color:#566074;">Your reference</p>
+        <p style="margin:4px 0 0;font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+                  font-size:20px;font-weight:600;color:#12203A;">{{ reference }}</p>
+        <p style="margin:6px 0 0;font-size:13px;color:#566074;">
           Quote this if you call or visit us.
         </p>
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-               style="margin-top:14px;font-size:13px;color:#435065;">
+               style="margin-top:14px;font-size:13px;color:#566074;">
           <tr>
-            <td style="padding:2px 0;color:#6b7891;">Child</td>
-            <td style="padding:2px 0;text-align:right;color:#1c2432;">{{ child }}</td>
+            <td style="padding:2px 0;color:#566074;">Child</td>
+            <td style="padding:2px 0;text-align:right;color:#12203A;">{{ child }}</td>
           </tr>
           <tr>
-            <td style="padding:2px 0;color:#6b7891;">Applying for</td>
-            <td style="padding:2px 0;text-align:right;color:#1c2432;">{{ applying_for }}</td>
+            <td style="padding:2px 0;color:#566074;">Applying for</td>
+            <td style="padding:2px 0;text-align:right;color:#12203A;">{{ applying_for }}</td>
           </tr>
         </table>
       </td>
@@ -38,7 +38,7 @@
   </table>
 
   {% if expires_on %}
-    <p style="margin:0 0 16px;font-size:14px;color:#5a6b85;">
+    <p style="margin:0 0 16px;font-size:14px;color:#566074;">
       This enquiry is held until <strong>{{ expires_on|date:"j F Y" }}</strong>.
       After that we would need you to enquire again.
     </p>

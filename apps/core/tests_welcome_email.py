@@ -162,7 +162,7 @@ class WelcomeEmailTests(TestCase):
     def test_it_is_on_the_same_shell_as_the_reset_email(self):
         self.sign_up()
         html = self.html()
-        self.assertIn("#0f2547", html)          # the header band
+        self.assertIn("#12203A", html)          # the navy header band
         self.assertIn("max-width:560px", html)  # the mobile column
         self.assertIn(PRODUCT_NAME, html)
         self.assertNotIn("display:flex", html)

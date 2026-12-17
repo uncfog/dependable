@@ -15,8 +15,8 @@ The button is the only way to accept, and works once.
   <p style="margin:0 0 14px 0;">Hello {{ transfer.to_name }},</p>
   <p style="margin:0 0 14px 0;">
     {% if transfer.started_by %}{{ transfer.started_by.get_full_name|default:transfer.started_by.username }}, the owner of
-    <strong style="color:#1c2432;">{{ school.name }}</strong>, has asked you{% else %}The {{ product_name }} team has asked you,
-    on behalf of <strong style="color:#1c2432;">{{ school.name }}</strong>,{% endif %}
+    <strong style="color:#12203A;">{{ school.name }}</strong>, has asked you{% else %}The {{ product_name }} team has asked you,
+    on behalf of <strong style="color:#12203A;">{{ school.name }}</strong>,{% endif %}
     to become the school's owner on {{ product_name }}.
   </p>
   <p style="margin:0 0 14px 0;">
@@ -25,7 +25,7 @@ The button is the only way to accept, and works once.
   </p>
   <p style="margin:0 0 14px 0;">
     Nothing changes until you accept. The link works once, until
-    <strong style="color:#1c2432;">{{ expires_at|date:"j F Y" }} at {{ expires_at|date:"g:i A" }}</strong>.
+    <strong style="color:#12203A;">{{ expires_at|date:"j F Y" }} at {{ expires_at|date:"g:i A" }}</strong>.
   </p>
 {% endblock %}
 
@@ -36,12 +36,12 @@ The button is the only way to accept, and works once.
 {% block outro %}
   <tr>
     <td style="padding:12px 28px 24px 28px;
-               font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+               font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                Helvetica,Arial,sans-serif;font-size:13px;line-height:21px;
-               color:#6b7891;">
+               color:#566074;">
       <p style="margin:0;">
         Not expecting this? You can ignore it, or open the link and choose Decline.
-        Questions: <a href="mailto:{{ contact_email }}" style="color:#1d3f79;">{{ contact_email }}</a>.
+        Questions: <a href="mailto:{{ contact_email }}" style="color:#12203A;">{{ contact_email }}</a>.
       </p>
     </td>
   </tr>

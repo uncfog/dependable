@@ -28,6 +28,9 @@ the only signal.
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
+
+from django.conf import settings
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT, TA_RIGHT
@@ -35,6 +38,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
+    Image,
     Flowable,
     KeepTogether,
     Paragraph,
@@ -49,27 +53,28 @@ from apps.core.branding import PRODUCT_NAME
 from .structure import RIGHT
 
 # ---------------------------------------------------------------------------
-# The palette, from assets/app.css (@theme, light values)
+# The palette, from static/css/tokens.css (light values). A PDF cannot read
+# CSS variables, so the tokens are written out here.
 # ---------------------------------------------------------------------------
 
-BRAND_900 = colors.HexColor("#0f2547")
-BRAND_700 = colors.HexColor("#1d3f79")
-BRAND_500 = colors.HexColor("#3566b3")
-BRAND_50 = colors.HexColor("#eef3fb")
-INK_900 = colors.HexColor("#1c2432")
-INK_700 = colors.HexColor("#435065")
-INK_500 = colors.HexColor("#626e88")
-INK_400 = colors.HexColor("#8290a8")
-INK_200 = colors.HexColor("#dfe4ed")
-INK_100 = colors.HexColor("#eef1f6")
+BRAND_900 = colors.HexColor("#12203A")
+BRAND_700 = colors.HexColor("#12203A")
+BRAND_500 = colors.HexColor("#1B6B4F")
+BRAND_50 = colors.HexColor("#F1EFE7")
+INK_900 = colors.HexColor("#12203A")
+INK_700 = colors.HexColor("#566074")
+INK_500 = colors.HexColor("#566074")
+INK_400 = colors.HexColor("#8A91A2")
+INK_200 = colors.HexColor("#E4E1D8")
+INK_100 = colors.HexColor("#F1EFE7")
 
 #: The four payment states, plus the two extra keys the collection chart uses.
 #: Same tokens, same meanings, same colours as the screens.
 STATE_COLOURS = {
-    "paid": colors.HexColor("#0f7a52"),
-    "partial": colors.HexColor("#a86a09"),
-    "unpaid": colors.HexColor("#5a6b85"),
-    "overdue": colors.HexColor("#b32424"),
+    "paid": colors.HexColor("#1B6B4F"),
+    "partial": colors.HexColor("#8A5A00"),
+    "unpaid": colors.HexColor("#566074"),
+    "overdue": colors.HexColor("#B42318"),
     "brand": BRAND_500,
     # "Still to come" is the empty part of a track, so it is the track's colour.
     "still": INK_200,
@@ -95,11 +100,15 @@ def _style(name: str, **kwargs) -> ParagraphStyle:
     return ParagraphStyle(name, **base)
 
 
-TITLE = _style("title", fontName="Helvetica-Bold", fontSize=19, leading=23,
+#: Headings in a serif, standing in for Fraunces (a PDF here embeds no web
+#: font); everything else in Helvetica, standing in for DM Sans.
+TITLE = _style("title", fontName="Times-Roman", fontSize=22, leading=26,
                textColor=BRAND_900)
+WORDMARK = _style("wordmark", fontName="Times-Bold", fontSize=13, leading=16,
+                  textColor=BRAND_900)
 SUBTITLE = _style("subtitle", fontSize=10.5, leading=14, textColor=INK_700)
 META = _style("meta", fontSize=8, leading=11, textColor=INK_500)
-SECTION = _style("section", fontName="Helvetica-Bold", fontSize=11.5, leading=15,
+SECTION = _style("section", fontName="Times-Bold", fontSize=12.5, leading=16,
                  textColor=BRAND_900, spaceBefore=2, spaceAfter=4)
 NOTE = _style("note", fontSize=7.5, leading=10.5, textColor=INK_500)
 EMPTY = _style("empty", fontSize=8.5, leading=12, textColor=INK_500)
@@ -249,7 +258,31 @@ def _flowables(report):
             yield Spacer(1, 1.6 * mm)
 
 
+LOGO = Path(settings.BASE_DIR) / "static" / "img" / "logo.png"
+
+
+def _logo() -> Table | None:
+    """The notebook mark and the wordmark, at the top of every report."""
+    if not LOGO.exists():
+        return None
+    mark = Image(str(LOGO), width=8 * mm, height=8 * mm)
+    row = Table([[mark, Paragraph(_escape(PRODUCT_NAME), WORDMARK)]],
+                colWidths=[10 * mm, CONTENT_WIDTH - 10 * mm])
+    row.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return row
+
+
 def _heading(report):
+    logo = _logo()
+    if logo is not None:
+        yield logo
+        yield Spacer(1, 4 * mm)
     yield Paragraph(_escape(report.title), TITLE)
     yield Spacer(1, 1.5 * mm)
     yield Paragraph(_escape(report.scope_label), SUBTITLE)

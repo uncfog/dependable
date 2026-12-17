@@ -14,8 +14,8 @@ was not them.
     Hello{% if transfer.started_by.get_full_name %} {{ transfer.started_by.get_full_name }}{% endif %},
   </p>
   <p style="margin:0 0 14px 0;">
-    You asked to hand <strong style="color:#1c2432;">{{ school.name }}</strong> to
-    <strong style="color:#1c2432;">{{ transfer.to_name }}</strong> ({{ transfer.to_email }}).
+    You asked to hand <strong style="color:#12203A;">{{ school.name }}</strong> to
+    <strong style="color:#12203A;">{{ transfer.to_name }}</strong> ({{ transfer.to_email }}).
     Nothing changes until they accept, and the link we sent them stops working on
     {{ expires_at|date:"j F Y" }}.
   </p>
@@ -26,14 +26,14 @@ was not them.
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"
          style="width:100%;margin:4px 0 0;">
     <tr>
-      <td style="padding:14px 16px;border-radius:10px;background-color:#fdf0ef;
-                 border:1px solid #f3c9c5;
-                 font-family:'Public Sans',-apple-system,'Segoe UI',Roboto,
+      <td style="padding:14px 16px;border-radius:14px;background-color:#FDECEA;
+                 border:1px solid #F3C2BC;
+                 font-family:'DM Sans',-apple-system,'Segoe UI',Roboto,
                  Helvetica,Arial,sans-serif;font-size:15px;line-height:23px;
-                 color:#8a2a22;">
+                 color:#B42318;">
         <strong>Not you?</strong> Cancel it from Account settings now, change your
         password, and write to
-        <a href="mailto:{{ contact_email }}" style="color:#8a2a22;">{{ contact_email }}</a>.
+        <a href="mailto:{{ contact_email }}" style="color:#B42318;">{{ contact_email }}</a>.
       </td>
     </tr>
   </table>
