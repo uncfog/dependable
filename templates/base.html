@@ -74,6 +74,15 @@
   </script>
   {% endblock %}
   <script src="{% static 'js/ui.js' %}" defer></script>
+  {% if offline_device %}
+    {# Working offline (apps/offline): who this device's copy belongs to, and the scripts that keep it. #}
+    <meta name="schoolcord-offline" data-user="{{ request.user.pk }}" data-school="{{ request.user.school_id }}"
+          data-logout="{% url 'logout' %}">
+    <link rel="stylesheet" href="{% static 'css/office.css' %}">
+    <script src="{% static 'js/offline/db.js' %}" defer></script>
+    <script src="{% static 'js/offline/sync.js' %}" defer></script>
+    <script src="{% static 'js/offline/status.js' %}" defer></script>
+  {% endif %}
   {# Naira amounts with commas as they are typed: every input[data-money]. #}
   <script src="{% static 'js/money.js' %}" defer></script>
   {% comment %}
@@ -172,6 +181,12 @@
         {% block page_subtitle %}{% endblock %}
       </div>
 
+      {% if offline_device %}
+      <span class="shrink-0 sm:order-last" data-noprint>
+        {% include "offline/_status_badge.html" %}
+      </span>
+      {% endif %}
+
       <span class="shrink-0 sm:order-last" data-noprint>
         {% include "notifications/_bell.html" %}
       </span>
@@ -215,6 +230,7 @@ lands on a page that has no shell to render it, and before this those messages
 were consumed by the template engine and shown to nobody.
 {% endcomment %}
 {% include "partials/_toasts.html" %}
+{% if offline_device %}{% include "offline/_update_banner.html" %}{% endif %}
 
 {% block extra_body %}{% endblock %}
 </body>

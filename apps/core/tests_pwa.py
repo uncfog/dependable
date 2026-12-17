@@ -57,14 +57,34 @@ class ServiceWorkerTests(TestCase):
         self.assertEqual(self.worker()["Cache-Control"], "no-cache")
 
     @override_settings(PWA_ENABLED=True)
-    def test_only_static_files_are_ever_stored(self):
+    def test_only_static_files_and_the_data_free_workspace_page_are_stored(self):
         body = self.worker().content.decode()
-        self.assertEqual(body.count("cache.put("), 1)
-        before_put = body[: body.index("cache.put(")]
-        self.assertIn("startsWith(STATIC_PREFIX)", before_put)
-        after_put = body[body.index("cache.put("):]
-        self.assertNotIn("cache.put(", after_put[1:])
+        self.assertEqual(body.count("cache.put("), 2)
+        first, second = [i for i in range(len(body)) if body.startswith("cache.put(", i)]
+        self.assertIn("startsWith(STATIC_PREFIX)", body[:first])
+        self.assertIn("url.pathname === OFFICE", body[first:second])
+        self.assertIn("cache.put(OFFICE, copy)", body)
         self.assertNotIn("cache.add(request", body)
+
+    @override_settings(PWA_ENABLED=True)
+    def test_a_new_version_waits_to_be_asked(self):
+        body = self.worker().content.decode()
+        install = body[body.index("addEventListener('install'"):body.index("addEventListener('message'")]
+        self.assertNotIn("skipWaiting()", install)
+        self.assertIn("schoolcord:update", body)
+        self.assertIn("names.filter((name) => name !== CACHE)", body)
+
+    @override_settings(PWA_ENABLED=True)
+    def test_parent_pages_never_get_the_workspace(self):
+        body = self.worker().content.decode()
+        self.assertIn("'/parents/'", body)
+        self.assertIn("if (parents) return caches.match(OFFLINE)", body)
+
+    @override_settings(PWA_ENABLED=True)
+    def test_background_sync_is_handled(self):
+        body = self.worker().content.decode()
+        self.assertIn("addEventListener('sync'", body)
+        self.assertIn("importScripts(", body)
 
     @override_settings(PWA_ENABLED=True)
     def test_non_get_requests_are_left_alone(self):

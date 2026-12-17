@@ -1,0 +1,8 @@
+{% comment %}
+The connection badge on every signed-in staff page (static/js/offline/status.js
+fills it in): Online, Offline (N waiting), Syncing, Sync problem. It links to the
+offline workspace, where the waiting list is. Hidden until the script runs.
+{% endcomment %}
+<a href="{% url 'office' %}#waiting" class="net-badge" data-net-badge data-state="online" hidden>
+  <span class="net-dot" aria-hidden="true"></span><span data-net-label>Online</span>
+</a>
