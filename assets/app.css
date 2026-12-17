@@ -5895,15 +5895,28 @@ a.sc-row, button.sc-row { cursor: pointer; }
 
 /* On a navy plane the primary turns light green with navy text, and the
    outline turns cream. */
-.app-header .btn-primary, .app-header .btn-lime,
 .hero-card .btn-lime, .page-hero .btn-lime {
   background-color: var(--color-mint); color: var(--color-on-mint);
 }
-.app-header .btn-primary:hover:not(:disabled), .app-header .btn-lime:hover:not(:disabled) {
-  background-color: var(--color-mint); box-shadow: 0 0 0 3px rgb(251 250 246 / 0.3);
+/* The page header is a light bar on a phone and the navy band from lg up. */
+@media (max-width: 1023.98px) {
+  .app-header .btn-primary, .app-header .btn-lime {
+    background-color: var(--color-accent); color: var(--color-on-accent);
+  }
+  .app-header .btn-secondary, .app-header .btn-ghost {
+    background-color: transparent; color: var(--color-ink-900); border: 1px solid var(--color-ink-900);
+  }
 }
-.app-header .btn-secondary, .app-header .btn-ghost {
-  background-color: transparent; color: var(--color-panel-fg); border: 1px solid rgb(251 250 246 / 0.6);
+@media (min-width: 1024px) {
+  .app-header .btn-primary, .app-header .btn-lime {
+    background-color: var(--color-mint); color: var(--color-on-mint);
+  }
+  .app-header .btn-primary:hover:not(:disabled), .app-header .btn-lime:hover:not(:disabled) {
+    background-color: var(--color-mint); box-shadow: 0 0 0 3px rgb(251 250 246 / 0.3);
+  }
+  .app-header .btn-secondary, .app-header .btn-ghost {
+    background-color: transparent; color: var(--color-panel-fg); border: 1px solid rgb(251 250 246 / 0.6);
+  }
 }
 
 /* --- Fields ----------------------------------------------------------------
