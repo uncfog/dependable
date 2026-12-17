@@ -1,0 +1,24 @@
+{% load money %}{% autoescape off %}A school has applied to Join the Pioneers.
+
+School: {{ application.school_name }} ({{ application.area }})
+Contact: {{ application.contact_name }}, {{ application.get_role_display }}
+WhatsApp: {{ application.whatsapp }}
+Email: {{ application.email }}
+
+Students: {{ application.students }}
+Average term fee: {{ application.average_fee|naira }}
+Fees per term: {{ application.fees_per_term|naira }}
+Quote: tier {{ application.tier }}, {{ application.quote_price|naira }} a term, slot fee {{ application.quote_slot_fee|naira }}
+Quote expires: {{ application.quote_expires_at|date:"j F Y, g:i A" }}
+
+Parents pay by: {{ application.get_parents_pay_display }}
+Recorded in: {{ application.get_recorded_how_display }}
+Parents still owing at end of last term: {{ application.parents_owed }}
+Fees handled by: {{ application.get_fees_handled_by_display }}
+Can do a 30-minute setup call: {{ application.can_do_setup_call|yesno:"yes,no" }}
+Has the bank-alert email: {{ application.has_alert_email_access|yesno:"yes,no" }}
+Wants to start: {{ application.start_term }}
+Will pay from: {{ application.paying_account_name }}
+{% if admin_url %}
+Open it: {{ admin_url }}{% endif %}
+{% endautoescape %}

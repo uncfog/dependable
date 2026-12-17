@@ -278,6 +278,17 @@ BILLING_BANK_NAME = os.environ.get("BILLING_BANK_NAME", "")
 BILLING_ACCOUNT_NAME = os.environ.get("BILLING_ACCOUNT_NAME", "")
 BILLING_ACCOUNT_NUMBER = os.environ.get("BILLING_ACCOUNT_NUMBER", "")
 
+# --- Join the Pioneers (apps/founding) ------------------------------------
+# Every price, place count and line of copy is in apps/founding/config.py. Only
+# credentials and addresses are here. Each one left blank switches its channel
+# off and is logged, so a fresh checkout sends nothing anywhere.
+#
+# Where new applications are emailed. Blank falls back to PLATFORM_OWNER_EMAIL.
+FOUNDING_NOTIFY_EMAIL = os.environ.get("FOUNDING_NOTIFY_EMAIL", "").strip()
+# A Telegram bot (from @BotFather) and the chat it messages you in.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+
 # --- Public links -------------------------------------------------------
 # Where this deployment answers from, e.g. https://app.schoolcord.com. Needed
 # only by mail: an email has no request to resolve a relative path against, so

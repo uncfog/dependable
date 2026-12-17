@@ -11,6 +11,7 @@ from apps.core.ratelimit import HOUR, Limit, client_ip
 
 from .forms import FoundingApplicationForm
 from .models import FoundingApplication
+from .notify import notify_new_application
 from .services import apply_quote, page_context
 
 #: Applications from one address in an hour. A school office can share an address,
@@ -44,6 +45,7 @@ class ApplyView(View):
             return self._render(request, form, status=400)
         application = apply_quote(form.save(commit=False))
         application.save()
+        notify_new_application(application)
         return HttpResponseRedirect(reverse("founding:thanks", args=[application.public_id]))
 
 
