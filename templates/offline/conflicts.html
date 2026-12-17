@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% comment %}
+Offline changes that met a newer change on the server, or a term that had moved
+on, for the school admin to check (apps/offline). Nothing here changes a record:
+it says what happened and which value was kept.
+{% endcomment %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{% if waiting %}{{ waiting|length }} to check{% else %}Nothing to check{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+  {% if waiting %}
+    <ul class="list-card" role="list">
+      {% for c in waiting %}
+        <li class="list-row items-start">
+          <div class="min-w-0 flex-1">
+            <p class="row-title">{{ c.get_kind_display }}{% if c.target_label %} · {{ c.target_label }}{% endif %}</p>
+            <p class="row-meta">{{ c.message }}</p>
+            {% if c.field %}
+              <p class="row-meta">Kept: {% if c.kept == "offline" %}the offline value{% else %}the server's value{% endif %}.
+                Offline: “{{ c.offline_value|default:"blank" }}” · Server: “{{ c.server_value|default:"blank" }}”</p>
+            {% endif %}
+            <p class="row-meta">{{ c.user.get_full_name|default:c.user.username|default:"Someone" }} · {{ c.created_at|date:"j M Y, H:i" }}</p>
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="conflict" value="{{ c.pk }}">
+            <button type="submit" class="btn btn-secondary text-sm min-h-touch">Mark checked</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="card card-pad"><p class="text-ink-600">No offline changes need checking.</p></div>
+  {% endif %}
+  {% if reviewed %}
+    <h2 class="section-label">Checked</h2>
+    <ul class="list-card" role="list">
+      {% for c in reviewed %}
+        <li class="list-row"><div class="min-w-0 flex-1">
+          <p class="row-title">{{ c.get_kind_display }}{% if c.target_label %} · {{ c.target_label }}{% endif %}</p>
+          <p class="row-meta">{{ c.message }}</p>
+          <p class="row-meta">Checked by {{ c.reviewed_by.get_full_name|default:c.reviewed_by.username }} · {{ c.reviewed_at|date:"j M Y" }}</p>
+        </div></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}
