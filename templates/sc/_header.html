@@ -1,0 +1,11 @@
+{% comment %}
+The public header ("A: Application form" board): an optional round back
+button, the notebook mark and wordmark, and the round WhatsApp button.
+  back        the back button's href (none: no back button)
+  back_label  its accessible name (default "Back")
+{% endcomment %}
+<div class="sc-top sc-pubhead">
+  {% if back %}{% include "sc/_back.html" with href=back label=back_label %}{% endif %}
+  <a class="sc-brand sc-brand-sm" href="{% url 'core:landing' %}">{% include "sc/_logo.html" with logo_class="sc-logo-sm" %}<span class="sc-wm">{{ product_name }}</span></a>
+  <span class="sc-top-end">{% include "sc/_chat.html" %}</span>
+</div>
