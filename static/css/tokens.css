@@ -1,0 +1,112 @@
+/* ==========================================================================
+   SchoolCord design tokens -- Direction A, "editorial"
+   --------------------------------------------------------------------------
+   The one place the brand's colours, type and corners are written down. Every
+   other stylesheet (assets/app.css and the Tailwind theme built from it, the
+   sc-* public pages, password-controls.css) reads these variables; templates
+   use the classes those stylesheets define, never a hex value.
+
+   Loaded before app.css by every layout that draws a page: templates/base.html
+   (and so every page that extends it), admissions/public_base.html and the
+   printable poster. Emails and PDFs cannot read CSS variables, so they repeat
+   the same values inline; apps/core/brand.py keeps that list.
+
+   Fonts are our own copies in static/fonts/ (SIL Open Font License), not a
+   link to Google Fonts: a page here makes no request to a third party.
+   font-display: swap shows text at once in a fallback face.
+   ========================================================================== */
+
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/dm-mono-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/dm-mono-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("../fonts/dm-mono-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("../fonts/dm-mono-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "DM Sans"; font-style: italic; font-weight: 400 700; font-display: swap;
+  src: url("../fonts/dm-sans-latin-ext-400-700-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Sans"; font-style: italic; font-weight: 400 700; font-display: swap;
+  src: url("../fonts/dm-sans-latin-400-700-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../fonts/dm-sans-latin-ext-400-700-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../fonts/dm-sans-latin-400-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 400 600; font-display: swap;
+  src: url("../fonts/fraunces-latin-ext-400-600-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 400 600; font-display: swap;
+  src: url("../fonts/fraunces-latin-400-600-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url("../fonts/fraunces-latin-ext-400-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url("../fonts/fraunces-latin-400-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  /* --- Colour: the page ------------------------------------------------- */
+  --c-cream: #FBFAF6;        /* page ground */
+  --c-white: #FFFFFF;        /* cards, inputs */
+  --c-soft: #F1EFE7;         /* quiet fills: table heads, chips, hovers */
+
+  /* --- Colour: ink ------------------------------------------------------ */
+  --c-navy: #12203A;         /* text, primary buttons, the dark band */
+  --c-navy-2: #1B2D4F;       /* navy hover */
+  --c-navy-3: #0B1528;       /* navy pressed, the desk behind the phone column */
+  --c-muted: #566074;        /* secondary text */
+  --c-faint: #8A91A2;        /* hints, input borders, disabled glyphs */
+
+  /* --- Colour: accent --------------------------------------------------- */
+  --c-green: #1B6B4F;        /* links, the ribbon, focus ring, success */
+  --c-green-2: #155A42;      /* green hover / small text on the tint */
+  --c-green-tint: #E7F1EC;   /* success and accent backgrounds */
+  --c-green-light: #9FE0C2;  /* green on navy: the headline accent word */
+
+  /* --- Colour: lines ---------------------------------------------------- */
+  --c-line: #D9D5CA;         /* borders a person must see */
+  --c-line-2: #E4E1D8;       /* dividers inside a card */
+
+  /* --- Colour: states (always paired with words or an icon) -------------- */
+  --c-error: #B42318;
+  --c-error-tint: #FDECEA;
+  --c-warning: #8A5A00;
+  --c-warning-tint: #FFF4DB;
+
+  /* --- Colour: on navy -------------------------------------------------- */
+  --c-on-navy: #FBFAF6;
+  --c-on-navy-copy: #D9DEEB;
+  --c-on-navy-muted: #C4CBD9;
+  --c-on-navy-faint: #9EA8BE;
+
+  /* --- Dark theme palette (applied by app.css under [data-theme="dark"]) - */
+  --c-dark-ground: #0B1424;
+  --c-dark-surface: #131F35;
+  --c-dark-raised: #1A2840;
+  --c-dark-soft: #1A2840;
+  --c-dark-text: #F1EFE7;
+  --c-dark-muted: #B4BBC9;
+  --c-dark-faint: #8A93A6;
+  --c-dark-line: #2E3D59;
+  --c-dark-line-2: #22304A;
+  --c-dark-green: #9FE0C2;
+  --c-dark-green-tint: #163A2E;
+  --c-dark-error: #FF9B8F;
+  --c-dark-error-tint: #3D1C1E;
+  --c-dark-warning: #F1C96B;
+  --c-dark-warning-tint: #3A2E10;
+
+  /* --- Type ------------------------------------------------------------- */
+  --f-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --f-body: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-label: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* --- Corners and sizes ------------------------------------------------ */
+  --r-input: 10px;
+  --r-button: 14px;
+  --r-card: 20px;
+  --r-round: 999px;
+  --size-icon-btn: 44px;     /* round icon buttons */
+  --size-touch: 44px;        /* the smallest target */
+  --size-field: 52px;        /* inputs and selects */
+  --size-cta: 56px;          /* the main button on a form */
+}

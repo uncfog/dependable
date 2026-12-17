@@ -270,7 +270,7 @@ class HeaderTests(BrowserTestCase):
             )
             self.assertNotEqual(colours[0], colours[1], theme)
 
-    def test_the_title_is_white_on_the_navy_band_at_a_desk(self):
+    def test_the_title_is_cream_on_the_navy_band_at_a_desk(self):
         page = self.page_for(DESKTOP)
         self.sign_in(page, "bursar")
         for theme in ("light", "dark"):
@@ -278,7 +278,7 @@ class HeaderTests(BrowserTestCase):
             colour = page.evaluate(
                 "getComputedStyle(document.querySelector('.app-header h1')).color"
             )
-            self.assertEqual(colour, "rgb(255, 255, 255)", theme)
+            self.assertEqual(colour, "rgb(251, 250, 246)", theme)  # cream on navy
 
 
 class EveryRoleTests(BrowserTestCase):
@@ -571,7 +571,7 @@ class FontTests(BrowserTestCase):
         page.wait_for_load_state("networkidle")
 
         self.assertEqual(set(hosts), {self.live_server_url.split("/")[2]})
-        self.assertTrue(page.evaluate("document.fonts.check('16px \"Plus Jakarta Sans\"')"))
+        self.assertTrue(page.evaluate("document.fonts.check('16px \"DM Sans\"')"))
 
 
 class SignupStepperTests(BrowserTestCase):

@@ -22,13 +22,14 @@ Pages fill `heading`, `intro` and `body`.
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ page_title }}{% endblock %} &middot; {{ school.name }}</title>
-  <meta name="theme-color" content="#0f2547">
+  <meta name="theme-color" content="#12203A">
   <meta name="robots" content="noindex">
 
   {% if school.logo %}
     <link rel="icon" href="{{ school.logo_url }}">
   {% endif %}
 
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/ui.js' %}" defer></script>
   {% comment %}

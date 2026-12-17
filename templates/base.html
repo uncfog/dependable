@@ -10,7 +10,7 @@
   {% endcomment %}
   <title>{% if seo_title %}{{ seo_title }}{% else %}{% block title %}{{ page_title|default:product_name }}{% endblock %} &middot; {{ product_name }}{% endif %}</title>
   {% include "partials/_seo_meta.html" %}
-  <meta name="theme-color" content="#142444">
+  <meta name="theme-color" content="#12203A">
 
   {% comment %}
   SVG first: every current browser prefers it and gets a mark that stays crisp
@@ -36,7 +36,8 @@
     <script src="{% static 'js/push.js' %}" defer></script>
   {% endif %}
 
-  {# Fonts are ours, in static/fonts/ and declared in the stylesheet. #}
+  {# Brand tokens and fonts (our own copies in static/fonts/) come first; app.css reads them. #}
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 
   {% comment %}

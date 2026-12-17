@@ -18,7 +18,8 @@ from django.http import HttpResponse, JsonResponse
 from django.templatetags.static import static
 from django.views import View
 
-THEME = "#142444"
+THEME = "#12203A"  # navy, --c-navy in static/css/tokens.css
+BACKGROUND = "#FBFAF6"  # cream, --c-cream
 
 _WORKER = """'use strict';
 // Static files and the offline page only. Pages are never stored.
@@ -128,7 +129,7 @@ self.addEventListener('activate', (event) => {
 
 def _version() -> str:
     """Changes when the static files do, so a release replaces the cache."""
-    seen = "|".join(static(path) for path in ("css/app.css", "js/ui.js", "offline.html"))
+    seen = "|".join(static(path) for path in ("css/tokens.css", "css/app.css", "js/ui.js", "offline.html"))
     return hashlib.sha256(seen.encode()).hexdigest()[:12]
 
 
@@ -167,7 +168,7 @@ class ManifestView(View):
             "start_url": "/",
             "scope": "/",
             "display": "standalone",
-            "background_color": THEME,
+            "background_color": BACKGROUND,
             "theme_color": THEME,
             "icons": icons,
         }, content_type="application/manifest+json")

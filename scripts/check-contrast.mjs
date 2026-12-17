@@ -12,6 +12,12 @@
 import { readFileSync } from 'node:fs';
 
 const CSS = readFileSync(new URL('../assets/app.css', import.meta.url), 'utf8');
+// The brand palette lives in static/css/tokens.css; app.css points at it with
+// var(--c-...). Read both so a token resolves to the hex a browser would use.
+const TOKENS_CSS = readFileSync(new URL('../static/css/tokens.css', import.meta.url), 'utf8');
+const BRAND = Object.fromEntries(
+  [...TOKENS_CSS.matchAll(/(--c-[\w-]+):\s*(#[0-9a-fA-F]{3,8})\s*;/g)].map(([, k, v]) => [k, v])
+);
 
 /* --- Token extraction ---------------------------------------------------- */
 
@@ -29,8 +35,10 @@ function block(source, opener) {
 function tokens(text) {
   const found = {};
   // Hex only: rgb()/shadow tokens are not colour pairs we contrast-check.
-  for (const [, name, value] of text.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{3,8})\s*;/g)) {
-    found[name] = value;
+  for (const [, name, value] of text.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{3,8}|var\(--c-[\w-]+\))\s*;/g)) {
+    const ref = value.match(/^var\((--c-[\w-]+)\)$/);
+    if (ref && !BRAND[ref[1]]) throw new Error(`${ref[1]} is not in tokens.css`);
+    found[name] = ref ? BRAND[ref[1]] : value;
   }
   return found;
 }
@@ -164,50 +172,37 @@ for (const [themeName, theme] of [['light', light], ['dark', dark]]) {
   }
 }
 
-/* --- The landing hero's photo ---------------------------------------------
- * Text over a photo has no fixed background. Check the worst case: a pure white
- * part of the photo under the lightest point of `.lp-hero-shade` (navy at 80%).
- * The opacity is read from app.css, so lightening the shade fails here. */
-{
-  const shade = block(CSS, '.lp-hero-shade {');
-  const alphas = [...shade.matchAll(/rgb\(15 37 71 \/ ([\d.]+)\)/g)].map((m) => parseFloat(m[1]));
-  const lightest = Math.min(...alphas);
-  const navy = [0x0f, 0x25, 0x47];
-  const mixed = '#' + navy
-    .map((c) => Math.round(c * lightest + 255 * (1 - lightest)).toString(16).padStart(2, '0'))
-    .join('');
-  console.log(`\nLANDING HERO (white photo under ${lightest} navy = ${mixed})`);
-  for (const [fg, min, what] of [[WHITE, 4.5, 'headline and copy'], [light['panel-copy'], 4.5, 'subhead (text-panel-copy)']]) {
-    const r = ratio(fg, mixed);
-    const ok = r >= min;
-    if (!ok) failures++;
-    console.log(`  ${ok ? 'pass' : 'FAIL'}  ${r.toFixed(2).padStart(6)}:1  (min ${min.toFixed(1)})  ${what}`);
-  }
-}
-
 // The redesigned screens (templates/sc/, parents/, leads/add_school*): their
-// own --sc-* tokens in assets/app.css. The big tick (#2fa56f on #e3f7ed) is
-// left out on purpose: it is decorative, the heading beside it says the same.
+// --sc-* variables point at the brand tokens, so these pairs are read from
+// tokens.css rather than written out again.
 {
-  console.log('\nREDESIGN SCREENS (--sc-* tokens)');
+  console.log('\nPUBLIC SCREENS (--sc-* tokens)');
+  const B = (k) => BRAND[`--c-${k}`];
   for (const [fg, bg, min, what] of [
-    ['#142444', '#82ddb1', 4.5, 'navy label on the mint button'],
-    ['#142444', '#75d0a3', 3.0, 'navy glyph on the mint chat button'],
-    ['#142444', '#f3f6fb', 4.5, 'navy text on the page'],
-    ['#58647b', '#f3f6fb', 4.5, 'body grey on the page'],
-    ['#58647b', '#ffffff', 4.5, 'body grey on a card'],
-    ['#8a5a00', '#fff3d6', 4.5, 'pending tag'],
-    ['#c4452f', '#f3f6fb', 4.5, 'form error on the page'],
-    ['#ffffff', '#142444', 4.5, 'white on the navy dashboard header'],
-    ['#1d7a4f', '#ffffff', 4.5, 'success text on a card (--sc-ok-ink)'],
-    ['#a9b8d2', '#0b1528', 4.5, 'dark: body grey on the page'],
-    ['#a9b8d2', '#13213b', 4.5, 'dark: body grey on a card'],
-    ['#eaf0fa', '#13213b', 4.5, 'dark: text on a card'],
-    ['#5fd39c', '#13213b', 4.5, 'dark: success text on a card'],
-    ['#f1c96b', '#3a2e10', 4.5, 'dark: pending tag'],
-    ['#ff8a73', '#0b1528', 4.5, 'dark: form error on the page'],
+    ['cream', 'navy', 4.5, 'cream label on the navy button'],
+    ['navy', 'cream', 4.5, 'navy text on the page'],
+    ['muted', 'cream', 4.5, 'body grey on the page'],
+    ['muted', 'white', 4.5, 'body grey on a card'],
+    ['faint', 'white', 3.0, 'input border and placeholder on a card'],
+    ['green', 'white', 4.5, 'link and success text on a card'],
+    ['green', 'cream', 4.5, 'link on the page'],
+    ['green', 'green-tint', 4.5, 'Paid tag'],
+    ['warning', 'warning-tint', 4.5, 'pending tag'],
+    ['error', 'error-tint', 4.5, 'error notice'],
+    ['error', 'cream', 4.5, 'form error on the page'],
+    ['green-light', 'navy', 4.5, 'light green accent word on navy'],
+    ['on-navy-copy', 'navy', 4.5, 'body copy on navy'],
+    ['dark-muted', 'dark-ground', 4.5, 'dark: body grey on the page'],
+    ['dark-muted', 'dark-surface', 4.5, 'dark: body grey on a card'],
+    ['dark-text', 'dark-surface', 4.5, 'dark: text on a card'],
+    ['dark-green', 'dark-surface', 4.5, 'dark: success text on a card'],
+    ['dark-green', 'dark-green-tint', 4.5, 'dark: Paid tag'],
+    ['dark-warning', 'dark-warning-tint', 4.5, 'dark: pending tag'],
+    ['dark-error', 'dark-ground', 4.5, 'dark: form error on the page'],
+    ['dark-error', 'dark-error-tint', 4.5, 'dark: error notice'],
+    ['navy', 'dark-green', 4.5, 'dark: navy label on the green button'],
   ]) {
-    const r = ratio(fg, bg);
+    const r = ratio(B(fg), B(bg));
     const ok = r >= min;
     if (!ok) failures++;
     console.log(`  ${ok ? 'pass' : 'FAIL'}  ${r.toFixed(2).padStart(6)}:1  (min ${min.toFixed(1)})  ${what}`);

@@ -8,72 +8,9 @@
 @source "../templates";
 @source "../apps";
 
-/* Our own copies, in static/fonts/, under the SIL Open Font License. No request to
-   a third party, so pages load the same on a poor connection and tell nobody who is
-   reading them. Browsers fetch a file only when the page uses it, and only the
-   range it needs. The Naira sign lives in the latin-ext range of each UI family. */
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url("../fonts/public-sans-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url("../fonts/public-sans-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "Public Sans"; font-style: italic; font-weight: 100 900; font-display: swap;
-  src: url("../fonts/public-sans-latin-wght-italic.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-ext-500-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap;
-  src: url("../fonts/ibm-plex-mono-latin-ext-600-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-/* The landing page's own two families. */
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("../fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "Plus Jakarta Sans"; font-style: italic; font-weight: 200 800; font-display: swap;
-  src: url("../fonts/plus-jakarta-sans-latin-wght-italic.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Playfair Display"; font-style: normal; font-weight: 400 900; font-display: swap;
-  src: url("../fonts/playfair-display-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 900; font-display: swap;
-  src: url("../fonts/playfair-display-latin-wght-italic.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-/* The landing page's three families, from the owner's prototype. */
-@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("../fonts/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 200 800; font-display: swap;
-  src: url("../fonts/bricolage-grotesque-latin-ext-opsz-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;
-  src: url("../fonts/figtree-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;
-  src: url("../fonts/figtree-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
-  src: url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
-  src: url("../fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+/* Fonts: Fraunces (headings), DM Sans (everything you read and type) and DM Mono
+   (small uppercase labels and index numbers). Declared with the brand colours in
+   static/css/tokens.css, which every layout loads before this file. */
 
 /* ==========================================================================
    SchoolCord design tokens
@@ -83,17 +20,17 @@
    ========================================================================== */
 @theme {
   /* --- Brand: deep blue ------------------------------------------------ */
-  --color-brand-50: #eef3fb;
-  --color-brand-100: #d9e5f6;
-  --color-brand-200: #b8cdec;
-  --color-brand-300: #8badde;
-  --color-brand-400: #5886cb;
-  --color-brand-500: #3566b3;
-  --color-brand-600: #245096;
-  --color-brand-700: #1d3f79;
-  --color-brand-800: #1a3563;
-  --color-brand-900: #0f2547;
-  --color-brand-950: #091732;
+  --color-brand-50: #F1F3F7;
+  --color-brand-100: #E1E5EE;
+  --color-brand-200: #C5CCDA;
+  --color-brand-300: #9EA8BE;
+  --color-brand-400: #6E7A95;
+  --color-brand-500: var(--c-green);
+  --color-brand-600: #34415E;
+  --color-brand-700: var(--c-green);
+  --color-brand-800: var(--c-navy-2);
+  --color-brand-900: var(--c-navy);
+  --color-brand-950: var(--c-navy-3);
 
   /* --- Landing page ("lattice") ---------------------------------------
      The public home page's own palette, from its design file. Light-only
@@ -110,36 +47,36 @@
   --color-lattice-pill: #E2E2DC;
 
   /* --- Neutrals: cooled toward the brand hue --------------------------- */
-  --color-ink-50: #f3f6fb;
-  --color-ink-100: #eef2f8;
-  --color-ink-200: #e3e9f2;
-  --color-ink-300: #d3dbe8;
-  --color-ink-400: #6b7a92;
-  --color-ink-500: #55657d;
-  --color-ink-600: #55657d;
-  --color-ink-700: #3c4b63;
-  --color-ink-800: #233552;
-  --color-ink-900: #0f2547;
+  --color-ink-50: var(--c-cream);
+  --color-ink-100: var(--c-soft);
+  --color-ink-200: var(--c-line-2);
+  --color-ink-300: var(--c-line);
+  --color-ink-400: var(--c-faint);
+  --color-ink-500: var(--c-muted);
+  --color-ink-600: var(--c-muted);
+  --color-ink-700: #3A4458;
+  --color-ink-800: #26314A;
+  --color-ink-900: var(--c-navy);
 
   /* --- Payment status --------------------------------------------------
      Four states, each with a solid tone for text/icons and a soft tone for
      pill backgrounds. Never signal these by colour alone -- pair with the
      label, as the .status-pill component below does. */
-  --color-paid: #0f7a52;
-  --color-paid-soft: #dff5ec;
-  --color-paid-strong: #0d6b48;
+  --color-paid: var(--c-green);
+  --color-paid-soft: var(--c-green-tint);
+  --color-paid-strong: var(--c-green-2);
 
-  --color-partial: #a86a09;
-  --color-partial-soft: #fdf1d6;
-  --color-partial-strong: #8a5a00;
+  --color-partial: var(--c-warning);
+  --color-partial-soft: var(--c-warning-tint);
+  --color-partial-strong: var(--c-warning);
 
-  --color-unpaid: #3b4da6;
-  --color-unpaid-soft: #eceff8;
-  --color-unpaid-strong: #3b4da6;
+  --color-unpaid: var(--c-muted);
+  --color-unpaid-soft: var(--c-soft);
+  --color-unpaid-strong: #3A4458;
 
-  --color-overdue: #c93a31;
-  --color-overdue-soft: #fde4e1;
-  --color-overdue-strong: #a92c24;
+  --color-overdue: var(--c-error);
+  --color-overdue-soft: var(--c-error-tint);
+  --color-overdue-strong: #9A1D14;
 
   /* --- Icon accents -----------------------------------------------------
      A short, deliberate ramp for colourful icon tiles. Not a second palette:
@@ -150,26 +87,25 @@
      Colour arrives on an icon's *tile* -- `.icon-tile.accent-violet` -- and
      never on body text or a control, which is what keeps "colourful" from
      turning into "loud". */
-  --color-acc-blue: #2f6fd0;
-  --color-acc-blue-soft: #e7f0fd;
-  --color-acc-indigo: #5457cf;
-  --color-acc-indigo-soft: #eaeafc;
-  --color-acc-violet: #7c4ccf;
-  --color-acc-violet-soft: #f1eafc;
-  --color-acc-teal: #0f8a86;
-  --color-acc-teal-soft: #e0f5f4;
-  --color-acc-emerald: #0f7a52;
-  --color-acc-emerald-soft: #e4f4ec;
-  --color-acc-amber: #a86a09;
-  --color-acc-amber-soft: #fdf1dd;
-  --color-acc-rose: #c03a63;
-  --color-acc-rose-soft: #fce9ef;
+  --color-acc-blue: var(--c-navy);
+  --color-acc-blue-soft: var(--c-soft);
+  --color-acc-indigo: var(--c-navy);
+  --color-acc-indigo-soft: var(--c-soft);
+  --color-acc-violet: var(--c-navy);
+  --color-acc-violet-soft: var(--c-soft);
+  --color-acc-teal: var(--c-green);
+  --color-acc-teal-soft: var(--c-green-tint);
+  --color-acc-emerald: var(--c-green);
+  --color-acc-emerald-soft: var(--c-green-tint);
+  --color-acc-amber: var(--c-warning);
+  --color-acc-amber-soft: var(--c-warning-tint);
+  --color-acc-rose: var(--c-navy);
+  --color-acc-rose-soft: var(--c-soft);
 
   /* --- Typography ------------------------------------------------------ */
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
-    "Liberation Mono", monospace;
+  --font-sans: var(--f-body);
+  --font-mono: var(--f-label);
+  --font-display: var(--f-display);
 
   /* --- Radii: soft geometry --------------------------------------------
      The house corner moved from 8px to 14px. A hard 8px corner reads as a
@@ -181,12 +117,12 @@
      which upgrades to a real superellipse where `corner-shape` is supported
      and otherwise stays a generously rounded rectangle. */
   --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
-  --radius-2xl: 32px;
-  --radius-squircle: 26px;
+  --radius-sm: var(--r-input);
+  --radius-md: var(--r-button);
+  --radius-lg: 16px;
+  --radius-xl: var(--r-card);
+  --radius-2xl: 28px;
+  --radius-squircle: var(--r-card);
 
   /* --- Touch targets ---------------------------------------------------
      44px minimum, per WCAG 2.5.5. Available as min-h-touch / h-touch /
@@ -197,11 +133,10 @@
      Four steps: `card` for a resting surface, `panel` for something lifted
      over the page, `float` for the hero's product cards, and `glow` for the
      brand-tinted spread under a primary action. */
-  --shadow-card: 0 10px 26px rgb(27 33 64 / 0.08);
-  --shadow-panel: 0 10px 30px -12px rgb(9 23 50 / 0.28);
-  --shadow-float: 0 24px 60px -24px rgb(9 23 50 / 0.45),
-                  0 2px 8px -2px rgb(9 23 50 / 0.18);
-  --shadow-glow: 0 18px 50px -20px rgb(29 63 121 / 0.55);
+  --shadow-card: 0 1px 2px rgb(18 32 58 / 0.04);
+  --shadow-panel: 0 12px 32px -16px rgb(18 32 58 / 0.22);
+  --shadow-float: 0 18px 44px -24px rgb(18 32 58 / 0.3);
+  --shadow-glow: none;
 
   /* --- Layout ----------------------------------------------------------- */
   --spacing-sidebar: 16.5rem;
@@ -214,8 +149,8 @@
      `surface` is a card or an input -- the plane content sits on, one step
      above the page ground (ink-50). It replaces bare `bg-white`, which cannot
      follow a theme because white is white. */
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
+  --color-surface: var(--c-white);
+  --color-surface-raised: var(--c-white);
 
   /* The deep navy plane: sidebar, mobile drawer, closing CTA, the hero, the
      auth visual panel, the problem cards. Stays dark in *both* themes -- it is
@@ -234,8 +169,8 @@
      with content; the track stays the page ground so the bar does not draw a
      stripe down the side of every screen. */
   --scrollbar-track: transparent;
-  --scrollbar-thumb: #c3cbd9;
-  --scrollbar-thumb-hover: #8290a8;
+  --scrollbar-thumb: var(--c-line);
+  --scrollbar-thumb-hover: var(--c-faint);
 
   /* How far the hero photograph is knocked back. A token because dark mode
      needs a different answer: the gradient underneath it is darker there, so
@@ -246,32 +181,32 @@
   /* The app's navy: the sidebar, the hero balance card and the primary action.
      The SchoolCord app style is navy and mint (the OPay-style redesign canvas);
      the brand ramp above still drives the landing page. */
-  --color-panel: #0f2547;
-  --color-panel-fg: #ffffff;
-  --color-panel-copy: #dde6f5;
-  --color-panel-muted: #c9d6ee;
-  --color-panel-subtle: #9eaecb;
-  --color-scrim: rgb(9 23 50 / 0.6);
+  --color-panel: var(--c-navy);
+  --color-panel-fg: var(--c-on-navy);
+  --color-panel-copy: var(--c-on-navy-copy);
+  --color-panel-muted: var(--c-on-navy-muted);
+  --color-panel-subtle: var(--c-on-navy-faint);
+  --color-scrim: rgb(11 21 40 / 0.6);
 
   /* The action colour. Separate from the brand ramp because the ramp inverts
      for dark mode and a primary button must not: it has to keep enough
      contrast against its own label at every step. */
-  --color-accent: #0f2547;
-  --color-accent-hover: #1a3563;
-  --color-accent-active: #091732;
-  --color-on-accent: #ffffff;
+  --color-accent: var(--c-navy);
+  --color-accent-hover: var(--c-navy-2);
+  --color-accent-active: var(--c-navy-3);
+  --color-on-accent: var(--c-cream);
 
   /* Mint: the single highlight on a screen. The active sidebar item, the
      progress on the navy hero, the one action on a navy plane. Dark ink on the
      fill only; mint text and glyphs on a light surface use `mint-ink`, and
      tiles use `mint-soft`. `lime` is the older name for the same highlight and
      stays an alias so the classes that carry it keep working. */
-  --color-mint: #5ee0ae;
-  --color-on-mint: #08111f;
-  --color-mint-ink: #0b6e4b;
-  --color-mint-soft: #e6f6ef;
-  --color-lime: #5ee0ae;
-  --color-on-lime: #08111f;
+  --color-mint: var(--c-green-light);
+  --color-on-mint: var(--c-navy);
+  --color-mint-ink: var(--c-green);
+  --color-mint-soft: var(--c-green-tint);
+  --color-lime: var(--c-green-light);
+  --color-on-lime: var(--c-navy);
 
   /* --- Glass -----------------------------------------------------------
      A frosted surface is three values, not one: what tints the pane, what
@@ -298,9 +233,8 @@
      One gradient, named once. The hero, the auth visual panel and the closing
      CTA are the same navy-to-blue sweep, so the three read as one surface
      seen in three places rather than three separate decorations. */
-  --gradient-brand: linear-gradient(135deg, #091732 0%, #0f2547 38%,
-                                    #1d3f79 72%, #245096 100%);
-  --gradient-brand-soft: linear-gradient(135deg, #eef3fb 0%, #d9e5f6 100%);
+  --gradient-brand: linear-gradient(160deg, var(--c-navy-3) 0%, var(--c-navy) 55%, var(--c-navy-2) 100%);
+  --gradient-brand-soft: linear-gradient(160deg, var(--c-cream) 0%, var(--c-soft) 100%);
 
   /* --- Motion -----------------------------------------------------------
      Three durations and two curves, so every transition in the app is one of
@@ -329,96 +263,96 @@
   /* Brand: inverted. `text-brand-900` is a heading in both themes; here that
      means a pale blue, and `bg-brand-50` a deep one. */
   --color-brand-50: #16243a;
-  --color-brand-100: #1c3050;
-  --color-brand-200: #24406b;
-  --color-brand-300: #2f5389;
-  --color-brand-400: #4272ad;
-  --color-brand-500: #6a9bdd;
-  --color-brand-600: #86b0e6;
-  --color-brand-700: #9dc0ee;
-  --color-brand-800: #bcd5f5;
-  --color-brand-900: #dbe9fb;
-  --color-brand-950: #eef5fe;
+  --color-brand-100: #1c2d48;
+  --color-brand-200: #26385a;
+  --color-brand-300: #3a4d72;
+  --color-brand-400: #6E7A95;
+  --color-brand-500: var(--c-dark-green);
+  --color-brand-600: #C5CCDA;
+  --color-brand-700: var(--c-dark-green);
+  --color-brand-800: #E1E5EE;
+  --color-brand-900: var(--c-dark-text);
+  --color-brand-950: #FBFAF6;
 
   /* Neutrals: ink-50 is the page ground, ink-900 the primary text. */
-  --color-ink-50: #08111f;
-  --color-ink-100: #1a2a45;
-  --color-ink-200: #1e2e4a;
-  --color-ink-300: #2a3d5e;
-  --color-ink-400: #8393b0;
-  --color-ink-500: #9eaecb;
-  --color-ink-600: #a9b8d2;
-  --color-ink-700: #cdd8ea;
-  --color-ink-800: #dfe7f4;
-  --color-ink-900: #eaf0fa;
+  --color-ink-50: var(--c-dark-ground);
+  --color-ink-100: var(--c-dark-soft);
+  --color-ink-200: var(--c-dark-line-2);
+  --color-ink-300: var(--c-dark-line);
+  --color-ink-400: var(--c-dark-faint);
+  --color-ink-500: var(--c-dark-muted);
+  --color-ink-600: var(--c-dark-muted);
+  --color-ink-700: #D3D8E2;
+  --color-ink-800: #E6E9EF;
+  --color-ink-900: var(--c-dark-text);
 
   /* Payment status: the soft/strong relationship holds, both ends move. A
      status pill is a light label on a deep tint instead of the reverse. */
-  --color-paid: #34b27c;
-  --color-paid-soft: #17382c;
-  --color-paid-strong: #7fe0b4;
+  --color-paid: var(--c-dark-green);
+  --color-paid-soft: var(--c-dark-green-tint);
+  --color-paid-strong: var(--c-dark-green);
 
-  --color-partial: #d99a2b;
-  --color-partial-soft: #3a2e15;
-  --color-partial-strong: #f0c674;
+  --color-partial: var(--c-dark-warning);
+  --color-partial-soft: var(--c-dark-warning-tint);
+  --color-partial-strong: var(--c-dark-warning);
 
-  --color-unpaid: #8b9ab0;
-  --color-unpaid-soft: #1a2a45;
-  --color-unpaid-strong: #aab8f2;
+  --color-unpaid: var(--c-dark-muted);
+  --color-unpaid-soft: var(--c-dark-soft);
+  --color-unpaid-strong: #D3D8E2;
 
-  --color-overdue: #cc4840;
-  --color-overdue-soft: #3d1d22;
-  --color-overdue-strong: #ff8a80;
+  --color-overdue: #CC4840;
+  --color-overdue-soft: var(--c-dark-error-tint);
+  --color-overdue-strong: var(--c-dark-error);
 
   /* Icon accents: the tile darkens and the glyph brightens, so a tile keeps
      the same contrast direction in both themes. */
-  --color-acc-blue: #7aa9ef;
-  --color-acc-blue-soft: #15243c;
-  --color-acc-indigo: #9194ef;
-  --color-acc-indigo-soft: #1d1e3c;
-  --color-acc-violet: #b48df0;
-  --color-acc-violet-soft: #241b3a;
-  --color-acc-teal: #3fc0bb;
-  --color-acc-teal-soft: #0d2a2a;
-  --color-acc-emerald: #63d6a3;
-  --color-acc-emerald-soft: #0f2a20;
-  --color-acc-amber: #f2bc60;
-  --color-acc-amber-soft: #2c2211;
-  --color-acc-rose: #ef86a6;
-  --color-acc-rose-soft: #2e161f;
+  --color-acc-blue: var(--c-dark-text);
+  --color-acc-blue-soft: var(--c-dark-soft);
+  --color-acc-indigo: var(--c-dark-text);
+  --color-acc-indigo-soft: var(--c-dark-soft);
+  --color-acc-violet: var(--c-dark-text);
+  --color-acc-violet-soft: var(--c-dark-soft);
+  --color-acc-teal: var(--c-dark-green);
+  --color-acc-teal-soft: var(--c-dark-green-tint);
+  --color-acc-emerald: var(--c-dark-green);
+  --color-acc-emerald-soft: var(--c-dark-green-tint);
+  --color-acc-amber: var(--c-dark-warning);
+  --color-acc-amber-soft: var(--c-dark-warning-tint);
+  --color-acc-rose: var(--c-dark-text);
+  --color-acc-rose-soft: var(--c-dark-soft);
 
-  --color-surface: #111e33;
-  --color-surface-raised: #16243b;
+  --color-surface: var(--c-dark-surface);
+  --color-surface-raised: var(--c-dark-raised);
 
   /* The panel stays dark, but lifts away from the darker page ground so the
      sidebar still reads as a separate plane rather than merging with it. */
-  --scrollbar-thumb: #3a4657;
-  --scrollbar-thumb-hover: #5b6b83;
+  --scrollbar-thumb: var(--c-dark-line);
+  --scrollbar-thumb-hover: var(--c-dark-faint);
 
   /* Lifted, against a darker gradient -- see the light-mode note. */
   --hero-photo-dim: 0.56;
 
   /* The blue band stays blue in dark mode, one step deeper so the page and
      the cards read against it. */
-  --color-panel: #16335e;
-  --color-panel-fg: #ffffff;
-  --color-panel-copy: #e4eafc;
-  --color-panel-muted: #c9d6ee;
-  --color-panel-subtle: #a3b6d8;
+  --color-panel: #16274A;
+  --color-panel-fg: var(--c-on-navy);
+  --color-panel-copy: var(--c-on-navy-copy);
+  --color-panel-muted: var(--c-on-navy-muted);
+  --color-panel-subtle: var(--c-on-navy-faint);
   --color-scrim: rgb(3 8 16 / 0.72);
 
   /* In dark mode the primary action is the mint, with dark ink on it, as drawn. */
-  --color-accent: #5ee0ae;
-  --color-accent-hover: #74e7bb;
-  --color-accent-active: #46d29c;
-  --color-on-accent: #08111f;
+  --color-accent: var(--c-dark-green);
+  --color-accent-hover: #B4E8CF;
+  --color-accent-active: #86D3B0;
+  --color-on-accent: var(--c-navy);
 
-  --color-mint: #5ee0ae;
-  --color-on-mint: #08111f;
-  --color-mint-ink: #5ee0ae;
-  --color-mint-soft: #123a33;
-  --color-lime: #5ee0ae;
-  --color-on-lime: #08111f;
+  --color-mint: var(--c-dark-green);
+  --color-on-mint: var(--c-navy);
+  --color-mint-ink: var(--c-dark-green);
+  --color-mint-soft: var(--c-dark-green-tint);
+  --color-lime: var(--c-dark-green);
+  --color-on-lime: var(--c-navy);
 
   /* Glass on a dark ground is a lightening pane, not a whitening one: a
      66%-white fill that reads as frost over a pale page reads as fog over a
@@ -437,9 +371,8 @@
   --glass-dark-border: rgb(255 255 255 / 0.2);
   --glass-dark-edge: rgb(255 255 255 / 0.32);
 
-  --gradient-brand: linear-gradient(135deg, #060f21 0%, #0b1524 36%,
-                                    #16305c 72%, #1d3f79 100%);
-  --gradient-brand-soft: linear-gradient(135deg, #16243a 0%, #1c3050 100%);
+  --gradient-brand: linear-gradient(160deg, #060d1a 0%, #0B1424 55%, #16274A 100%);
+  --gradient-brand-soft: linear-gradient(160deg, #16243a 0%, #1c2d48 100%);
 
   /* Shadow does less work on a dark ground -- depth comes from the surface
      step instead -- so these deepen rather than spread. */
@@ -447,7 +380,7 @@
   --shadow-panel: 0 10px 30px -12px rgb(0 0 0 / 0.7);
   --shadow-float: 0 24px 60px -24px rgb(0 0 0 / 0.8),
                   0 2px 8px -2px rgb(0 0 0 / 0.5);
-  --shadow-glow: 0 18px 50px -20px rgb(53 102 179 / 0.5);
+  --shadow-glow: none;
 }
 
 /* ==========================================================================
@@ -509,6 +442,25 @@
   code, kbd, pre, samp {
     font-family: var(--font-mono);
   }
+
+  /* Editorial type: Fraunces for headings, DM Sans for everything you read or
+     type. Figures in tables, inputs and money line up in DM Sans's tabular
+     digits, never in the mono face, which is for small uppercase labels and
+     index numbers only. */
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    /* Fraunces ships 400 to 600: a `font-bold` heading takes 600, never a
+       smeared fake bold. */
+    font-synthesis-weight: none;
+  }
+  h1 em, h2 em, h3 em { font-style: italic; }
+  table, input, select, textarea, output, .money, [data-money] {
+    font-variant-numeric: tabular-nums;
+  }
+  a { text-underline-offset: 0.18em; }
+  ::selection { background: var(--color-mint-soft); color: var(--color-ink-900); }
 
   /* --- Scrollbars --------------------------------------------------------
      The one piece of chrome that was still the operating system's. A pale
@@ -3197,8 +3149,8 @@
    ========================================================================== */
 @layer components {
   .lp-lattice {
-    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-serif: "Fraunces", ui-serif, Georgia, serif;
     font-family: var(--font-sans);
     background-color: #F6F6F3;
     color: #1C1D21;
@@ -4491,9 +4443,9 @@ a.list-row:hover .row-title { text-decoration: underline; }
   --sc-blue: #5886cb;
   --sc-paid: #d2f04e;
   --sc-due: #f6a26b;
-  --sc-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
-  --sc-body: "Figtree", "Segoe UI", system-ui, sans-serif;
-  --sc-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --sc-display: "Fraunces", "Avenir Next", system-ui, sans-serif;
+  --sc-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --sc-mono: "DM Mono", ui-monospace, "SFMono-Regular", monospace;
 }
 .sc {
   background-color: var(--sc-bg);
@@ -5361,53 +5313,71 @@ h2.auth-title {
    Unlayered on purpose: these screens are drawn by these rules alone.
    ========================================================================== */
 :root {
-  --sc-navy: #142444;          /* headers, primary text, footer, dark buttons */
-  --sc-navy-deep: #0a1224;     /* the desk behind the phone column */
-  --sc-mint: #82ddb1;          /* main buttons */
-  --sc-mint-chat: #75d0a3;     /* the WhatsApp button */
-  --sc-page: #f3f6fb;          /* page background */
-  --sc-surface: #ffffff;       /* cards, inputs */
-  --sc-line: #ced5e1;          /* borders */
-  --sc-soft: #e6ebf3;          /* soft dividers */
-  --sc-grey: #58647b;          /* body grey */
-  --sc-ok: #2fa56f;            /* success green */
-  --sc-ok-soft: #e3f7ed;
-  --sc-ok-ink: #1d7a4f;         /* success as small text: #2fa56f is too faint on white */
-  --sc-wait: #8a5a00;          /* pending: amber text */
-  --sc-wait-soft: #fff3d6;
-  --sc-wait-line: #f1d58f;
-  --sc-err: #c4452f;           /* a refused form */
-  --sc-placeholder: #8a95aa;
+  /* Every value is a brand token from static/css/tokens.css. */
+  --sc-navy: var(--c-navy);          /* headers, primary text, footer, dark buttons */
+  --sc-navy-deep: var(--c-navy-3);   /* the desk behind the phone column */
+  --sc-mint: var(--c-navy);          /* main buttons: navy, with cream text */
+  --sc-on-mint: var(--c-cream);
+  --sc-mint-chat: var(--c-white);    /* the WhatsApp button: a white circle */
+  --sc-page: var(--c-cream);         /* page background */
+  --sc-surface: var(--c-white);      /* cards, inputs */
+  --sc-line: var(--c-line);          /* borders */
+  --sc-field-line: var(--c-faint);   /* input borders */
+  --sc-soft: var(--c-line-2);        /* soft dividers */
+  --sc-fill: var(--c-soft);          /* quiet fills */
+  --sc-grey: var(--c-muted);         /* body grey */
+  --sc-ok: var(--c-green);           /* success green */
+  --sc-ok-soft: var(--c-green-tint);
+  --sc-ok-ink: var(--c-green);
+  --sc-link: var(--c-green);
+  --sc-focus: var(--c-green);
+  --sc-wait: var(--c-warning);       /* pending: amber text */
+  --sc-wait-soft: var(--c-warning-tint);
+  --sc-wait-line: #EBD39A;
+  --sc-err: var(--c-error);          /* a refused form */
+  --sc-err-soft: var(--c-error-tint);
+  --sc-placeholder: var(--c-faint);
 
   --sc-ink: var(--sc-navy);            /* text on the page */
   --sc-dark-bg: var(--sc-navy);        /* "dark" pill buttons */
-  --sc-dark-fg: #ffffff;
+  --sc-dark-fg: var(--c-cream);
 
-  --sc-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --sc-r-pill: 999px;
-  --sc-r-card: 28px;
-  --sc-r-input: 18px;
-  --sc-h-input: 56px;
-  --sc-h-pill: 58px;
-  --sc-icon-btn: 46px;
+  --sc-font: var(--f-body);
+  --sc-font-display: var(--f-display);
+  --sc-font-label: var(--f-label);
+  --sc-r-pill: var(--r-button);
+  --sc-r-card: var(--r-card);
+  --sc-r-input: var(--r-input);
+  --sc-h-input: var(--size-field);
+  --sc-h-pill: var(--size-cta);
+  --sc-icon-btn: var(--size-icon-btn);
   --sc-col: 430px;
 }
 [data-theme="dark"] {
-  --sc-page: #0b1528;
-  --sc-surface: #13213b;
-  --sc-line: #2b3c5c;
-  --sc-soft: #1f2e4b;
-  --sc-grey: #a9b8d2;
-  --sc-ink: #eaf0fa;
-  --sc-dark-bg: #eaf0fa;
-  --sc-dark-fg: var(--sc-navy);
-  --sc-ok-soft: #123a2a;
-  --sc-ok-ink: #5fd39c;
-  --sc-wait: #f1c96b;
-  --sc-wait-soft: #3a2e10;
+  --sc-page: var(--c-dark-ground);
+  --sc-surface: var(--c-dark-surface);
+  --sc-line: var(--c-dark-line);
+  --sc-field-line: var(--c-dark-faint);
+  --sc-soft: var(--c-dark-line-2);
+  --sc-fill: var(--c-dark-soft);
+  --sc-grey: var(--c-dark-muted);
+  --sc-ink: var(--c-dark-text);
+  --sc-mint: var(--c-dark-green);
+  --sc-on-mint: var(--c-navy);
+  --sc-mint-chat: var(--c-dark-surface);
+  --sc-dark-bg: var(--c-dark-text);
+  --sc-dark-fg: var(--c-navy);
+  --sc-ok: var(--c-dark-green);
+  --sc-ok-soft: var(--c-dark-green-tint);
+  --sc-ok-ink: var(--c-dark-green);
+  --sc-link: var(--c-dark-green);
+  --sc-focus: var(--c-dark-green);
+  --sc-wait: var(--c-dark-warning);
+  --sc-wait-soft: var(--c-dark-warning-tint);
   --sc-wait-line: #6b5520;
-  --sc-err: #ff8a73;
-  --sc-placeholder: #7f8ca6;
+  --sc-err: var(--c-dark-error);
+  --sc-err-soft: var(--c-dark-error-tint);
+  --sc-placeholder: var(--c-dark-faint);
 }
 
 /* --- The stage: a phone-width column, on a dark desk from 700px up ------- */
@@ -5434,7 +5404,7 @@ h2.auth-title {
   .sc-phone {
     min-height: min(860px, 94vh);
     border-radius: 44px;
-    border: 10px solid #050b18;
+    border: 10px solid var(--c-navy-3);
     box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
   }
 }
@@ -5476,7 +5446,7 @@ h2.auth-title {
 }
 .sc-back:focus-visible, .sc-chat:focus-visible, .sc-pill:focus-visible, .sc-chip:focus-visible,
 .sc-mini:focus-visible, .sc-row:focus-visible, .sc-iconbtn:focus-visible, .sc-link:focus-visible {
-  outline: 3px solid var(--sc-mint); outline-offset: 2px;
+  outline: 3px solid var(--sc-focus); outline-offset: 2px;
 }
 
 /* --- Type ----------------------------------------------------------------- */
@@ -5507,7 +5477,7 @@ h2.auth-title {
 }
 .sc-pill:active { transform: scale(0.98); }
 .sc-pill:disabled, .sc-pill[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-.sc-pill-mint { background: var(--sc-mint); color: var(--sc-navy); }
+.sc-pill-mint { background: var(--sc-mint); color: var(--sc-on-mint); }
 .sc-pill-navy { background: var(--sc-dark-bg); color: var(--sc-dark-fg); }
 .sc-pill-outline { background: var(--sc-surface); color: var(--sc-ink); border: 1.5px solid var(--sc-line); }
 .sc-pill-glass { background: transparent; color: #ffffff; border: 1.5px solid rgb(255 255 255 / 0.75); }
@@ -5594,13 +5564,13 @@ a.sc-row, button.sc-row { cursor: pointer; }
   background: var(--sc-surface); color: var(--sc-ink); font-weight: 700; font-size: 15px; cursor: pointer;
 }
 .sc-chip input:checked + span { background: var(--sc-dark-bg); border-color: var(--sc-dark-bg); color: var(--sc-dark-fg); }
-.sc-chip input:focus-visible + span { outline: 3px solid var(--sc-mint); outline-offset: 2px; }
+.sc-chip input:focus-visible + span { outline: 3px solid var(--sc-focus); outline-offset: 2px; }
 
 /* --- Money ---------------------------------------------------------------- */
 .sc-due { font-weight: 800; font-size: 38px; letter-spacing: -1px; margin-top: 4px; }
 .sc-due small { font-size: 16px; font-weight: 600; color: var(--sc-grey); letter-spacing: 0; }
 .sc-bar { height: 10px; border-radius: 99px; background: var(--sc-soft); overflow: hidden; margin-top: 14px; }
-.sc-bar i { display: block; height: 100%; border-radius: 99px; background: var(--sc-mint-chat); transition: width 0.4s; }
+.sc-bar i { display: block; height: 100%; border-radius: 99px; background: var(--sc-ok); transition: width 0.4s; }
 .sc-split { display: flex; justify-content: space-between; color: var(--sc-grey); font-size: 13.5px; margin-top: 10px; }
 .sc-lines { margin-top: 12px; display: grid; gap: 6px; font-size: 13.5px; color: var(--sc-grey); }
 .sc-lines div { display: flex; justify-content: space-between; gap: 10px; }
@@ -5620,7 +5590,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-tagl { font-weight: 700; font-size: 18px; margin-top: 14px; }
 .sc-subl { color: rgb(255 255 255 / 0.82); font-size: 16px; line-height: 1.55; margin-top: 12px; }
 .sc-loginline { color: rgb(255 255 255 / 0.8); font-size: 15px; text-align: center; }
-.sc-loginline a { color: var(--sc-mint); font-weight: 800; text-decoration: none; padding: 6px 2px; }
+.sc-loginline a { color: var(--sc-link); font-weight: 700; text-decoration: none; padding: 6px 2px; }
 .sc-legal { color: rgb(255 255 255 / 0.6); font-size: 12.5px; line-height: 1.5; text-align: center; }
 .sc-legal a { color: rgb(255 255 255 / 0.85); }
 
@@ -5633,7 +5603,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-dhead .sc-top { padding-top: 18px; }
 .sc-dhead .sc-iconbtn { background: transparent; border-color: rgb(255 255 255 / 0.6); color: #ffffff; }
 .sc-dhead .sc-bar { background: rgb(255 255 255 / 0.15); }
-.sc-dhead .sc-bar i { background: var(--sc-mint); }
+.sc-dhead .sc-bar i { background: var(--c-green-light); }
 .sc-dhead-kicker { color: rgb(255 255 255 / 0.75); font-size: 14px; margin-top: 6px; }
 .sc-big { font-weight: 800; font-size: 36px; letter-spacing: -1px; margin-top: 4px; }
 .sc-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
@@ -5735,7 +5705,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-top-spacer { width: var(--sc-icon-btn); flex: 0 0 auto; }
 .sc-stepper { margin-bottom: 18px; }
 .sc-stepper > i { background-color: var(--sc-line); }
-.sc-stepper > i.is-done { background-color: var(--sc-mint); }
+.sc-stepper > i.is-done { background-color: var(--sc-ok); }
 .sc-signup-brand { margin: 6px 0 10px; }
 .sc-signup-brand .sc-wm { font-size: 20px; }
 .sc-logo-ring { border: 1.5px solid var(--sc-line); }

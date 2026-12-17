@@ -70,20 +70,27 @@ class SplashCopyTests(SplashTestCase):
     def test_light_only_and_no_external_fonts(self):
         self.assertIn('data-theme="light" data-theme-lock', self.html)
         self.assertNotIn("fonts.googleapis.com", self.html)
-        source = Path(settings.BASE_DIR, "assets", "app.css").read_text(encoding="utf-8")
-        self.assertIn('font-family: "Plus Jakarta Sans"', source)
+        tokens = Path(settings.BASE_DIR, "static", "css", "tokens.css").read_text(encoding="utf-8")
+        for family in ("Fraunces", "DM Sans", "DM Mono"):
+            self.assertIn('font-family: "%s"' % family, tokens)
 
     def test_the_design_tokens_live_in_the_shared_stylesheet(self):
+        tokens = Path(settings.BASE_DIR, "static", "css", "tokens.css").read_text(encoding="utf-8")
+        for token in ("--c-cream: #FBFAF6", "--c-white: #FFFFFF", "--c-soft: #F1EFE7",
+                      "--c-navy: #12203A", "--c-muted: #566074", "--c-faint: #8A91A2",
+                      "--c-green: #1B6B4F", "--c-green-tint: #E7F1EC", "--c-line: #D9D5CA",
+                      "--c-line-2: #E4E1D8", "--c-error: #B42318", "--c-error-tint: #FDECEA",
+                      "--c-warning: #8A5A00", "--c-warning-tint: #FFF4DB",
+                      "--r-button: 14px", "--r-card: 20px"):
+            with self.subTest(token=token):
+                self.assertIn(token, tokens)
         source = Path(settings.BASE_DIR, "assets", "app.css").read_text(encoding="utf-8")
-        for token in ("--sc-navy: #142444", "--sc-mint: #82ddb1", "--sc-mint-chat: #75d0a3",
-                      "--sc-page: #f3f6fb", "--sc-line: #ced5e1", "--sc-soft: #e6ebf3",
-                      "--sc-grey: #58647b", "--sc-ok: #2fa56f", "--sc-r-card: 28px",
-                      "--sc-r-input: 18px", "--sc-h-input: 56px", "--sc-icon-btn: 46px",
-                      "--sc-col: 430px"):
+        for token in ("--sc-navy: var(--c-navy)", "--sc-page: var(--c-cream)",
+                      "--sc-line: var(--c-line)", "--sc-col: 430px"):
             with self.subTest(token=token):
                 self.assertIn(token, source)
         # Not repeated inline on the page.
-        self.assertNotIn("#82ddb1", self.html.lower())
+        self.assertNotIn("#1b6b4f", self.html.lower())
 
     def test_structured_data_stays(self):
         self.assertIn('<script type="application/ld+json">', self.html)

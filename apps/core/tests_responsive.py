@@ -256,7 +256,7 @@ class SelfHostedFontTests(ResponsiveTestCase):
     def test_every_font_the_stylesheet_names_is_shipped(self):
         import re
 
-        source = Path(settings.BASE_DIR, "assets", "app.css").read_text(encoding="utf-8")
+        source = Path(settings.BASE_DIR, "static", "css", "tokens.css").read_text(encoding="utf-8")
         names = re.findall(r"\.\./fonts/([\w.-]+\.woff2)", source)
 
         self.assertGreater(len(names), 5)
@@ -266,9 +266,18 @@ class SelfHostedFontTests(ResponsiveTestCase):
     def test_the_naira_sign_is_inside_a_range_we_ship(self):
         import re
 
-        source = Path(settings.BASE_DIR, "assets", "app.css").read_text(encoding="utf-8")
-        for family in ("Public Sans", "IBM Plex Mono"):
+        source = Path(settings.BASE_DIR, "static", "css", "tokens.css").read_text(encoding="utf-8")
+        for family in ("DM Sans", "DM Mono", "Fraunces"):
             ranges = re.findall(
                 r'font-family: "%s";.*?unicode-range: ([^;]+);' % family, source, re.S
             )
             self.assertTrue(any("U+20A0-20AB" in r for r in ranges), family)
+
+    def test_every_layout_loads_the_tokens_before_the_stylesheet(self):
+        templates = Path(settings.BASE_DIR, "templates")
+        for path in templates.rglob("*.html"):
+            text = path.read_text(encoding="utf-8")
+            if "css/app.css" not in text:
+                continue
+            self.assertIn("css/tokens.css", text, path.name)
+            self.assertLess(text.index("css/tokens.css"), text.index("css/app.css"), path.name)
