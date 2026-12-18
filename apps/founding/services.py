@@ -27,9 +27,31 @@ def apply_quote(application: PioneerApplication, now=None, settings: PioneerSett
     application.tier = q.tier.number
     application.term_price = q.price
     application.slot_fee = q.slot_fee
-    application.quote_valid_until = now + timedelta(days=settings.quote_valid_days)
+    application.quote_valid_until = price_valid_until(now, settings)
+    application.price_lock = settings.price_lock_words
     application.status = Status.QUOTED if places_left(settings) > 0 else Status.WAITING
     return application
+
+
+def price_valid_until(now=None, settings: PioneerSettings | None = None):
+    """How long a price shown now stays good: to the end of the day this group
+    closes, or ``quote_valid_days`` from now if no close date is set."""
+    from datetime import datetime, time
+
+    now = now or timezone.now()
+    settings = settings or PioneerSettings.load()
+    if settings.cohort_closes_on:
+        end = datetime.combine(settings.cohort_closes_on, time(23, 59, 59))
+        return timezone.make_aware(end, timezone.get_current_timezone())
+    return now + timedelta(days=settings.quote_valid_days)
+
+
+def cohort_closed(now=None, settings: PioneerSettings | None = None) -> bool:
+    """True once the close date has passed. No date set: never closed."""
+    settings = settings or PioneerSettings.load()
+    if not settings.cohort_closes_on:
+        return False
+    return timezone.localdate(now or timezone.now()) > settings.cohort_closes_on
 
 
 def refresh_quote(application: PioneerApplication, now=None) -> bool:
@@ -45,8 +67,7 @@ def refresh_quote(application: PioneerApplication, now=None) -> bool:
 def extend_quote(application: PioneerApplication, now=None) -> None:
     """Another full validity period from now, at the price already quoted."""
     now = now or timezone.now()
-    days = PioneerSettings.load().quote_valid_days
-    application.quote_valid_until = now + timedelta(days=days)
+    application.quote_valid_until = price_valid_until(now)
     if application.status == Status.EXPIRED:
         application.status = Status.QUOTED
 
@@ -83,14 +104,18 @@ def whatsapp(settings: PioneerSettings | None = None, text: str = "") -> dict:
     return {"number": number, "display": display, "url": url}
 
 
-def page_context(settings: PioneerSettings | None = None) -> dict:
-    """The values the founding templates show."""
+def page_context(settings: PioneerSettings | None = None, price_lock: str = "") -> dict:
+    """The values the founding templates show.
+
+    ``price_lock`` is what one school was promised ("12 months"), for its own
+    quote; left blank, today's setting is shown.
+    """
     s = settings or PioneerSettings.load()
+    price_lock = price_lock or s.price_lock_words
     perks = (
         "Free setup, done for you",
-        "A direct line to the founder",
         "One feature vote every term",
-        f"Your price held for {s.price_hold_months} months, then increases capped at "
+        f"Your price held for {price_lock}, then increases capped at "
         f"{s.increase_cap_percent}% a year",
         "Founding school status",
     )
@@ -101,7 +126,10 @@ def page_context(settings: PioneerSettings | None = None) -> dict:
             "places_left": places_left(s),
             "quote_days": s.quote_valid_days,
             "setup_fee": config.SETUP_FEE,
-            "price_hold_months": s.price_hold_months,
+            "price_lock": price_lock,
+            "cohort_closes_on": s.cohort_closes_on,
+            "next_cohort_opens_on": s.next_cohort_opens_on,
+            "self_service_open": s.self_service_open,
             "increase_cap": s.increase_cap_percent,
             "refund_line": config.REFUND_LINE,
             "why_limited": config.WHY_LIMITED_LINE,

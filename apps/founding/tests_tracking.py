@@ -8,7 +8,8 @@ from .tests_apply import valid_data
 
 class TrackingTests(TestCase):
     def counts(self):
-        return {k: FoundingEvent.objects.filter(kind=k).count() for k in EventKind.values}
+        counts = {k: FoundingEvent.objects.filter(kind=k).count() for k in EventKind.values}
+        return {k: n for k, n in counts.items() if n}
 
     def test_views_and_submissions_are_counted(self):
         self.client.get(reverse("founding:apply"))

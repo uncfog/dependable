@@ -98,7 +98,7 @@ class QuoteView(View):
             application.status = Status.EXPIRED
             application.save(update_fields=["status"])
         response = render(request, self.template_name, {
-            **page_context(),
+            **page_context(price_lock=application.price_lock),
             "application": application,
             "expired": expired,
             "waiting": application.status == Status.WAITING,

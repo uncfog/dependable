@@ -10,13 +10,14 @@ class PricingPageTests(TestCase):
         self.assertEqual(page.status_code, 200)
         for text in ("₦30,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000",
                      "₦10,000", "₦20,000", "₦40,000", "₦75,000", "₦150,000",
-                     "Free setup, done for you", "A direct line to the founder",
+                     "Free setup, done for you",
                      "One feature vote every term",
-                     "Your price held for 12 months, then increases capped at 15% a year",
+                     "Your price held for 3 terms, then increases capped at 15% a year",
                      "Founding school status", "There is no charge for the long August and September vacation.",
                      "Join the Pioneers"):
             with self.subTest(text=text):
                 self.assertContains(page, text)
+        self.assertNotContains(page, "founder")
 
     def test_setup_fee_shown_when_set(self):
         original = config.SETUP_FEE

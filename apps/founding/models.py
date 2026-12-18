@@ -71,6 +71,9 @@ class PioneerApplication(models.Model):
     term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
     slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
     quote_valid_until = models.DateTimeField(null=True, blank=True)
+    #: What the quote promised about the price, in words ("12 months", "3 terms"),
+    #: saved when it was quoted so a later settings change never rewrites it.
+    price_lock = models.CharField("price held for", max_length=40, blank=True)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW, db_index=True)
     school = models.ForeignKey(
@@ -168,7 +171,7 @@ class PioneerSettings(models.Model):
 
     total_places = models.PositiveSmallIntegerField("founding places", default=10)
     quote_valid_days = models.PositiveSmallIntegerField("quote valid for (days)", default=7)
-    price_hold_months = models.PositiveSmallIntegerField("price held for (months)", default=12)
+    price_hold_terms = models.PositiveSmallIntegerField("price held for (terms)", default=3)
     increase_cap_percent = models.PositiveSmallIntegerField("yearly increase cap after that (%)", default=15)
     bank_name = models.CharField(max_length=80, blank=True)
     account_number = models.CharField(max_length=20, blank=True)
@@ -176,6 +179,20 @@ class PioneerSettings(models.Model):
     whatsapp_number = models.CharField(
         "WhatsApp number", max_length=20, blank=True,
         help_text="International format without +, e.g. 2348135513401. Proof of payment goes here.",
+    )
+    support_whatsapp_number = models.CharField(
+        "support WhatsApp number", max_length=20, blank=True,
+        help_text="Where Need help goes. International format without +. Blank uses the built-in number. "
+        "Edited from your account settings.",
+    )
+    cohort_closes_on = models.DateField(
+        "this group closes on", null=True, blank=True,
+        help_text="Prices shown to a school are valid until this date. Blank: valid for the days above.",
+    )
+    next_cohort_opens_on = models.DateField("next group opens on", null=True, blank=True)
+    self_service_open = models.BooleanField(
+        "Start setup is open", default=False,
+        help_text="On: schools can start setup themselves and go live by paying. Off: nobody sees it.",
     )
     telegram_chat_id = models.CharField(
         "Telegram chat id", max_length=40, blank=True,
@@ -193,6 +210,12 @@ class PioneerSettings(models.Model):
     def save(self, *args, **kwargs):
         self.pk = 1
         super().save(*args, **kwargs)
+
+    @property
+    def price_lock_words(self) -> str:
+        """How long a new school's price is held, in words: "3 terms"."""
+        n = self.price_hold_terms
+        return f"{n} term{'' if n == 1 else 's'}"
 
     @classmethod
     def load(cls) -> "PioneerSettings":
@@ -244,6 +267,11 @@ class EventKind(models.TextChoices):
     FORM_VIEW = "form_view", "Form viewed"
     SUBMIT = "submit", "Application submitted"
     PRICING_VIEW = "pricing_view", "Pricing page viewed"
+    SETUP_STARTED = "setup_started", "Setup started"
+    IMPORT_DONE = "import_done", "First import done"
+    GO_LIVE_VIEWED = "go_live_viewed", "Go live screen viewed"
+    DEPOSIT_PAID = "deposit_paid", "Go-live payment matched"
+    WAITLIST_JOINED = "waitlist_joined", "Joined the waitlist"
 
 
 class FoundingEvent(models.Model):

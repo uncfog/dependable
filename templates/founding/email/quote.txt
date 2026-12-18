@@ -15,7 +15,7 @@ First term price:      {{ application.term_price|naira }}
 Less slot fee credit: -{{ application.slot_fee|naira }}
 First term balance:    {{ application.first_term_balance|naira }}
 Every term after:      {{ application.term_price|naira }}
-Price held for {{ founding.price_hold_months }} months, then increases capped at {{ founding.increase_cap }}% a year.
+Price held for {{ founding.price_lock }}, then increases capped at {{ founding.increase_cap }}% a year.
 {{ founding.no_vacation_charge }}
 
 PAY THE SLOT FEE TO

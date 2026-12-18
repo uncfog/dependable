@@ -65,8 +65,10 @@ class TierConfigTests(TestCase):
 
     def test_settings_defaults(self):
         s = PioneerSettings.load()
-        self.assertEqual((s.total_places, s.quote_valid_days, s.price_hold_months, s.increase_cap_percent),
-                         (10, 7, 12, 15))
+        self.assertEqual((s.total_places, s.quote_valid_days, s.price_hold_terms, s.increase_cap_percent),
+                         (10, 7, 3, 15))
+        self.assertEqual(s.price_lock_words, "3 terms")
+        self.assertFalse(s.self_service_open)
         self.assertEqual(PioneerSettings.objects.count(), 1)
         PioneerSettings(total_places=12).save()  # always the one row
         self.assertEqual(PioneerSettings.objects.count(), 1)
@@ -128,3 +130,42 @@ class QuoteExpiryTests(TestCase):
         app = make_application()
         self.assertEqual(app.status, Status.WAITING)
         self.assertEqual(app.term_price, 60_000)  # still priced, for when a place opens
+
+
+class PriceLockTests(TestCase):
+    """A quote keeps the price hold it was given, whatever the setting says later."""
+
+    def test_a_new_quote_saves_todays_hold_in_terms(self):
+        from .services import apply_quote
+        from .testing import make_application
+
+        app = make_application()
+        apply_quote(app)
+        self.assertEqual(app.price_lock, "3 terms")
+
+    def test_an_old_quote_keeps_its_months_on_its_page(self):
+        from django.urls import reverse  # noqa: F401
+        from .services import apply_quote
+        from .testing import make_application
+        from .tokens import quote_path
+
+        app = make_application()
+        apply_quote(app)
+        app.price_lock = "12 months"
+        app.save()
+        page = self.client.get(quote_path(app))
+        self.assertContains(page, "Your price held for 12 months")
+        self.assertNotContains(page, "3 terms")
+
+    def test_price_valid_until_the_group_closes(self):
+        from datetime import date
+        from django.utils import timezone
+        from .services import cohort_closed, price_valid_until
+
+        s = PioneerSettings.load()
+        s.cohort_closes_on = date(2027, 1, 30)
+        s.save()
+        until = timezone.localtime(price_valid_until())
+        self.assertEqual(until.date(), date(2027, 1, 30))
+        self.assertTrue(cohort_closed(now=timezone.make_aware(timezone.datetime(2027, 1, 31, 9))))
+        self.assertFalse(cohort_closed(now=timezone.make_aware(timezone.datetime(2027, 1, 30, 22))))

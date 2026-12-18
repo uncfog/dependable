@@ -91,7 +91,7 @@ def _owner_email() -> str:
 
 
 def _context(application) -> dict:
-    context = {**branding(), **page_context(), "application": application}
+    context = {**branding(), **page_context(price_lock=application.price_lock), "application": application}
     site = _site()
     if site:
         origin, host = site

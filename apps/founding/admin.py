@@ -161,9 +161,10 @@ class PricingTierAdmin(admin.ModelAdmin):
 @admin.register(PioneerSettings)
 class PioneerSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
-        ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_months", "increase_cap_percent")}),
+        ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_terms", "increase_cap_percent")}),
+        ("This group", {"fields": ("self_service_open", "cohort_closes_on", "next_cohort_opens_on")}),
         ("Where slot fees are paid", {"fields": ("bank_name", "account_number", "account_name")}),
-        ("Contact", {"fields": ("whatsapp_number", "telegram_chat_id")}),
+        ("Contact", {"fields": ("whatsapp_number", "support_whatsapp_number", "telegram_chat_id")}),
     )
 
     def has_add_permission(self, request):
@@ -251,7 +252,12 @@ class FoundingEventAdmin(admin.ModelAdmin):
         submits = queryset.filter(kind=EventKind.SUBMIT).count()
         pricing = queryset.filter(kind=EventKind.PRICING_VIEW).count()
         rate = f"{submits / views:.0%}" if views else "n/a"
-        response.context_data["subtitle"] = (
-            f"Form views: {views} · Submissions: {submits} · Conversion: {rate} · Pricing views: {pricing}"
-        )
+        subtitle = f"Form views: {views} · Submissions: {submits} · Conversion: {rate} · Pricing views: {pricing}"
+        setup = {k: queryset.filter(kind=k).count() for k in (
+            EventKind.SETUP_STARTED, EventKind.IMPORT_DONE, EventKind.GO_LIVE_VIEWED,
+            EventKind.DEPOSIT_PAID, EventKind.WAITLIST_JOINED,
+        )}
+        if any(setup.values()):
+            subtitle += " · " + " · ".join(f"{EventKind(k).label}: {n}" for k, n in setup.items())
+        response.context_data["subtitle"] = subtitle
         return response

@@ -25,9 +25,9 @@
     <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">Less slot fee credit</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">&minus;{{ application.slot_fee|naira }}</td></tr>
     <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;"><strong>First term balance</strong></td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;"><strong>{{ application.first_term_balance|naira }}</strong></td></tr>
     <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">Every term after</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">{{ application.term_price|naira }}</td></tr>
-    <tr><td style="padding:6px 0;">Price held for</td><td align="right" style="padding:6px 0;">{{ founding.price_hold_months }} months</td></tr>
+    <tr><td style="padding:6px 0;">Price held for</td><td align="right" style="padding:6px 0;">{{ founding.price_lock }}</td></tr>
   </table>
-  <p style="margin:0 0 14px 0;font-size:14px;color:#566074;">{{ founding.no_vacation_charge }} After {{ founding.price_hold_months }} months, increases are capped at {{ founding.increase_cap }}% a year.</p>
+  <p style="margin:0 0 14px 0;font-size:14px;color:#566074;">{{ founding.no_vacation_charge }} After {{ founding.price_lock }}, increases are capped at {{ founding.increase_cap }}% a year.</p>
   <p style="margin:0 0 6px 0;"><strong style="color:#12203A;">Pay the slot fee to</strong></p>
   {% if bank.complete %}
   <p style="margin:0 0 14px 0;">{{ bank.bank_name }}<br>Account number: <strong style="color:#12203A;">{{ bank.account_number }}</strong><br>Account name: {{ bank.account_name }}</p>
