@@ -370,7 +370,9 @@ class FeeImportScreenTests(FeeImportTestCase):
         self.assertContains(response, "Primary 2")
         self.assertContains(response, "57,000")
 
-    def test_the_fee_list_offers_the_import(self):
+    def test_the_fee_list_offers_the_import_until_fees_are_set(self):
+        # Only on the empty list: no buttons across the top (the owner's decision).
+        FeeStructure.all_objects.all().delete()
         response = self.client.get(reverse("fees:structure_list"))
         self.assertContains(response, reverse("fees:structure_import"))
 

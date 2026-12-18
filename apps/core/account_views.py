@@ -133,6 +133,8 @@ class MeView(LoginRequiredMixin, TemplateView):
                     _from_sidebar(allowed, "schools:branch_list", "Campuses"),
                     _from_sidebar(allowed, "fees:term_list", "Sessions and terms",
                                   label="Session & terms"),
+                    _from_sidebar(allowed, "fees:structure_list",
+                                  "What each class pays each term"),
                     _from_sidebar(allowed, "staff:list", "Who can sign in, and as what",
                                   label="Staff & roles"),
                 ],

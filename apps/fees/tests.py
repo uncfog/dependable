@@ -293,18 +293,21 @@ class ViewPermissionTests(FeesTestCase):
     def test_bursar_list_hides_edit_controls(self):
         self.client.force_login(self.north_bursar)
         body = self.client.get(reverse("fees:structure_list")).content.decode()
-        self.assertNotIn("New structure", body)
+        self.assertNotIn(">Edit</a>", body)
 
     def test_owner_sees_edit_controls(self):
         self.client.force_login(self.alpha_owner)
         body = self.client.get(reverse("fees:structure_list")).content.decode()
-        self.assertIn("New structure", body)
+        self.assertIn(">Edit</a>", body)
+        # No buttons across the top: the owner's decision, 18 Dec.
+        self.assertNotIn("New structure", body)
+        self.assertNotIn("Payment plans", body)
 
     def test_principal_reads_the_list_without_edit_controls(self):
         self.client.force_login(self.north_principal)
         response = self.client.get(reverse("fees:structure_list"))
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("New structure", response.content.decode())
+        self.assertNotIn(">Edit</a>", response.content.decode())
 
     def test_anonymous_is_redirected_to_login(self):
         response = self.client.get(reverse("fees:structure_list"))

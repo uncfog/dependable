@@ -89,14 +89,26 @@ class BottomNavTests(ResponsiveTestCase):
     def test_it_never_offers_what_the_sidebar_does_not(self):
         """A shortcut has to pass the same gates, or it is a door that slams.
 
-        Me is the one exception: every signed-in account has its own page."""
+        Me is the one exception: every signed-in account has its own page. Fees
+        (Fees by class) rides on the Reports entry, as the report's own view."""
         me = reverse("core:me")
+        fees, report = reverse("reports:by_class"), reverse("reports:index")
         for role in Role.values:
             sections = nav_for(role, "", frozenset(), frozenset())
             hrefs = {item.href for section in sections for item in section.items}
             for item in bottom_nav_for(role, sections):
-                if item.href != me:
+                if item.href == fees:
+                    self.assertIn(report, hrefs)
+                elif item.href != me:
                     self.assertIn(item.href, hrefs)
+
+    def test_fees_opens_fees_by_class_and_lights_alone(self):
+        sections = nav_for(Role.SCHOOL_OWNER, "/reports/classes/", frozenset(), frozenset())
+        bar = {item.label: item for item in bottom_nav_for(
+            Role.SCHOOL_OWNER, sections, "/reports/classes/")}
+        self.assertEqual(bar["Fees"].href, reverse("reports:by_class"))
+        self.assertTrue(bar["Fees"].active)
+        self.assertFalse(bar["Reports"].active)
 
     def test_no_role_no_bar(self):
         self.assertEqual(bottom_nav_for(None, []), [])
@@ -125,6 +137,11 @@ class BottomNavTests(ResponsiveTestCase):
                 response = self.client.get(reverse(name))
                 active = [i.label for i in response.context["bottom_nav"] if i.active]
                 self.assertEqual(active, ["Me"])
+
+    def test_fee_structures_are_on_me(self):
+        self.client.force_login(self.bursar)
+        response = self.client.get(reverse("core:me"))
+        self.assertContains(response, f'href="{reverse("fees:structure_list")}"')
 
     def test_signed_out_pages_do_not_have_it(self):
         self.assertNotContains(self.client.get(reverse("login")), 'class="bottom-nav')

@@ -25,23 +25,9 @@
       <noscript><button type="submit" class="btn btn-secondary text-sm">Go</button></noscript>
     </form>
   {% endif %}
-  {% if "manage_fees" in capabilities and selected_term %}
-    <a href="{% url 'fees:structure_import' %}" class="btn btn-secondary text-sm">
-      Import from Excel
-    </a>
-    <a href="{% url 'fees:structure_create' %}?term={{ selected_term.pk }}"
-       class="btn btn-primary text-sm">
-      <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-           stroke="currentColor" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-      </svg>
-      <span>New structure</span>
-    </a>
-  {% endif %}
 {% endblock %}
 
 {% block content %}
-  {% include "partials/_fees_links.html" %}
   <div class="mb-5">
     {% include "core/_next_step.html" with after="fees" %}
   </div>
@@ -143,6 +129,7 @@
           {% if "manage_fees" in capabilities %}
             <a href="{% url 'fees:structure_create' %}?term={{ selected_term.pk }}"
                class="btn btn-primary mt-5 text-sm">Set the first one</a>
+            <p class="mt-3 text-sm">or <a href="{% url 'fees:structure_import' %}" class="font-medium text-brand-800 underline">import your fee schedule from Excel</a></p>
           {% else %}
             <p class="mt-4 text-xs">Your role can view fee structures but not change them.</p>
           {% endif %}

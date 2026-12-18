@@ -469,6 +469,10 @@ def nav_for(
 #: Sentinel url_name for the bar's last item: the account's own page ("Me"),
 #: which every signed-in role has and the sidebar does not list.
 ME = "__me__"
+#: The phone bar's Fees: Fees by class, the school's fees at a glance (the owner's
+#: decision, 18 Dec). It is a view of the report, so it rides on the report's
+#: sidebar entry. Fee structures moved to Me.
+FEES = "__fees_by_class__"
 
 #: URL names that light up "Me" in the bar: the page itself and All services,
 #: which is reached from it and from the home grid's More tile.
@@ -485,13 +489,13 @@ BOTTOM_NAV: dict[str, tuple[str, ...]] = {
         HOME, "core:platform_schools", "staff:list", "students:student_list", ME,
     ),
     Role.SCHOOL_OWNER: (
-        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+        HOME, "students:student_list", FEES, "reports:index", ME,
     ),
     Role.PRINCIPAL: (
-        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+        HOME, "students:student_list", FEES, "reports:index", ME,
     ),
     Role.BURSAR: (
-        HOME, "students:student_list", "fees:structure_list", "reports:index", ME,
+        HOME, "students:student_list", FEES, "reports:index", ME,
     ),
 }
 
@@ -539,6 +543,11 @@ def bottom_nav_for(
             if me is not None:
                 found.append(me)
             continue
+        if url_name == FEES:
+            fees = _fees_item(by_href, current_path)
+            if fees is not None:
+                found.append(fees)
+            continue
         name = home_url_name(role) if url_name == HOME else url_name
         try:
             item = by_href.get(reverse(name))
@@ -550,7 +559,28 @@ def bottom_nav_for(
         if me is not None and me.active and item.active:
             item = dataclasses.replace(item, active=False)
         found.append(dataclasses.replace(item, label=label))
+    if any(item.active and item.label == "Fees" for item in found):
+        # Fees by class lives under /reports/, so Reports matched too.
+        found = [
+            dataclasses.replace(item, active=False) if item.label == "Reports" else item
+            for item in found
+        ]
     return found
+
+
+def _fees_item(by_href: dict, current_path: str) -> ResolvedItem | None:
+    """Fees by class, offered wherever the sidebar offers the report."""
+    try:
+        report = by_href.get(reverse("reports:index"))
+        href = reverse("reports:by_class")
+    except NoReverseMatch:
+        return None
+    if report is None:
+        return None
+    return dataclasses.replace(
+        report, label="Fees", href=href, icon_paths=ICONS["money"], tour="",
+        active=bool(current_path) and current_path.startswith(href),
+    )
 
 
 def _keep_only_the_closest_match(sections: list[ResolvedSection]) -> None:
