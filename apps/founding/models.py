@@ -32,8 +32,8 @@ class Status(models.TextChoices):
     EXPIRED = "expired", "Quote expired"
 
 
-#: The statuses that hold one of the founding places: approval takes a place.
-HOLDS_A_PLACE = (Status.APPROVED, Status.ONBOARDED)
+#: The statuses that hold one of the founding places: paying takes a place.
+HOLDS_A_PLACE = (Status.SLOT_PAID, Status.APPROVED, Status.ONBOARDED)
 
 
 class PioneerApplication(models.Model):
@@ -232,10 +232,94 @@ class PioneerSettings(models.Model):
         return obj
 
 
+class GoLiveStatus(models.TextChoices):
+    SETUP = "setup", "Setting up"
+    WAITING = "waiting", "Paid: waiting for you to check"
+    LIVE = "live", "Live"
+    NO_PLACE = "no_place", "Paid, but no place left: refund due"
+    REFUNDED = "refunded", "Refunded"
+
+
+class GoLive(models.Model):
+    """A school that started setup itself, and its way to going live.
+
+    Made when the school starts setup (sign-up with Start setup open). The Go
+    live screen prices it from what it imported, and a matched bank alert for
+    the slot fee takes a founding place and makes the school live. This is the
+    new way's approval: no person, unless the match is uncertain.
+    """
+
+    school = models.OneToOneField("schools.School", on_delete=models.CASCADE, related_name="go_live")
+    status = models.CharField(max_length=10, choices=GoLiveStatus.choices, default=GoLiveStatus.SETUP, db_index=True)
+    #: The "I'll give feedback and a testimonial" box, ticked at Start setup.
+    agreed_at = models.DateTimeField("agreed to give feedback", null=True, blank=True)
+    first_import_at = models.DateTimeField(null=True, blank=True)
+
+    #: The price, worked out on the Go live screen from what was imported.
+    students = models.PositiveIntegerField(default=0)
+    fees_per_term = models.PositiveBigIntegerField("fees per term (₦)", default=0)
+    tier = models.PositiveSmallIntegerField(null=True, blank=True)
+    term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
+    slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
+    priced_at = models.DateTimeField("first saw its price", null=True, blank=True)
+    price_valid_until = models.DateTimeField(null=True, blank=True)
+
+    #: What it was promised when it went live; later setting changes don't touch it.
+    price_hold_terms = models.PositiveSmallIntegerField(null=True, blank=True)
+    increase_cap_percent = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    paid_at = models.DateTimeField(null=True, blank=True)
+    live_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    admin_note = models.TextField("notes", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "go-live"
+        verbose_name_plural = "go-lives (Start setup)"
+
+    def __str__(self) -> str:
+        return f"{self.school.name} · {self.get_status_display()}"
+
+    def add_note(self, text: str, when=None) -> None:
+        from django.utils import timezone
+
+        when = timezone.localtime(when or timezone.now())
+        self.admin_note = f"{self.admin_note}\n[{when:%Y-%m-%d %H:%M}] {text}".strip()
+
+    @property
+    def first_term_balance(self) -> int | None:
+        if self.term_price is None or self.slot_fee is None:
+            return None
+        return self.term_price - self.slot_fee
+
+    @property
+    def payer_names(self) -> list[str]:
+        """Names the slot fee could arrive under: the school's own account, the
+        school, and its owner."""
+        from django.contrib.auth import get_user_model
+
+        from apps.core.roles import Role
+
+        school = self.school
+        names = [school.bank_account_name, school.name]
+        owner = get_user_model().objects.filter(school=school, role=Role.SCHOOL_OWNER).order_by("pk").first()
+        if owner is not None:
+            names.append(owner.get_full_name())
+        seen, out = set(), []
+        for name in names:
+            key = " ".join((name or "").split()).upper()
+            if key and key not in seen:
+                seen.add(key)
+                out.append(name)
+        return out
+
+
 class AlertStatus(models.TextChoices):
     NEW = "new", "Not matched yet"
     UNREADABLE = "unreadable", "Couldn't read it"
-    MATCHED = "matched", "Matched: slot paid"
+    MATCHED = "matched", "Matched: paid"
     NEAR = "near", "Near match: waiting for you"
     CONFIRMED = "confirmed", "Near match: you confirmed"
     REJECTED = "rejected", "Near match: you rejected"
@@ -260,6 +344,10 @@ class BankAlert(models.Model):
     application = models.ForeignKey(
         PioneerApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_alerts",
         help_text="The application this payment was matched to.",
+    )
+    go_live = models.ForeignKey(
+        GoLive, null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_alerts",
+        help_text="The Start setup school this payment was matched to.",
     )
     #: The best name score against the applications considered, for checking by eye.
     best_score = models.FloatField(null=True, blank=True)

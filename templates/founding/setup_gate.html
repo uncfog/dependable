@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% comment %}A school in setup mode tried to take money, send a receipt or a reminder.{% endcomment %}
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <section class="card card-pad text-sm text-ink-700">
+    <h2 class="text-base font-extrabold text-ink-900">Go live first</h2>
+    <p class="mt-1">{{ school.name }} is still setting up. Taking payments, receipts and reminders start when you go live.</p>
+    <a class="btn btn-primary mt-4 text-sm" href="{% url 'founding:go_live' %}">Go live</a>
+  </section>
+</div>
+{% endblock %}

@@ -1,8 +1,11 @@
 """Approving a Pioneer application: the only place a school is made from one.
 
-Approve needs the slot fee marked paid first. In one transaction it creates the
-School, its first campus and its first admin (the owner), links them to the
-application, and marks it onboarded, which takes one of the founding places.
+Approve needs the slot fee marked paid first; paying is what took the founding
+place. In one transaction it creates the School, its first campus and its first
+admin (the owner), links them to the application, and marks it onboarded.
+
+This is the old way in (the Pioneers form). The new way, Start setup, has no
+approval: a matched payment makes the school live (golive.py).
 After the transaction commits, the owner is sent the welcome email with a link
 to choose a password. The application itself never signs in to anything.
 """
@@ -17,8 +20,7 @@ from django.utils import timezone
 
 from apps.schools.models import StudentBand
 
-from .models import PioneerApplication, PioneerSettings, Status
-from .places import places_left
+from .models import PioneerApplication, Status
 
 
 class ApprovalError(Exception):
@@ -55,8 +57,8 @@ def approve(application_id: int, *, email: str = "", note: str = "") -> Approved
             raise ApprovalError(f"{app.school_name} is already approved.")
         if app.status != Status.SLOT_PAID:
             raise ApprovalError(f"{app.school_name}: mark the slot fee paid before approving.")
-        if places_left(PioneerSettings.load()) <= 0:
-            raise ApprovalError("No founding places are left. Raise the number in Pioneer settings first.")
+        # The place was taken when the slot fee was paid (places.py), so there
+        # is nothing to count here.
         email = (email or app.email or "").strip()
         if not email:
             raise ApprovalError(f"{app.school_name} gave no email. Enter one for their first admin.")

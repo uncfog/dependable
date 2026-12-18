@@ -58,6 +58,10 @@ class Plan(models.TextChoices):
 
 
 class SchoolStatus(models.TextChoices):
+    #: A school that started setup itself and has not paid to go live yet. It
+    #: can import, review and see its numbers; it cannot collect from parents,
+    #: send receipts or send reminders (SchoolStatusMiddleware, parents app).
+    SETUP = "setup", "Setting up"
     ACTIVE = "active", "Active"
     TRIALING = "trialing", "Trialing"
     PAST_DUE = "past_due", "Past due"

@@ -48,7 +48,7 @@ class AdminActionTests(TestCase):
         self.act("mark_paid")
         self.assertEqual(self.app.status, Status.SLOT_PAID)
         self.assertIn("Paid in cash at the office", self.app.admin_note)
-        self.assertEqual(places_left(), 10)  # paying doesn't take a place; approval does
+        self.assertEqual(places_left(), 9)  # paying takes the place; approval doesn't take another
 
         self.act("approve_application", "Setup call booked")
         self.assertEqual(self.app.status, Status.ONBOARDED)
@@ -56,6 +56,8 @@ class AdminActionTests(TestCase):
         school = School.all_objects.get()
         self.assertEqual(self.app.school, school)
         self.assertEqual(school.name, "Bright Future School")
+        branch = school.branches.get()
+        self.assertEqual(branch.city, self.app.city)
         owner = User.objects.get(email="ada@example.com")
         self.assertEqual((owner.school, owner.role, owner.first_name, owner.last_name),
                          (school, "school_owner", "Ada", "Obi"))
@@ -99,11 +101,13 @@ class AdminActionTests(TestCase):
         self.app.refresh_from_db()
         self.assertEqual(self.app.status, Status.SLOT_PAID)
 
-    def test_no_places_left_refuses(self):
+    def test_paying_with_no_places_left_goes_to_the_waiting_list(self):
         for _ in range(10):
             make_application(status=Status.ONBOARDED)
-        PioneerApplication.objects.filter(pk=self.app.pk).update(status=Status.SLOT_PAID)
-        with self.assertRaisesMessage(ApprovalError, "No founding places are left"):
+        self.act("mark_paid")
+        self.assertEqual(self.app.status, Status.WAITING)
+        self.assertIn("refund due in full", self.app.admin_note)
+        with self.assertRaisesMessage(ApprovalError, "mark the slot fee paid"):
             approve(self.app.pk)
         self.assertEqual(School.all_objects.count(), 0)
 

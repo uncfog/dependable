@@ -174,6 +174,9 @@ class CommitView(ImportMixin, View):
         if finished:
             done = batch.rows.filter(status=RowStatus.DONE).count()
             messages.success(request, f"Imported {done} row{'' if done == 1 else 's'}.")
+            from apps.founding.golive import note_import
+
+            note_import(batch.school)
         elif batch.status == BatchStatus.DRAFT:
             messages.error(request, "Some rows need a decision first. Nothing was imported.")
         else:

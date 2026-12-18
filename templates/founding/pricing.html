@@ -13,12 +13,7 @@ and unchanged.
   <h1 class="sc-h">Pricing</h1>
   <p class="sc-lede">One price a term, set by how much your school collects in fees each term (students &times; average term fee).</p>
 
-  <div class="sc-card" role="table" aria-label="Price a term">
-    <div class="sc-kv" role="row"><span role="columnheader">Fees collected a term</span><b role="columnheader">Price a term</b></div>
-    {% for tier in founding.tiers %}
-      <div class="sc-kv" role="row"><span role="cell">{{ tier.label }}</span><b role="cell">{{ tier.term_price|naira }}</b></div>
-    {% endfor %}
-  </div>
+  {% include "founding/_tier_table.html" %}
   <p class="sc-note">{{ founding.no_vacation_charge }}</p>
 
   <div class="sc-card">
@@ -40,12 +35,9 @@ and unchanged.
     </ul>
   </div>
 
-  <div class="sc-card" role="table" aria-label="Slot fee to reserve a founding place">
+  <div class="sc-card">
     <b>Reserving a place</b>
-    <p class="sc-note">A slot fee reserves your place. It is not an extra charge: it comes off your first term. {{ founding.refund_line }}</p>
-    {% for tier in founding.tiers %}
-      <div class="sc-kv" role="row"><span role="cell">{{ tier.label }}</span><b role="cell">{{ tier.slot_fee|naira }}</b></div>
-    {% endfor %}
+    <p class="sc-note">The slot fee takes your place. It is not an extra charge: it comes off your first term. {{ founding.refund_line }}</p>
   </div>
 
   <div class="sc-gap"></div>

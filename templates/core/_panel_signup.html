@@ -50,6 +50,13 @@ button submits. After a failed POST the page opens on the first step with an err
         <span>I agree to {{ product_name }}&rsquo;s <a class="sc-link" href="{% url 'core:privacy' %}" target="_blank" rel="noopener">Terms and Privacy Policy</a></span>
       </label>
       {% for error in form.accept_terms.errors %}<p class="sc-err">{{ error }}</p>{% endfor %}
+      {% if form.give_back %}
+        <label class="sc-check">
+          {{ form.give_back }}
+          <span>I&rsquo;ll give feedback and a testimonial (<a class="sc-link" href="{% url 'founding:agreement' %}" target="_blank" rel="noopener">what this means</a>)</span>
+        </label>
+        {% for error in form.give_back.errors %}<p class="sc-err">{{ error }}</p>{% endfor %}
+      {% endif %}
 
       <button type="button" class="sc-pill sc-pill-mint sc-signup-cta" data-signup-next>Continue</button>
 

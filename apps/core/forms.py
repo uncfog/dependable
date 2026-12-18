@@ -265,6 +265,11 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
         label="I agree to the terms and privacy policy",
         error_messages={"required": "Tick the box to agree before you continue."},
     )
+    #: Start setup only: the founding schools' side of the deal.
+    give_back = forms.BooleanField(
+        label="I'll give feedback and a testimonial", required=False,
+        error_messages={"required": "Tick the box to agree before you continue."},
+    )
     password = forms.CharField(
         label="Password",
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
@@ -297,10 +302,15 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
         validate_password(password)
         return password
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, start_setup: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         # Where the school is: optional here, as the town was.
         self.setup_state_city(required=False)
+        self.start_setup = start_setup
+        if start_setup:
+            self.fields["give_back"].required = True
+        else:
+            del self.fields["give_back"]
 
     def clean(self):
         cleaned = self.clean_state_city(super().clean())

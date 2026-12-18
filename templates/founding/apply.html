@@ -14,7 +14,11 @@ classes and `.sc-form` draws them. Prices and places come from the admin
   <h1 class="sc-h">Join the Pioneers</h1>
   <p class="sc-strap">{{ button.line }}</p>
   <p class="sc-lede">{{ founding.why_limited }} Tell us about your school and you'll see your price straight away.</p>
-  <p class="sc-note"><a class="sc-link" href="{% url 'pricing' %}">See all prices and what founding schools get</a></p>
+  {% include "founding/_tier_table.html" %}
+  <p class="sc-note"><a class="sc-link" href="{% url 'pricing' %}">What founding schools get</a></p>
+  {% if founding.self_service_open and not button.waitlist %}
+    <p class="sc-note"><a class="sc-link" href="{% url 'core:signup' %}">Or start setup yourself</a>: free, and you pay only when you go live.</p>
+  {% endif %}
   <p class="sc-note">Prefer to talk? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
 
   {% if form.non_field_errors %}

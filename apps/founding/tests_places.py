@@ -20,14 +20,15 @@ class PlacesTests(TestCase):
             with self.subTest(left=left):
                 self.assertEqual((button(left)["label"], button(left)["line"]), (label, line))
 
-    def test_only_approval_takes_a_place(self):
+    def test_paying_takes_a_place(self):
         self.assertEqual(places_left(), 10)
-        for status in (Status.NEW, Status.QUOTED, Status.WAITING, Status.SLOT_PAID, Status.DECLINED, Status.EXPIRED):
+        for status in (Status.NEW, Status.QUOTED, Status.WAITING, Status.DECLINED, Status.EXPIRED):
             make_application(status=status)
         self.assertEqual(places_left(), 10)
+        make_application(status=Status.SLOT_PAID)
         make_application(status=Status.APPROVED)
         make_application(status=Status.ONBOARDED)
-        self.assertEqual(places_left(), 8)
+        self.assertEqual(places_left(), 7)
 
     def test_total_is_configurable(self):
         s = PioneerSettings.load()

@@ -1,0 +1,164 @@
+"""Start setup and go live: the new way in, and its approval.
+
+A school that starts setup itself is created in setup mode with a ``GoLive``
+row. It imports its students and fees, and the Go live screen prices it from
+what it imported: the fees its classes charge this term, added up over its
+active students, put through the same ``tier_for`` as every quote. It pays the
+tier's slot fee (taken off term one). When a bank alert for that amount matches
+the school, :func:`make_live` takes a founding place and switches the school to
+active. That is the approval: nobody presses anything unless the match is
+uncertain, and then the admin's "Confirm go-live" or a Telegram tap does it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import EventKind, FoundingEvent, GoLive, GoLiveStatus, PioneerSettings
+from .quote import current_tiers, tier_for
+
+
+@dataclass(frozen=True)
+class Imported:
+    students: int
+    fees_per_term: int
+
+
+def imported_fees(school) -> Imported:
+    """Active students and what their classes charge this term, in naira.
+
+    Class fees only: a child's own adjustments (an opening balance, a discount)
+    are left out, because the tier is about a term's fees, not old debts.
+    Runs inside the school's own request, so the scoped managers apply.
+    """
+    from apps.students import fees
+    from apps.students.models import Student, StudentStatus
+
+    students = list(Student.all_objects.filter(branch__school=school, status=StudentStatus.ACTIVE))
+    if not students:
+        return Imported(0, 0)
+    schedule = fees.load(students)
+    total = Decimal("0")
+    for student in students:
+        position = schedule.position_for(student)
+        total += max(position.expected - position.adjustment, Decimal("0"))
+    return Imported(len(students), int(total))
+
+
+def start(school, *, agreed: bool) -> GoLive:
+    """Called once, when a school starts setup. Importing is its first step, so
+    the records import (off by default) is switched on for it."""
+    from apps.schools.models import SchoolModule
+
+    SchoolModule.set_state(school, "onboarding", True)
+    go_live, _ = GoLive.objects.get_or_create(school=school)
+    if agreed and go_live.agreed_at is None:
+        go_live.agreed_at = timezone.now()
+        go_live.save(update_fields=["agreed_at"])
+    FoundingEvent.objects.create(kind=EventKind.SETUP_STARTED)
+    return go_live
+
+
+def note_import(school) -> None:
+    """The first finished import, counted once per school."""
+    go_live = GoLive.objects.filter(school=school, first_import_at__isnull=True).first()
+    if go_live is None:
+        return
+    go_live.first_import_at = timezone.now()
+    go_live.save(update_fields=["first_import_at"])
+    FoundingEvent.objects.create(kind=EventKind.IMPORT_DONE)
+
+
+def price(go_live: GoLive, now=None) -> GoLive:
+    """Work out the price from what is imported now, while the school is in setup.
+
+    The first time this runs is the school's first look at its price, which
+    starts how long the price is good for (to the group's close date, or
+    ``quote_valid_days``). An expired price gets a fresh validity at today's
+    prices, like a refreshed quote.
+    """
+    from .services import price_valid_until
+
+    if go_live.status != GoLiveStatus.SETUP:
+        return go_live
+    now = now or timezone.now()
+    found = imported_fees(go_live.school)
+    go_live.students = found.students
+    go_live.fees_per_term = found.fees_per_term
+    if found.students and found.fees_per_term:
+        tier = tier_for(found.fees_per_term, current_tiers())
+        go_live.tier, go_live.term_price, go_live.slot_fee = tier.number, tier.term_price, tier.slot_fee
+        if go_live.priced_at is None:
+            go_live.priced_at = now
+            FoundingEvent.objects.create(kind=EventKind.GO_LIVE_VIEWED)
+        if go_live.price_valid_until is None or now > go_live.price_valid_until:
+            go_live.price_valid_until = price_valid_until(now)
+    go_live.save()
+    return go_live
+
+
+def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
+    """The go-live step. Paid: take a place and switch the school on.
+
+    Full by the time the money arrives (the last place went to someone else
+    first): the school stays in setup, is marked for a full refund, and you are
+    told. Runs in one transaction with the place count, so two payments can't
+    both take the last place.
+    """
+    from apps.schools.models import School, SchoolStatus
+
+    from .places import places_left
+
+    with transaction.atomic():
+        PioneerSettings.objects.select_for_update().filter(pk=1).first()  # one place-taker at a time
+        go_live = GoLive.objects.select_for_update().get(pk=go_live_id)
+        if go_live.status in (GoLiveStatus.LIVE, GoLiveStatus.REFUNDED):
+            return go_live
+        now = timezone.now()
+        go_live.paid_at = go_live.paid_at or now
+        if alert is not None:
+            alert.go_live = go_live
+            alert.save(update_fields=["go_live"])
+        settings = PioneerSettings.load()
+        if places_left(settings) <= 0:
+            go_live.status = GoLiveStatus.NO_PLACE
+            go_live.add_note(f"{note} No founding place left: refund due in full.")
+            go_live.save()
+            transaction.on_commit(lambda: _tell(go_live, alert, full=True))
+            return go_live
+        go_live.status = GoLiveStatus.LIVE
+        go_live.live_at = now
+        go_live.price_hold_terms = settings.price_hold_terms
+        go_live.increase_cap_percent = settings.increase_cap_percent
+        go_live.add_note(note)
+        go_live.save()
+        School.all_objects.filter(pk=go_live.school_id).update(status=SchoolStatus.ACTIVE)
+        FoundingEvent.objects.create(kind=EventKind.DEPOSIT_PAID)
+        transaction.on_commit(lambda: _tell(go_live, alert, full=False))
+        return go_live
+
+
+def undo_live(go_live_id: int, note: str) -> GoLive:
+    """"Not theirs": the payment was someone else's. Back to setup, place freed."""
+    from apps.schools.models import School, SchoolStatus
+
+    with transaction.atomic():
+        go_live = GoLive.objects.select_for_update().get(pk=go_live_id)
+        go_live.status = GoLiveStatus.SETUP
+        go_live.paid_at = go_live.live_at = None
+        go_live.add_note(note)
+        go_live.save()
+        School.all_objects.filter(pk=go_live.school_id).update(status=SchoolStatus.SETUP)
+        return go_live
+
+
+def _tell(go_live: GoLive, alert, *, full: bool) -> None:
+    from .notify import send_go_live, send_live_email
+
+    send_go_live(go_live, alert, full=full)
+    if not full:
+        send_live_email(go_live)

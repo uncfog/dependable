@@ -1,0 +1,24 @@
+{% extends "sc/base.html" %}
+{% comment %}The one screen the Start setup box links to. Short on purpose.{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home %}
+    {% include "sc/_chat.html" %}
+  </div>
+  <p class="sc-eyebrow">Founding schools</p>
+  <h1 class="sc-h">What you agree to</h1>
+  <div class="sc-card">
+    <ul class="sc-lines">
+      <li>A short feedback call each term, when we ask.</li>
+      <li>A testimonial we can share, once SchoolCord is working for you.</li>
+    </ul>
+  </div>
+  <div class="sc-card">
+    <b>What you get</b>
+    <ul class="sc-lines">
+      {% for perk in founding.perks %}<li>{{ perk }}</li>{% endfor %}
+    </ul>
+    <p class="sc-note">{{ founding.refund_line }}</p>
+  </div>
+  <div class="sc-gap"></div>
+{% endblock %}

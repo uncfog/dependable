@@ -29,7 +29,8 @@ def apply_quote(application: PioneerApplication, now=None, settings: PioneerSett
     application.slot_fee = q.slot_fee
     application.quote_valid_until = price_valid_until(now, settings)
     application.price_lock = settings.price_lock_words
-    application.status = Status.QUOTED if places_left(settings) > 0 else Status.WAITING
+    full = places_left(settings) <= 0 or cohort_closed(now, settings)
+    application.status = Status.WAITING if full else Status.QUOTED
     return application
 
 

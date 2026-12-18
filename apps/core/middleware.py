@@ -88,6 +88,11 @@ _WRITABLE_WHEN_READ_ONLY = frozenset(
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
+#: What a school in setup mode (Start setup, not paid yet) cannot do: take
+#: money from parents, send receipts or reminders. Everything here is a change
+#: under these URL namespaces; reading them, importing and reviewing stay open.
+_NOT_IN_SETUP = frozenset({"payments", "messaging", "parent_app", "admissions"})
+
 
 class SchoolStatusMiddleware:
     """What a school's billing status does to the people who work there.
@@ -127,6 +132,16 @@ class SchoolStatusMiddleware:
             return None
 
         school = user.school
+        if school.status == SchoolStatus.SETUP:
+            if request.method in _SAFE_METHODS:
+                return None
+            name = self._url_name(request) or ""
+            if name.split(":", 1)[0] not in _NOT_IN_SETUP:
+                return None
+            return render(
+                request, "founding/setup_gate.html",
+                {"school": school, "page_title": "Go live first"}, status=403,
+            )
         if school.status in (SchoolStatus.SUSPENDED, SchoolStatus.CANCELLED):
             if self._url_name(request) in _OPEN_WHEN_LOCKED:
                 return None

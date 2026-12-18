@@ -6,7 +6,8 @@ from django.utils import timezone
 from .approval import ApprovalError, approve
 from .matching import mark_slot_paid, record_alert
 from .models import (
-    AlertStatus, BankAlert, EventKind, FoundingEvent, PioneerApplication, PioneerSettings, PricingTier, Status,
+    AlertStatus, BankAlert, EventKind, FoundingEvent, GoLive, GoLiveStatus, PioneerApplication, PioneerSettings,
+    PricingTier, Status,
 )
 from .places import places_left
 from .services import expire_stale_quotes, extend_quote
@@ -79,7 +80,11 @@ def _line(prefix: str, note: str) -> str:
 def mark_paid(request, app, data):
     if app.status not in (Status.QUOTED, Status.EXPIRED, Status.WAITING, Status.NEW):
         return f"{app.school_name} is {app.get_status_display().lower()}: not marked paid."
-    mark_slot_paid(app, _line("Slot paid, marked by hand", data["note"]))
+    from django.db import transaction
+
+    with transaction.atomic():
+        if not mark_slot_paid(app, _line("Slot paid, marked by hand", data["note"])):
+            return f"No founding place left: {app.school_name} is on the waiting list. Refund due."
 
 
 @_with_note("Approve (creates the school and its first admin)", "Approved", ApproveForm, one_at_a_time=True)
@@ -190,10 +195,13 @@ class BankAlertAddForm(forms.ModelForm):
 
 @admin.register(BankAlert)
 class BankAlertAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "amount", "sender_name", "occurred_at", "status", "best_score", "application")
+    list_display = (
+        "created_at", "amount", "sender_name", "occurred_at", "status", "best_score", "application", "go_live",
+    )
     list_filter = ("status", "created_at")
     search_fields = ("sender_name", "raw_text", "application__school_name")
     autocomplete_fields = ("application",)
+    raw_id_fields = ("go_live",)
     readonly_fields = ("fingerprint", "amount", "sender_name", "occurred_at", "has_time", "best_score", "created_at")
 
     def get_form(self, request, obj=None, **kwargs):
@@ -261,3 +269,49 @@ class FoundingEventAdmin(admin.ModelAdmin):
             subtitle += " · " + " · ".join(f"{EventKind(k).label}: {n}" for k, n in setup.items())
         response.context_data["subtitle"] = subtitle
         return response
+
+
+@_with_note("Confirm go-live (they paid)", "Confirmed go-live")
+def confirm_go_live(request, go_live, data):
+    from .golive import make_live
+
+    if go_live.status not in (GoLiveStatus.SETUP, GoLiveStatus.WAITING):
+        return f"{go_live.school.name} is {go_live.get_status_display().lower()}: not changed."
+    done = make_live(go_live.pk, _line("Paid, confirmed by hand", data["note"]))
+    if done.status != GoLiveStatus.LIVE:
+        return f"No founding place left: {go_live.school.name} stays in setup. Refund due."
+
+
+@_with_note("Mark refunded", "Marked refunded")
+def refund_go_live(request, go_live, data):
+    from django.utils import timezone
+
+    if go_live.status not in (GoLiveStatus.NO_PLACE, GoLiveStatus.SETUP, GoLiveStatus.WAITING):
+        return f"{go_live.school.name} is {go_live.get_status_display().lower()}: not changed."
+    go_live.status = GoLiveStatus.REFUNDED
+    go_live.refunded_at = timezone.now()
+    go_live.add_note(_line("Refunded", data["note"]))
+    go_live.save()
+
+
+@admin.register(GoLive)
+class GoLiveAdmin(admin.ModelAdmin):
+    """Schools that started setup themselves. A clear payment makes them live by
+    itself; use Confirm go-live only for a payment the matcher wasn't sure of."""
+
+    list_display = (
+        "school", "status", "students", "fees_per_term", "tier", "slot_fee", "price_valid_until",
+        "agreed_at", "first_import_at", "live_at", "created_at",
+    )
+    list_filter = ("status", "tier", "created_at")
+    search_fields = ("school__name",)
+    readonly_fields = (
+        "school", "agreed_at", "first_import_at", "students", "fees_per_term", "tier", "term_price", "slot_fee",
+        "priced_at", "price_valid_until", "price_hold_terms", "increase_cap_percent",
+        "paid_at", "live_at", "refunded_at", "created_at",
+    )
+    fields = readonly_fields[:1] + ("status",) + readonly_fields[1:] + ("admin_note",)
+    actions = [confirm_go_live, refund_go_live]
+
+    def has_add_permission(self, request):
+        return False

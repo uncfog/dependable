@@ -17,9 +17,10 @@ from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.ratelimit import HOUR, Limit, client_ip
 
+from . import config
 from .forms import PioneerApplicationForm
-from .matching import resolve_auto_match, resolve_near_match
-from .models import EventKind, FoundingEvent, Status
+from .matching import resolve_auto_match, resolve_go_live_auto, resolve_go_live_near, resolve_near_match
+from .models import EventKind, FoundingEvent, PioneerSettings, Status
 from .notify import notify_new_application, telegram_call, telegram_chat_id
 from .places import button
 from .services import apply_quote, page_context, refresh_quote
@@ -60,6 +61,8 @@ class ApplyView(View):
         application = apply_quote(form.save(commit=False))
         application.save()
         FoundingEvent.objects.create(kind=EventKind.SUBMIT)
+        if application.status == Status.WAITING:
+            FoundingEvent.objects.create(kind=EventKind.WAITLIST_JOINED)
         notify_new_application(application)
         return HttpResponseRedirect(quote_path(application))
 
@@ -147,7 +150,13 @@ class TelegramWebhookView(View):
         data = query.get("data") or ""
         near = re.fullmatch(r"f([cr]):(\d+):(\d+)", data)
         auto = re.fullmatch(r"a([cu]):(\d+):(\d+)", data)
-        if near:
+        go_near = re.fullmatch(r"g([cr]):(\d+):(\d+)", data)
+        go_auto = re.fullmatch(r"l([cu]):(\d+):(\d+)", data)
+        if go_near:
+            answer = resolve_go_live_near(int(go_near.group(2)), int(go_near.group(3)), confirm=go_near.group(1) == "c")
+        elif go_auto:
+            answer = resolve_go_live_auto(int(go_auto.group(2)), int(go_auto.group(3)), confirm=go_auto.group(1) == "c")
+        elif near:
             answer = resolve_near_match(int(near.group(2)), int(near.group(3)), confirm=near.group(1) == "c")
         elif auto:
             answer = resolve_auto_match(int(auto.group(2)), int(auto.group(3)), confirm=auto.group(1) == "c")
@@ -161,3 +170,53 @@ class TelegramWebhookView(View):
                 "text": f"{message.get('text', '')}\n\n{answer}"[:4000],
             })
         return JsonResponse({"ok": True})
+
+
+class AgreementView(View):
+    """The one-screen agreement the Start setup box links to."""
+
+    def get(self, request):
+        return render(request, "founding/agreement.html", {
+            **page_context(), "public_preview": True, "page_title": "What founding schools agree to",
+        })
+
+
+class GoLiveView(View):
+    """A Start setup school's Go live screen: its tier, what is due now, and
+    where to pay. Its owner only. A live school is sent home."""
+
+    template_name = "founding/go_live.html"
+
+    def get(self, request):
+        from django.contrib.auth.views import redirect_to_login
+        from django.shortcuts import redirect
+
+        from apps.core.navigation import home_url_for
+        from apps.core.roles import Role
+        from apps.schools.models import SchoolStatus
+
+        from .golive import price
+        from .models import GoLive, GoLiveStatus
+        from .places import places_left
+        from .services import bank_details, cohort_closed
+
+        user = request.user
+        if not user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        school = getattr(user, "school", None)
+        go_live = GoLive.objects.filter(school=school).first() if school else None
+        if go_live is None or go_live.status == GoLiveStatus.LIVE or school.status != SchoolStatus.SETUP:
+            return redirect(home_url_for(user))
+        if user.role != Role.SCHOOL_OWNER:
+            return redirect(home_url_for(user))
+        price(go_live)
+        settings = PioneerSettings.load()
+        return render(request, self.template_name, {
+            "go_live": go_live,
+            "bank": bank_details(settings),
+            "places_left": places_left(settings),
+            "closed": cohort_closed(settings=settings),
+            "next_opens": settings.next_cohort_opens_on,
+            "refund_line": config.REFUND_LINE,
+            "page_title": "Go live",
+        })

@@ -92,7 +92,7 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         title=f"Pricing · {PRODUCT_NAME}",
         description=(
             f"What {PRODUCT_NAME} costs a term, by how much your school collects in "
-            "fees, and what founding schools get: free setup and a price held for a year."
+            "fees, and what founding schools get: free setup and a price held for three terms."
         ),
     ),
     PublicPage(
@@ -172,6 +172,10 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/offline/",
     # Telegram's Confirm / Reject taps: POST only, and secret.
     "/founding/telegram/",
+    # Start setup: a school's own Go live screen, and the one-screen agreement
+    # it links to (plain, but no reason to index it).
+    "/founding/go-live/",
+    "/founding/agreement/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.

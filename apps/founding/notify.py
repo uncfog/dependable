@@ -175,6 +175,8 @@ def _alert_line(alert) -> str:
 
 def send_near_match(alert, candidate) -> bool:
     """Ask you whether a near-match payment is this school's slot fee."""
+    if candidate.go_live is not None:
+        return send_go_live_near(alert, candidate)
     application = candidate.application
     reasons = []
     if candidate.score < config.CLEAR_NAME_SCORE:
@@ -199,9 +201,16 @@ def send_near_match(alert, candidate) -> bool:
     return send_telegram(text, buttons)
 
 
-def send_slot_paid(application, alert) -> bool:
+def send_slot_paid(application, alert, full: bool = False) -> bool:
     """A clear match: the slot is marked paid. One tap confirms it or undoes it."""
     from .places import places_left
+
+    if full:
+        return send_telegram(
+            f"Slot fee paid, but no place left: {application.school_name}\n"
+            f"Alert #{alert.pk}: {_alert_line(alert)}\n"
+            f"They are on the waiting list. Refund the slot fee in full."
+        )
 
     buttons = [[
         {"text": "✅ Looks right", "callback_data": f"ac:{alert.pk}:{application.pk}"},
@@ -214,3 +223,85 @@ def send_slot_paid(application, alert) -> bool:
         f"Places left: {places_left()}",
         buttons,
     )
+
+
+# --- Start setup: going live --------------------------------------------
+
+
+def _reasons(candidate) -> str:
+    reasons = []
+    if candidate.score < config.CLEAR_NAME_SCORE:
+        reasons.append(f"name {round(candidate.score * 100)}% alike")
+    if candidate.late:
+        reasons.append("paid after the price expired")
+    if not reasons:
+        reasons.append("more than one school could match")
+    return ", ".join(reasons)
+
+
+def send_go_live_near(alert, candidate) -> bool:
+    """Ask you whether a near-match payment is this school's go-live payment."""
+    go_live = candidate.go_live
+    text = (
+        "Is this a go-live payment?\n"
+        f"Alert #{alert.pk}: {_alert_line(alert)}\n"
+        f"School (Start setup): {go_live.school.name}\n"
+        f"Names tried: {' / '.join(go_live.payer_names)}\n"
+        f"Due {naira(go_live.slot_fee)} · price valid until "
+        f"{timezone.localtime(go_live.price_valid_until, LAGOS):%-d %b %Y}\n"
+        f"Why I'm asking: {_reasons(candidate)}"
+    )
+    buttons = [[
+        {"text": "✅ Confirm: go live", "callback_data": f"gc:{alert.pk}:{go_live.pk}"},
+        {"text": "❌ Reject", "callback_data": f"gr:{alert.pk}:{go_live.pk}"},
+    ]]
+    return send_telegram(text, buttons)
+
+
+def send_go_live(go_live, alert, *, full: bool) -> bool:
+    """A school went live (or paid with no place left). One tap undoes a wrong match."""
+    from .places import places_left
+
+    line = f"Alert #{alert.pk}: {_alert_line(alert)}\n" if alert is not None else ""
+    if full:
+        return send_telegram(
+            f"Paid to go live, but no place left: {go_live.school.name}\n{line}"
+            f"It stays in setup. Refund {naira(go_live.slot_fee)} in full."
+        )
+    buttons = None
+    if alert is not None:
+        buttons = [[
+            {"text": "✅ Looks right", "callback_data": f"lc:{alert.pk}:{go_live.pk}"},
+            {"text": "↩️ Not theirs", "callback_data": f"lu:{alert.pk}:{go_live.pk}"},
+        ]]
+    return send_telegram(
+        f"Live: {go_live.school.name} (Start setup)\n{line}"
+        f"Tier {go_live.tier}: {naira(go_live.term_price)} a term, {go_live.students} students\n"
+        f"Places left: {places_left()}",
+        buttons,
+    )
+
+
+def send_live_email(go_live) -> bool:
+    """Tell the school it is live. Best effort."""
+    to = go_live.school.contact_email
+    if not to:
+        return False
+    site = _site()
+    link = (site[0] + reverse("core:dashboard")) if site else ""
+    try:
+        EmailMultiAlternatives(
+            subject=f"{go_live.school.name} is live on SchoolCord",
+            body=(
+                f"Your payment of {naira(go_live.slot_fee)} has arrived and {go_live.school.name} is live.\n\n"
+                "You can now take fees from parents, send receipts and send reminders.\n"
+                f"Your price, {naira(go_live.term_price)} a term, is held for {go_live.price_hold_terms} terms. "
+                f"The {naira(go_live.slot_fee)} comes off your first term.\n"
+                + (f"\n{link}\n" if link else "")
+            ),
+            to=[to],
+        ).send()
+    except Exception:
+        logger.exception("Live email for go-live %s could not be sent", go_live.pk)
+        return False
+    return True

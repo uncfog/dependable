@@ -210,6 +210,13 @@
     {% endcomment %}
     <main id="main" class="vt-page flex-1 px-4 py-6 sm:px-6 lg:px-8">
       {% include "partials/_install_prompt.html" %}
+      {% if current_school.status == "setup" and request.resolver_match.view_name != "founding:go_live" %}
+        {# Start setup: not live yet. Payments, receipts and reminders start at go-live. #}
+        <div class="note-banner mx-auto mb-5 max-w-3xl" role="status">
+          <p class="text-sm font-semibold">Setting up &middot; parents can't pay yet</p>
+          <a class="btn btn-primary text-sm" href="{% url 'founding:go_live' %}">Go live</a>
+        </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>

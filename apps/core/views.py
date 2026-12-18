@@ -344,7 +344,7 @@ def chosen_plan(request) -> str:
 
 #: Which sign-up step holds each field, so a failed POST opens on the right one.
 SIGNUP_STEP_OF = {
-    "email": 1, "accept_terms": 1,
+    "email": 1, "accept_terms": 1, "give_back": 1,
     "school_name": 2, "full_name": 2, "state": 2, "city": 2, "city_other": 2, "sections": 2, "student_band": 2,
     "password": 3, "password_confirm": 3,
 }
@@ -391,13 +391,31 @@ class SignupView(FormView):
         # school now applies to join and is approved in the admin, so this route
         # is closed unless PUBLIC_SIGNUP_ENABLED is set; GET and POST alike go to
         # the application, and nothing is created.
+        # Start setup (Pioneer settings) opens it too: then the school starts
+        # in setup mode and pays to go live (apps/founding/golive.py). Full, or
+        # the group closed: the waitlist, on the Pioneers form.
         from django.conf import settings
 
-        if not settings.PUBLIC_SIGNUP_ENABLED:
+        from apps.founding.models import PioneerSettings
+        from apps.founding.places import places_left
+        from apps.founding.services import cohort_closed
+
+        founding = PioneerSettings.load()
+        self.start_setup = founding.self_service_open
+        if self.start_setup and (places_left(founding) <= 0 or cohort_closed(settings=founding)):
+            if request.user.is_authenticated:
+                return HttpResponseRedirect(home_url_for(request.user))
+            return HttpResponseRedirect(reverse("founding:apply"))
+        if not (settings.PUBLIC_SIGNUP_ENABLED or self.start_setup):
             if request.user.is_authenticated:
                 return HttpResponseRedirect(home_url_for(request.user))
             return HttpResponseRedirect(reverse("founding:apply"))
         return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["start_setup"] = self.start_setup
+        return kwargs
 
     def get(self, request, *args, **kwargs):
         if request.user.is_authenticated:
@@ -420,6 +438,8 @@ class SignupView(FormView):
 
     def form_valid(self, form):
         school, branch, owner = form.save()
+        if self.start_setup:
+            return self._start_setup(form, school, branch, owner)
         # Nothing authenticated this user -- they were created a line ago -- so
         # the backend has to be named explicitly.
         login(self.request, owner, backend="apps.accounts.backends.EmailOrUsernameBackend")
@@ -442,6 +462,25 @@ class SignupView(FormView):
         # on to the plan, as before.
         return HttpResponseRedirect(
             reverse("core:payment_account") + "?" + urlencode({"next": url, "welcome": "1"})
+        )
+
+
+    def _start_setup(self, form, school, branch, owner):
+        """Start setup: the school is in setup mode until it pays to go live."""
+        from apps.founding import golive
+        from apps.schools.models import SchoolStatus
+
+        type(school).all_objects.filter(pk=school.pk).update(status=SchoolStatus.SETUP)
+        golive.start(school, agreed=form.cleaned_data.get("give_back", False))
+        login(self.request, owner, backend="apps.accounts.backends.EmailOrUsernameBackend")
+        send_welcome_email(school, branch, owner)
+        messages.success(
+            self.request,
+            f"{school.name} is set up. Import your students and fees, then go live.",
+        )
+        return HttpResponseRedirect(
+            reverse("core:payment_account")
+            + "?" + urlencode({"next": reverse("founding:go_live"), "welcome": "1"})
         )
 
 
@@ -551,12 +590,13 @@ class PlatformOverviewView(RoleDashboardMixin, TemplateView):
                 "school": school,
                 "campuses_without_a_term": unpriced.get(school.pk, 0),
                 "has_no_students": school.students_count == 0,
-                "is_suspended": not school.is_active,
+                # A school in setup (Start setup, not paid yet) is not suspended.
+                "is_suspended": not school.is_active and school.status != "setup",
             }
             for school in schools
             if unpriced.get(school.pk)
             or school.students_count == 0
-            or not school.is_active
+            or (not school.is_active and school.status != "setup")
         ]
         context["settled_count"] = len(schools) - len(context["needs_attention"])
         context["recent_schools"] = sorted(
