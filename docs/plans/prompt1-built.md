@@ -12,11 +12,11 @@ Branch: `claude/jolly-euler-gbi1fs`. Not merged. Screenshots are in `docs/plans/
 
 ## Start setup (switched off until you turn it on)
 - **Switch:** Admin → Pioneer settings → "Start setup is open". Merging changes nothing a school can see while it is off.
-- **Sign-up:** When it's on, "Start setup" leads to the sign-up, which has the box "I'll give feedback and a testimonial" (linking to a one-screen agreement). The school is created in a new **Setting up** status, and its records import is switched on.
+- **One front door:** When it's on, "Join the Pioneers" leads straight to the sign-up (the Pioneers form's address sends people there too). The sign-up says "Join the Pioneers" with the places left, and has the box "I'll give feedback and a testimonial" (linking to a one-screen agreement). The school is created in a new **Setting up** status, and its records import is switched on.
 - **What a setup school can do:** import, review and see its numbers. It can't record payments, message parents or use the parent app. It shows a "Setting up · parents can't pay yet" banner with a Go live button.
 - **Go live screen:** shows the tier, worked out from what the school imported (its classes' fees this term across its active students), and the amount due now (the slot fee, taken off term one). It also shows where to pay and how long the price is good for. That's to the group's close date, or 7 days if no date is set.
 - **Payment:** when a bank alert for that amount clearly matches the school, it goes live with no person involved. It takes a founding place, saves its price lock and becomes active, and you get a Telegram message with "Not theirs" to undo it. An unsure match asks you on Telegram. The admin also has "Confirm go-live".
-- **Old way, side by side:** the Pioneers form keeps working (your option B).
+- **The old form:** used only while the switch is off, and as the waitlist once the group is full or closed. Schools already part-way through it (quoted, slot paid, approved) finish that way. This replaces option B (18 Dec).
 
 ## Changed for both ways in
 - **When a place is taken:** at payment, not at approval. This stops the last place being sold twice.

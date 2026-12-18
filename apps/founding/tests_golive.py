@@ -28,7 +28,8 @@ from apps.students.models import Sex, Student
 from . import golive
 from .matching import match_alert, resolve_go_live_auto
 from .models import (
-    AlertStatus, BankAlert, EventKind, FoundingEvent, GoLive, GoLiveStatus, PioneerSettings, Status,
+    AlertStatus, BankAlert, EventKind, FoundingEvent, GoLive, GoLiveStatus, PioneerApplication,
+    PioneerSettings, Status,
 )
 from .places import button, places_left
 from .testing import make_application
@@ -116,11 +117,41 @@ class StartSetupSignupTests(TestCase):
 
 
 class ButtonTests(TestCase):
-    def test_start_setup_label_when_open(self):
+    def test_join_the_pioneers_leads_to_signup_when_open(self):
         open_setup()
         b = button()
-        self.assertEqual((b["label"], b["href"]), ("Start setup", reverse("core:signup")))
+        self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("core:signup")))
         self.assertEqual(b["line"], "Only 10 schools this term · setup done for you")
+
+    def test_join_the_pioneers_leads_to_the_form_when_closed(self):
+        b = button()
+        self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("founding:apply")))
+
+
+class OneFrontDoorTests(TestCase):
+    """With Start setup open, the Pioneers form leads straight to sign-up."""
+
+    def test_the_form_sends_visitors_to_signup(self):
+        open_setup()
+        self.assertRedirects(self.client.get(reverse("founding:apply")), reverse("core:signup"))
+        response = self.client.post(reverse("founding:apply"), {"school_name": "X"})
+        self.assertRedirects(response, reverse("core:signup"))
+        self.assertFalse(PioneerApplication.objects.exists())
+
+    def test_signup_says_join_the_pioneers_with_places_left(self):
+        open_setup()
+        page = self.client.get(reverse("core:signup"))
+        self.assertContains(page, "Join the Pioneers")
+        self.assertContains(page, "Only 10 schools this term")
+
+    def test_the_form_still_works_when_start_setup_is_off(self):
+        self.assertEqual(self.client.get(reverse("founding:apply")).status_code, 200)
+
+    def test_full_group_keeps_the_form_as_the_waitlist(self):
+        open_setup(total_places=0)
+        page = self.client.get(reverse("founding:apply"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Join the waiting list")
 
     def test_closed_group_shows_the_waitlist_and_next_date(self):
         open_setup(cohort_closes_on=date(2026, 1, 1), next_cohort_opens_on=date(2027, 1, 11))

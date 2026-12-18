@@ -32,8 +32,8 @@ def _when(date) -> str:
 def button(left: int | None = None) -> dict:
     """The button's text, where it goes, and the line under it.
 
-    With Start setup open it leads to Start setup; otherwise to the Pioneers
-    form. Full, or past the group's close date: the waitlist, with the next
+    It always reads "Join the Pioneers". With Start setup open it leads
+    straight to sign-up (one front door); otherwise to the Pioneers form. Full, or past the group's close date: the waitlist, with the next
     opening date if one is set.
     """
     from django.urls import reverse
@@ -56,6 +56,5 @@ def button(left: int | None = None) -> dict:
         line = f"Last 2 places · {SUFFIX}"
     else:
         line = f"{left} of {total} places left · {SUFFIX}"
-    if settings.self_service_open:
-        return {"label": "Start setup", "line": line, "left": left, "waitlist": False, "href": reverse("core:signup")}
-    return {"label": "Join the Pioneers", "line": line, "left": left, "waitlist": False, "href": reverse("founding:apply")}
+    href = reverse("core:signup") if settings.self_service_open else reverse("founding:apply")
+    return {"label": "Join the Pioneers", "line": line, "left": left, "waitlist": False, "href": href}

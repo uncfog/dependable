@@ -119,13 +119,15 @@ Public prices make the tier cliffs visible (a school at 29.9M pays 60,000, at 30
 - Support: no days or hours; always open.
 
 - Prices: publish the public table now. Build the two-terms-above-the-line rule (Prompt 3) within the year, before the first founding schools' three-term price lock ends.
-- Old and new sign-up run side by side until the first cohort is full (see "Launch" below).
+- One front door (18 Dec, replaces option B): "Join the Pioneers" leads straight to sign-up. There is no separate quote-and-approve path for new schools (see "Launch" below).
 
 ## Launch
 - Railway's production service deploys from `main` automatically. Merging a prompt's branch puts it on theschoolcord.com within minutes, and the Procfile runs its migrations on start.
 - So the new way does not depend on the merge date: add `self_service_open` to `PioneerSettings`, off by default. Merging changes nothing a school can see. You switch it on in the admin when ready, and off again if something goes wrong.
-- While both run: the landing page offers "Start setup" (new) and keeps the Pioneers form (old). Both count against the same 10 places. Schools that came in the old way finish the old way (quote, pay, approve).
-- When the first cohort is full, switch the Pioneers form off. Its pages then point to "Start setup" or the waitlist.
+- Switch off: the Pioneers form works as it does today (quote, pay, approve), so nothing breaks before bank alerts are set up.
+- Switch on: one front door. The landing button still reads "Join the Pioneers" but leads straight to sign-up, which says "Join the Pioneers" with the places left. The form's address sends visitors to sign-up too. The school gets its account at once, in setup, and pays to go live.
+- Full, or the group closed: the button and the form become the waitlist, as before. Sign-up sends visitors there too.
+- Schools already part-way through the old form (quoted, slot paid, approved) finish the old way: their quote links, slot payments and approval in the admin keep working. Paid ones keep their place.
 - Production today: one service, no cron services, and no `FOUNDING_IMAP_*` variables, so bank alerts are not read yet. Set those before switching the new way on (Prompt 1, step 10).
 
 ## Open decisions
