@@ -76,6 +76,10 @@ def plan_summary(user) -> dict | None:
     school = getattr(user, "school", None)
     if school is None or not has_capability(user, Capability.MANAGE_SCHOOL_PROFILE):
         return None
+    if school.status == "setup":
+        # Start setup: the school pays to go live on the Go live screen, at its
+        # founding price, not through the plans.
+        return None
     offer = offer_for(school.plan)
     students = Student.all_objects.filter(
         branch__school=school, status=StudentStatus.ACTIVE

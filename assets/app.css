@@ -5453,7 +5453,7 @@ h2.auth-title {
   border-radius: 999px; display: inline-flex; align-items: center;
   background: var(--sc-mint-chat); color: var(--sc-ink); text-decoration: none;
   border: 1px solid var(--sc-line);
-  font-family: var(--sc-font-label); font-size: 14px; font-weight: 600; white-space: nowrap;
+  font-family: var(--sc-font); font-size: 15px; font-weight: 600; white-space: nowrap;
 }
 .sc-back:focus-visible, .sc-needhelp:focus-visible, .sc-pill:focus-visible, .sc-chip:focus-visible,
 .sc-mini:focus-visible, .sc-row:focus-visible, .sc-iconbtn:focus-visible, .sc-link:focus-visible {
