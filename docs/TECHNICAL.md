@@ -668,12 +668,14 @@ done page offers WhatsApp, the phone and email, and "Set it up yourself" (`/sign
 
 ### Join the Pioneers (`apps/founding/`)
 
-Applying to join is separate from registering a school. An application
-(`PioneerApplication`) is never an account and can't sign in; a School and its
-first admin are created from it in one place only, the admin's **Approve**
-action (`approval.approve`). The self-serve `/signup/` is off unless
-`PUBLIC_SIGNUP_ENABLED` is set; while off it redirects to `/founding/` and
-creates nothing, and it is left out of the sitemap and robots.txt.
+"Join the Pioneers" leads straight to `/signup/`: the school is created at once
+in setup mode (`School.status = setup`) and pays to go live
+(`apps/founding/golive.py`). There is no switch. Full, or past the group's close
+date, `/signup/` sends visitors to `/founding/`, which is then only the waitlist
+(otherwise it redirects to `/signup/`). An application (`PioneerApplication`) is
+never an account; schools quoted before the one front door still finish through
+their quote link and the admin's **Approve** action (`approval.approve`). All of
+`/founding/` is kept out of robots.txt.
 
 Prices, slot fees and tier edges are **Pricing tiers** rows; places, quote
 validity, price hold and cap, bank details, WhatsApp number and Telegram chat
@@ -1026,7 +1028,6 @@ lives in the database on its `SchoolMessagingConfig`.
 | `FOUNDING_NOTIFY_EMAIL` | all | empty | Where new applications are emailed. Blank falls back to `PLATFORM_OWNER_EMAIL`; both blank, no owner email. |
 | `TELEGRAM_BOT_TOKEN` | all | empty | Bot from @BotFather. Blank: no Telegram messages. |
 | `TELEGRAM_CHAT_ID` | all | empty | Your chat with the bot. Only taps from this chat are accepted. The chat id in Pioneer settings wins when filled in. |
-| `PUBLIC_SIGNUP_ENABLED` | all | `false` | Reopens the self-serve `/signup/`, which creates a school and a login with no approval. Leave off: new schools apply and are approved in the admin. |
 | `TELEGRAM_WEBHOOK_SECRET` | all | empty | Long random string; Telegram sends it with each Confirm/Reject tap. Blank: the webhook refuses everything. |
 | `FOUNDING_IMAP_HOST` | all | empty | Alert mailbox server, e.g. `imap.gmail.com`. |
 | `FOUNDING_IMAP_USER` | all | empty | Alert mailbox login. |
