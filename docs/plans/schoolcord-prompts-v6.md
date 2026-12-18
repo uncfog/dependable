@@ -55,6 +55,7 @@ Mockup: https://claude.ai/artifact/3CVVxpBEdRLw1dgagyPpDu
     - Signed-in users: "Help and support" section in account settings (`accounts/settings.html`) for every role. Shows the support days, hours and a WhatsApp button.
     - The platform owner edits support days, open and close times (Africa/Lagos) and the support WhatsApp number in their own account settings. Everyone else sees them read-only. Default number: the current `SUPPORT_WHATSAPP_URL`.
     - The button opens WhatsApp inside hours and shows "Back Mon 9:00" outside them. Signed-in, it attaches the school and the current step. Do not reuse the proof-of-payment number.
+    - Parent pages (pay, code, find school): once the parent's school is known, "Need help?" goes to that school, using its contact phone (`School.contact_phone`), with the child and page attached. Support hours do not apply. Before a school is known (find school, code not yet entered), or if the school has no contact phone, it goes to SchoolCord support.
 12. Funnel events: add setup_started, import_done, go_live_viewed, deposit_paid and waitlist_joined to `EventKind` (choices-only migration; all fit `max_length=16`).
 
 ## Prompt 2: Self-service onboarding wizard
@@ -113,10 +114,10 @@ Public prices make the tier cliffs visible (a school at 29.9M pays 60,000, at 30
 - Founding place: taken at payment.
 - Approval: becomes the go-live step.
 - Need help: replaces the WhatsApp button at the top; Help and support moves into every user's account settings.
+- Parent pages: "Need help?" goes to the parent's school.
 
 ## Open decisions
 1. Import-file retention period (default 30 days after commit).
 2. Cliff fix before or after the table goes live.
 3. When self-service replaces the Pioneers application.
 4. Support hours (days and times) and the support WhatsApp number.
-5. Parent pages (pay, code, find school): should "Need help?" reach SchoolCord support, or the parent's school?
