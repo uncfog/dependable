@@ -1,8 +1,9 @@
 {% load static %}{% comment %}
-The intro ("A: Intro animation"), about six seconds, CSS only. Shown when
-<html> has .show-intro (set in landing.html's head). Three stages: the ring
-draws round the notebook and the name comes in; a fee receipt; the welcome,
-which then fades into the front page by itself. Skip is there throughout.
+The intro ("A: Intro animation"), about three seconds, CSS only. Shown when
+<html> has .show-intro (set in landing.html's head). One stage: the ring draws
+round the notebook and the name comes in, then it fades into the front page by
+itself. (The fee receipt and welcome stages were removed at the owner's
+request.) Skip is there throughout.
 {% endcomment %}
 <div class="intro" role="region" aria-label="Welcome to {{ product_name }}" data-intro>
   <button type="button" class="intro-skip" data-intro-close>Skip</button>
@@ -20,20 +21,5 @@ which then fades into the front page by itself. Skip is there throughout.
     <p class="intro-name">{{ product_name }}</p>
     <span class="intro-rule"></span>
     <p class="intro-tag">The school office, made easy</p>
-  </div>
-  <div class="intro-stage intro-s2" aria-hidden="true">
-    <div class="intro-receipt">
-      <div class="intro-receipt-head">
-        <img src="{% static 'img/logo-mark.svg' %}" width="28" height="28" alt="">
-        <span>Fee receipt</span>
-      </div>
-      <p class="intro-receipt-title">First term fees are paid.</p>
-      <div class="intro-receipt-foot"><span>2026/2027 session</span><span class="status-pill status-paid">Paid</span></div>
-    </div>
-    <p class="intro-line">Parents pay. The school sees it. No chasing.</p>
-  </div>
-  <div class="intro-stage intro-s3">
-    <img src="{% static 'img/logo-mark.svg' %}" width="64" height="64" alt="">
-    <p class="intro-welcome">Welcome to {{ product_name }}</p>
   </div>
 </div>

@@ -5642,7 +5642,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-legal { color: var(--sc-grey); font-size: 12.5px; line-height: 1.5; text-align: center; }
 .sc-legal a { color: var(--sc-link); }
 
-/* --- The intro ("A: Intro animation"): about 6s, CSS only ----------------- */
+/* --- The intro ("A: Intro animation"): about 3s, CSS only ----------------- */
 .intro { display: none; }
 .show-intro .intro {
   display: grid; place-items: center;
@@ -5652,9 +5652,9 @@ a.sc-row, button.sc-row { cursor: pointer; }
 }
 .show-intro body { overflow: hidden; }
 .intro:focus { outline: none; }
-/* When the welcome has shown, the intro fades away by itself and the front
+/* When the name has shown, the intro fades away by itself and the front
    page is there. sc.js clears .show-intro when this ends. */
-.show-intro .intro { animation: intro-out 0.5s ease 7.2s forwards; }
+.show-intro .intro { animation: intro-out 0.5s ease 2.4s forwards; }
 @keyframes intro-out { to { opacity: 0; visibility: hidden; } }
 /* Skip is a quiet text link: no ring for a mouse or a tap, the ring only
    for a keyboard. */
@@ -5669,9 +5669,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
   grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center;
   text-align: center; padding: 24px; opacity: 0;
 }
-.intro-s1 { animation: intro-show 2.6s ease both; }
-.intro-s2 { animation: intro-show 3.4s ease 2.5s both; }
-.intro-s3 { animation: intro-in 0.6s ease 5.9s both; }
+.intro-s1 { opacity: 1; }
 .intro-ring {
   stroke-dasharray: 141; stroke-dashoffset: 141;
   transform: rotate(-90deg); transform-origin: 24px 24px;
@@ -5690,28 +5688,6 @@ a.sc-row, button.sc-row { cursor: pointer; }
   font-family: var(--f-label); font-size: 11px; font-weight: 500; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--c-muted); animation: intro-in 0.6s ease 1.3s both;
 }
-.intro-receipt {
-  width: 260px; padding: 18px; text-align: left;
-  background: var(--c-white); border: 1px solid var(--c-line); border-radius: 22px;
-  animation: intro-rise 0.7s ease 2.7s both;
-}
-.intro-receipt-head { display: flex; align-items: center; gap: 10px; }
-.intro-receipt-head span {
-  font-family: var(--f-label); font-size: 11px; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--c-muted);
-}
-.intro-receipt-title { margin-top: 16px; font-family: var(--f-display); font-size: 22px; font-weight: 500; line-height: 1.2; }
-.intro-receipt-foot {
-  display: flex; justify-content: space-between; align-items: center; margin-top: 16px;
-  padding-top: 12px; border-top: 1px solid var(--c-line-2); font-size: 13px; color: var(--c-muted);
-}
-.intro-receipt-foot .status-pill { background: var(--c-green-tint); color: var(--c-green); }
-.intro-line {
-  margin-top: 22px; max-width: 260px; font-family: var(--f-display); font-style: italic;
-  font-size: 20px; line-height: 1.35; animation: intro-in 0.6s ease 3.4s both;
-}
-.intro-welcome { margin: 18px 0 0; font-family: var(--f-display); font-size: 30px; font-weight: 500; }
-@keyframes intro-show { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes intro-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes intro-draw { to { stroke-dashoffset: 0; } }
