@@ -51,7 +51,12 @@ class PioneerApplication(models.Model):
     contact_name = models.CharField("your name", max_length=160)
     phone = models.CharField("phone number", max_length=20)
     email = models.EmailField(blank=True)
-    location = models.CharField("state and city", max_length=160)
+    state = models.CharField(max_length=40, blank=True)
+    city = models.CharField("city or local government", max_length=80, blank=True)
+    #: "City, State" for an application made with the pickers; the words typed
+    #: for one made before them (kept as the legacy text). The admin, the
+    #: Telegram notice and approval read this one field.
+    location = models.CharField("location", max_length=160, blank=True)
 
     # Ranges are checked by the form, so changing a limit needs no migration.
     number_of_students = models.PositiveIntegerField()
@@ -96,6 +101,10 @@ class PioneerApplication(models.Model):
         return f"{self.school_name} · {self.contact_name}"
 
     def save(self, *args, **kwargs):
+        if self.state:
+            from apps.core.ng_places import place_text
+
+            self.location = place_text(self.city, self.state)
         self.expected_fees_collected_per_term = (self.number_of_students or 0) * (self.average_fee_per_student or 0)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and {"number_of_students", "average_fee_per_student"} & set(update_fields):

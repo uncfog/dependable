@@ -15,6 +15,7 @@ from django.utils.text import slugify
 
 from apps.academics.models import Level
 from apps.core.branding import PRODUCT_NAME
+from apps.core.ng_places import StateCityMixin, place_text
 from apps.schools.models import COMMON_BANKS, Branch, School, StudentBand
 
 
@@ -139,6 +140,7 @@ class MoneyField(forms.DecimalField):
         return {}
 
 
+
 class StyledFormMixin:
     """Apply the design-system input classes to every widget on a form.
 
@@ -203,7 +205,7 @@ class BranchScopedForm(StyledFormMixin, forms.ModelForm):
         return Branch.objects.count()
 
 
-class SchoolSignupForm(StyledFormMixin, forms.Form):
+class SchoolSignupForm(StyledFormMixin, StateCityMixin):
     """Onboarding step 1: a school, its first campus, and its owner.
 
     The only form on the platform that runs with no tenant context at all --
@@ -237,12 +239,6 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
             attrs={"placeholder": "you@school.com", "autocomplete": "email"}
         ),
         help_text="You will sign in with this.",
-    )
-    town = forms.CharField(
-        label="Town and state",
-        max_length=120,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Warri, Delta State"}),
     )
     #: The bands a school runs. Each one picked creates that band's classes at
     #: the first campus, from the ladder in apps.academics.curriculum.
@@ -301,8 +297,13 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
         validate_password(password)
         return password
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Where the school is: optional here, as the town was.
+        self.setup_state_city(required=False)
+
     def clean(self):
-        cleaned = super().clean()
+        cleaned = self.clean_state_city(super().clean())
         password = cleaned.get("password")
         confirm = cleaned.get("password_confirm")
         if password and confirm and password != confirm:
@@ -355,7 +356,9 @@ class SchoolSignupForm(StyledFormMixin, forms.Form):
             email=self.cleaned_data["email"],
             first_name=self.first_name,
             last_name=self.last_name,
-            town=self.cleaned_data.get("town", ""),
+            town=place_text(self.cleaned_data.get("city", ""), self.cleaned_data.get("state", "")),
+            state=self.cleaned_data.get("state", ""),
+            city=self.cleaned_data.get("city", ""),
             student_band=self.cleaned_data.get("student_band", ""),
             sections=self.cleaned_data.get("sections") or [],
             password=self.cleaned_data["password"],

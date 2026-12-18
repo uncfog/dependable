@@ -20,7 +20,7 @@ DEFAULT_BRANCH_NAME = "Main Campus"
 @transaction.atomic
 def create_school_with_owner(
     *, school_name: str, email: str, first_name: str, last_name: str = "",
-    town: str = "", student_band: str = "", sections=None, password: str | None = None,
+    town: str = "", state: str = "", city: str = "", student_band: str = "", sections=None, password: str | None = None,
     contact_phone: str = "", username: str | None = None,
 ):
     """Create the school, its first branch and the owner. Returns all three.
@@ -38,7 +38,9 @@ def create_school_with_owner(
         town=" ".join((town or "").split()),
         student_band=student_band or "",
     )
-    branch = Branch.all_objects.create(school=school, name=DEFAULT_BRANCH_NAME)
+    branch = Branch.all_objects.create(
+        school=school, name=DEFAULT_BRANCH_NAME, state=(state or "")[:120], city=(city or "")[:120],
+    )
     if sections:
         from apps.academics.curriculum import create_classes
 

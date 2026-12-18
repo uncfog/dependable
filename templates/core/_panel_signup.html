@@ -68,7 +68,7 @@ button submits. After a failed POST the page opens on the first step with an err
 
       {% include "sc/_form_field.html" with field=form.school_name %}
       {% include "sc/_form_field.html" with field=form.full_name %}
-      {% include "sc/_form_field.html" with field=form.town %}
+      {% include "sc/_state_city.html" %}
 
       <div class="sc-field" role="group" aria-labelledby="sections-label">
         <p id="sections-label" class="sc-label">{{ form.sections.label }}</p>

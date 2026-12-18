@@ -28,7 +28,7 @@ classes and `.sc-form` draws them. Prices and places come from the admin
     <fieldset class="sc-section">
       <legend class="sc-section-head"><span class="sc-index">01</span> Your school</legend>
       {% include "sc/_form_field.html" with field=form.school_name %}
-      {% include "sc/_form_field.html" with field=form.location %}
+      {% include "sc/_state_city.html" %}
       {% include "sc/_form_field.html" with field=form.number_of_students %}
       {% include "sc/_form_field.html" with field=form.average_fee_per_student %}
       {% include "sc/_form_field.html" with field=form.terms_per_year %}

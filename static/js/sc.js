@@ -54,4 +54,44 @@
       if (none) none.hidden = !(q && shown === 0);
     });
   }
+
+  // State, then City: the City list narrows to the state picked, stays off
+  // until there is one, and "Other" opens a box for a town typed in words.
+  document.querySelectorAll('[data-state-picker]').forEach(function (stateEl) {
+    var form = stateEl.form;
+    var cityEl = form && form.querySelector('[data-city-picker]');
+    if (!cityEl) return;
+    var otherWrap = form.querySelector('[data-city-other-wrap]');
+    var placeholder = cityEl.querySelector('option[value=""]');
+    var other = cityEl.querySelector('option[value="__other__"]');
+    var groups = {};
+    cityEl.querySelectorAll('optgroup').forEach(function (group) {
+      groups[group.label] = Array.prototype.map.call(group.querySelectorAll('option'), function (o) {
+        return { value: o.value, text: o.textContent };
+      });
+    });
+    var label = function (state) { return state === 'FCT' ? 'FCT (Abuja)' : state; };
+    var showOther = function () {
+      if (otherWrap) otherWrap.hidden = cityEl.value !== '__other__';
+    };
+    var fill = function () {
+      var chosen = cityEl.value;
+      var options = groups[label(stateEl.value)] || [];
+      cityEl.innerHTML = '';
+      if (placeholder) cityEl.appendChild(placeholder);
+      options.forEach(function (o) {
+        var option = document.createElement('option');
+        option.value = o.value; option.textContent = o.text;
+        cityEl.appendChild(option);
+      });
+      if (other) cityEl.appendChild(other);
+      cityEl.disabled = !stateEl.value;
+      var keep = Array.prototype.some.call(cityEl.options, function (o) { return o.value === chosen; });
+      cityEl.value = keep ? chosen : '';
+      showOther();
+    };
+    stateEl.addEventListener('change', fill);
+    cityEl.addEventListener('change', showOther);
+    fill();
+  });
 })();

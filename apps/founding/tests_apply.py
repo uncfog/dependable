@@ -15,7 +15,8 @@ from .testing import make_application
 def valid_data(**overrides):
     data = {
         "school_name": "Bright Future School",
-        "location": "Lekki, Lagos",
+        "state": "Lagos",
+        "city": "Lagos|Eti-Osa",
         "contact_name": "Ada Obi",
         "phone": "0803 123 4567",
         "email": "ada@example.com",
@@ -62,7 +63,7 @@ class FormTests(TestCase):
                 self.assertIn(field, PioneerApplicationForm(valid_data(**{field: value})).errors)
 
     def test_blank_answers_are_required(self):
-        for field in ("school_name", "location", "contact_name", "how_they_collect_fees"):
+        for field in ("school_name", "state", "city", "contact_name", "how_they_collect_fees"):
             with self.subTest(field=field):
                 self.assertIn(field, PioneerApplicationForm(valid_data(**{field: "  "})).errors)
 
@@ -222,3 +223,41 @@ class WaitingListTests(TestCase):
         quote = self.client.get(response["Location"])
         self.assertContains(quote, "You're on the waiting list")
         self.assertNotContains(quote, "Pay slot fee")
+
+
+class StateCityTests(TestCase):
+    def test_the_pickers_write_city_and_state(self):
+        form = PioneerApplicationForm(valid_data())
+        self.assertTrue(form.is_valid(), form.errors)
+        app = form.save()
+        self.assertEqual((app.state, app.city, app.location), ("Lagos", "Eti-Osa", "Eti-Osa, Lagos State"))
+
+    def test_other_takes_a_typed_town(self):
+        form = PioneerApplicationForm(valid_data(state="Delta", city="__other__", city_other="  Effurun "))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().location, "Effurun, Delta State")
+        form = PioneerApplicationForm(valid_data(state="Delta", city="__other__", city_other=""))
+        self.assertIn("city_other", form.errors)
+
+    def test_a_city_from_another_state_is_refused(self):
+        form = PioneerApplicationForm(valid_data(state="Delta", city="Lagos|Ikeja"))
+        self.assertIn("city", form.errors)
+
+    def test_fct(self):
+        form = PioneerApplicationForm(valid_data(state="FCT", city="FCT|Bwari"))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().location, "Bwari, FCT")
+
+    def test_the_list_is_all_of_nigeria(self):
+        from apps.core.ng_places import states
+
+        table = states()
+        self.assertEqual(len(table), 37)
+        self.assertEqual(sum(len(v) for v in table.values()), 774)
+        self.assertEqual((len(table["Lagos"]), len(table["Delta"]), len(table["Kano"])), (20, 25, 44))
+
+    def test_the_page_shows_both_pickers(self):
+        page = self.client.get(reverse("founding:apply"))
+        self.assertContains(page, "data-state-picker")
+        self.assertContains(page, "data-city-picker")
+        self.assertContains(page, '<option value="__other__">Other</option>')

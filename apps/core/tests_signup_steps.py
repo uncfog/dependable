@@ -57,11 +57,13 @@ class SignupFieldTests(TestCase):
         self.assertContains(response, 'data-signup-step="3"')
 
     def test_town_and_size_are_kept_on_the_school(self):
-        self.client.post(self.url, signup_post(town="  Warri,   Delta State ",
+        self.client.post(self.url, signup_post(state="Delta", city="__other__", city_other="  Warri ",
                                                student_band="100-300"))
         school = self.school()
 
         self.assertEqual(school.town, "Warri, Delta State")
+        branch = Branch.all_objects.get(school=school)
+        self.assertEqual((branch.state, branch.city), ("Delta", "Warri"))
         self.assertEqual(school.student_band, "100-300")
 
     def test_sections_create_their_classes_at_the_first_campus(self):

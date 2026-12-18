@@ -345,7 +345,7 @@ def chosen_plan(request) -> str:
 #: Which sign-up step holds each field, so a failed POST opens on the right one.
 SIGNUP_STEP_OF = {
     "email": 1, "accept_terms": 1,
-    "school_name": 2, "full_name": 2, "town": 2, "sections": 2, "student_band": 2,
+    "school_name": 2, "full_name": 2, "state": 2, "city": 2, "city_other": 2, "sections": 2, "student_band": 2,
     "password": 3, "password_confirm": 3,
 }
 

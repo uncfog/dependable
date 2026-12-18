@@ -1,0 +1,10 @@
+{% comment %}
+State, then City (an LGA, or Other and a town typed in words). The City list
+holds every state's LGAs grouped by state; sc.js narrows it to the state picked
+and keeps it disabled until there is one. The town box shows only for Other.
+{% endcomment %}
+{% include "sc/_form_field.html" with field=form.state %}
+{% include "sc/_form_field.html" with field=form.city %}
+<div data-city-other-wrap{% if form.city.value != "__other__" %} hidden{% endif %}>
+  {% include "sc/_form_field.html" with field=form.city_other %}
+</div>

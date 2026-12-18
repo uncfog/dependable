@@ -66,7 +66,7 @@ def approve(application_id: int, *, email: str = "", note: str = "") -> Approved
         first, _, last = " ".join(app.contact_name.split()).partition(" ")
         school, branch, owner = create_school_with_owner(
             school_name=app.school_name, email=email, first_name=first, last_name=last,
-            town=app.location, student_band=_band(app.number_of_students), contact_phone=app.phone[:20],
+            town=app.location, state=app.state, city=app.city, student_band=_band(app.number_of_students), contact_phone=app.phone[:20],
         )
         now = timezone.now()
         app.status = Status.APPROVED

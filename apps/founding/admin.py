@@ -130,8 +130,8 @@ class PioneerApplicationAdmin(admin.ModelAdmin):
         "school_name", "location", "contact_name", "phone", "number_of_students",
         "tier", "term_price", "slot_fee", "status", "quote_valid_until", "school", "created_at",
     )
-    list_filter = ("status", "tier", "how_they_collect_fees", "created_at")
-    search_fields = ("school_name", "location", "contact_name", "phone", "email", "paying_account_name")
+    list_filter = ("status", "tier", "state", "how_they_collect_fees", "created_at")
+    search_fields = ("school_name", "location", "city", "contact_name", "phone", "email", "paying_account_name")
     date_hierarchy = "created_at"
     readonly_fields = (
         "public_id", "expected_fees_collected_per_term", "school", "created_at",
