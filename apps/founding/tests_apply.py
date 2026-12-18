@@ -128,10 +128,12 @@ class ApplyPageTests(TestCase):
             self.assertNotIn(leaked, location)
         page = self.client.get(location)
         self.assertEqual(page["Referrer-Policy"], "no-referrer")
-        # The WhatsApp proof link carries no name or amount either.
+        # The WhatsApp proof link, on an earlier quote, carries no name or amount either.
         wa = config.WHATSAPP_PROOF_TEXT
         self.assertNotIn("Bright", wa)
-        self.assertContains(page, "https://wa.me/2348135513401?text=")
+        self.reopen()
+        quoted = self.client.get(quote_path(make_application(when=timezone.now())))
+        self.assertContains(quoted, "https://wa.me/2348135513401?text=")
 
     def test_a_forged_or_edited_token_is_a_404(self):
         app = make_application()

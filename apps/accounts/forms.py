@@ -350,12 +350,18 @@ StaffRowFormSet = forms.formset_factory(
 
 
 
-class SupportNumberForm(StyledFormMixin, forms.Form):
-    """The platform owner's support WhatsApp number: where Need help goes."""
+class SupportForm(StyledFormMixin, forms.Form):
+    """The platform owner's Help and support details: WhatsApp, email, live chat."""
 
     number = forms.CharField(
         label="Support WhatsApp number", max_length=20,
         widget=forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "placeholder": "0813 551 3401"}),
+    )
+    email = forms.EmailField(label="Support email", widget=forms.EmailInput(attrs={"placeholder": "hello@theschoolcord.com"}))
+    chat_url = forms.URLField(
+        label="Live chat link", required=False, assume_scheme="https",
+        help_text="Your Tawk.to direct chat link. Blank: no live chat.",
+        widget=forms.URLInput(attrs={"placeholder": "https://tawk.to/chat/..."}),
     )
 
     def clean_number(self):
@@ -366,9 +372,17 @@ class SupportNumberForm(StyledFormMixin, forms.Form):
             raise forms.ValidationError("Enter a phone number, like 0813 551 3401.")
         return digits
 
+    def clean_chat_url(self):
+        url = self.cleaned_data["chat_url"]
+        if url and not url.startswith("https://"):
+            raise forms.ValidationError("Use the https:// link from Tawk.to.")
+        return url
+
     def save(self):
         from apps.founding.models import PioneerSettings
 
         settings = PioneerSettings.load()
         settings.support_whatsapp_number = self.cleaned_data["number"]
-        settings.save(update_fields=["support_whatsapp_number", "updated_at"])
+        settings.support_email = self.cleaned_data["email"]
+        settings.live_chat_url = self.cleaned_data["chat_url"]
+        settings.save(update_fields=["support_whatsapp_number", "support_email", "live_chat_url", "updated_at"])

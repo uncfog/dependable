@@ -78,6 +78,16 @@ parents have reported that waits for a check, and the payment rule.
     {% endif %}
   </section>
 
+  {% if can_set_account %}
+    <section class="card p-4" aria-labelledby="emails-heading">
+      <h2 id="emails-heading" class="card-heading">Parents' emails</h2>
+      <p class="mt-1 text-sm text-ink-600">
+        {% if email_count %}{{ email_count }} parent{{ email_count|pluralize }} gave an email when paying and agreed to receipts and updates from the school.{% else %}No parent has given an email yet. Parents can add one, and agree to updates, when they pay.{% endif %}
+      </p>
+      {% if email_count %}<a href="{% url 'parent_app:emails' %}" class="btn btn-secondary mt-3 text-sm">Download the list</a>{% endif %}
+    </section>
+  {% endif %}
+
   <section class="card p-4" aria-labelledby="rules-heading">
     <h2 id="rules-heading" class="card-heading">Payment rules</h2>
     <ul class="mt-1 list-disc space-y-1.5 pl-5 text-sm text-ink-600">

@@ -132,22 +132,46 @@
   everyone else sees it. Always open: no days or hours.
   {% endcomment %}
   <section class="card overflow-hidden" aria-labelledby="help-heading" id="help">
-    <div class="flex items-center justify-between gap-3 px-5 py-4">
-      <div class="min-w-0">
-        <h2 id="help-heading" class="text-sm font-semibold text-ink-900">Help and support</h2>
-        <p class="field-hint mt-0.5">WhatsApp <span class="numeric">{{ support.display }}</span> &middot; always open</p>
-      </div>
-      <a class="btn btn-primary shrink-0 text-sm" href="{{ support.url }}" target="_blank" rel="noopener">Need help?</a>
+    <div class="px-5 py-4">
+      <h2 id="help-heading" class="text-sm font-semibold text-ink-900">Help and support</h2>
+      <p class="field-hint mt-0.5">Always open. Pick whichever suits you.</p>
     </div>
+    <ul class="border-t border-ink-200">
+      {% if support.chat_url %}
+        <li class="flex items-center justify-between gap-3 px-5 py-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-ink-900">Live chat</p>
+            <p class="field-hint mt-0.5">Chat with us now</p>
+          </div>
+          <a class="btn btn-primary shrink-0 text-sm" href="{{ support.chat_url }}" target="_blank" rel="noopener">Start chat</a>
+        </li>
+      {% endif %}
+      <li class="flex items-center justify-between gap-3 border-t border-ink-200 px-5 py-3 first:border-t-0">
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-ink-900">WhatsApp</p>
+          <p class="field-hint mt-0.5 numeric">{{ support.display }}</p>
+        </div>
+        <a class="btn btn-secondary shrink-0 text-sm" href="{{ support.url }}" target="_blank" rel="noopener">Message us</a>
+      </li>
+      <li class="flex items-center justify-between gap-3 border-t border-ink-200 px-5 py-3">
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-ink-900">Email</p>
+          <p class="field-hint mt-0.5 break-all">{{ support.email }}</p>
+        </div>
+        <a class="btn btn-secondary shrink-0 text-sm" href="{{ support.mailto }}">Email us</a>
+      </li>
+    </ul>
     {% if support_form %}
       <form method="post" class="border-t border-ink-200" novalidate>
         {% csrf_token %}
         <input type="hidden" name="form" value="support">
-        <div class="p-5 sm:p-6">
+        <div class="space-y-4 p-5 sm:p-6">
           {% include "partials/_field.html" with field=support_form.number %}
+          {% include "partials/_field.html" with field=support_form.email %}
+          {% include "partials/_field.html" with field=support_form.chat_url %}
         </div>
         <div class="flex justify-end border-t border-ink-200 px-5 py-4">
-          <button type="submit" class="btn btn-secondary text-sm">Save number</button>
+          <button type="submit" class="btn btn-secondary text-sm">Save</button>
         </div>
       </form>
     {% endif %}

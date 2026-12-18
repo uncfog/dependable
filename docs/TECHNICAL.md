@@ -611,10 +611,14 @@ school switches it off.
   account with Korapay; a dry run unless `--commit`.
 - **The flow** (no account, no sign-in; the design is `design/schoolcord-prototype.html`):
   splash (`/`) → **Pick your child's school** (`/parents/schools/`, a real search; no
-  match shows "Not on SchoolCord yet?") → **Enter your child's pay code**
-  (`/parents/schools/<slug>/`) → **Pay** (`/parents/pay/`: the child card, the amount,
+  match shows "Not on SchoolCord yet?") → **Find your child** (`/parents/schools/<slug>/`:
+  the phone number the school has on file, the child's first name and the class, all
+  three must agree, `parents/finding.py`; then "Is this your child?" with only name
+  and class; the pay code still works below as a backup) → **Pay** (`/parents/pay/`: the child card, the amount,
   the school's own bank details with copy buttons, the narration, the payer's name and
-  phone, "I've made the transfer") → **Receipt** (`/parents/receipts/<PP-…>/`, readable
+  phone, an optional email with "Send me receipts and updates from the school", "I've
+  made the transfer"; the school's owner downloads who agreed at
+  `/parent-app/emails.csv`) → **Receipt** (`/parents/receipts/<PP-…>/`, readable
   only from the browser that made it). `/parents/code/` takes a code with no school
   picked first. The receipt has **Share on WhatsApp** (a `wa.me` link; SchoolCord sends
   nothing).

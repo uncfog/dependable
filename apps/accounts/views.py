@@ -49,7 +49,7 @@ from .forms import (
     StaffAccountForm,
     StaffRowFormSet,
 )
-from .forms import SupportNumberForm
+from .forms import SupportForm
 from .invites import send_set_password_email
 from .passwords import generate_password
 
@@ -147,11 +147,13 @@ class AccountSettingsView(LoginRequiredMixin, TemplateView):
         context["plan"] = plan_summary(user)
         context["ownership"] = ownership_summary(user)
         context.update(handover_summary(user))
-        from apps.core.support import signed_in_help, support_number
+        from apps.core.support import live_chat_url, signed_in_help, support_email, support_number
 
         context["support"] = signed_in_help(user)
         if user.role == Role.PLATFORM_OWNER:
-            context.setdefault("support_form", SupportNumberForm(initial={"number": support_number()}))
+            context.setdefault("support_form", SupportForm(initial={
+                "number": support_number(), "email": support_email(), "chat_url": live_chat_url(),
+            }))
         context["page_title"] = "Account settings"
         return context
 
@@ -173,10 +175,10 @@ class AccountSettingsView(LoginRequiredMixin, TemplateView):
         if submitted == "support":
             if user.role != Role.PLATFORM_OWNER:
                 return redirect("accounts:settings")
-            form = SupportNumberForm(request.POST)
+            form = SupportForm(request.POST)
             if form.is_valid():
                 form.save()
-                messages.success(request, "Saved. Need help now goes to this number.")
+                messages.success(request, "Saved. Help and support now shows these details.")
                 return redirect("accounts:settings")
             return self.render_to_response(self.get_context_data(support_form=form))
 

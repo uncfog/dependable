@@ -228,6 +228,10 @@ class ParentPayment(TimeStampedModel):
     )
     payer_name = models.CharField(max_length=160, blank=True)
     payer_phone = models.CharField(max_length=20, blank=True)
+    #: Optional, typed on the pay screen. For the school's receipts and, only if
+    #: ``updates_ok``, the school's updates (Parent app > Parents' emails).
+    payer_email = models.EmailField(blank=True)
+    updates_ok = models.BooleanField("agreed to receipts and updates from the school", default=False)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     is_part = models.BooleanField(default=False)
     via_code = models.BooleanField(default=False)

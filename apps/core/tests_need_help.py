@@ -1,4 +1,4 @@
-"""Need help: the top-bar button, the Help and support card, and where each goes."""
+"""Help and support: only in account settings, with live chat, WhatsApp and email."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from apps.core.roles import Role
-from apps.core.support import help_url, support_number, whatsapp_digits
+from apps.core.support import support_number, whatsapp_digits
 from apps.founding.models import PioneerSettings
 from apps.schools.models import Branch, School
 
@@ -29,22 +29,13 @@ class WhereHelpGoesTests(TestCase):
         s.support_whatsapp_number = "2348000000001"
         s.save()
         self.assertEqual(support_number(), "2348000000001")
-        self.assertTrue(help_url().startswith("https://wa.me/2348000000001?text="))
 
-    def test_a_known_school_gets_the_help(self):
-        school = School.all_objects.create(name="Grace Academy", contact_phone="0803 123 4567")
-        self.assertTrue(help_url(school).startswith("https://wa.me/2348031234567?text=Hello%20Grace%20Academy"))
-
-    def test_a_school_with_no_phone_falls_back_to_support(self):
-        school = School.all_objects.create(name="Grace Academy")
-        self.assertTrue(help_url(school).startswith("https://wa.me/2348135513401"))
-
-    def test_public_pages_show_need_help_not_the_circle(self):
-        for name in ("core:landing", "pricing", "parents:find_school"):
+    def test_no_help_button_on_public_pages(self):
+        for name in ("core:landing", "pricing", "parents:find_school", "core:signup", "leads:add_school"):
             with self.subTest(page=name):
                 page = self.client.get(reverse(name))
-                self.assertContains(page, ">Need help?</a>")
-                self.assertNotContains(page, "sc-chat")
+                self.assertNotContains(page, "Need help?")
+                self.assertNotContains(page, "sc-needhelp")
 
 
 class SettingsHelpCardTests(TestCase):
@@ -64,9 +55,21 @@ class SettingsHelpCardTests(TestCase):
         page = self.client.get(reverse("accounts:settings"))
         self.assertContains(page, "Help and support")
         self.assertContains(page, "0813 551 3401")
-        self.assertContains(page, "always open")
+        self.assertContains(page, "Always open")
         self.assertContains(page, "Riverbank%20Academy")
+        self.assertContains(page, "hello@theschoolcord.com")
+        self.assertContains(page, 'href="mailto:hello@theschoolcord.com?subject=Help%3A%20Riverbank%20Academy"')
+        self.assertNotContains(page, "Live chat")  # no chat link set yet
         self.assertNotContains(page, 'value="support"')
+
+    def test_live_chat_shows_once_set(self):
+        PioneerSettings.objects.filter(pk=PioneerSettings.load().pk).update(
+            live_chat_url="https://tawk.to/chat/abc123/default",
+        )
+        self.client.force_login(self.bursar)
+        page = self.client.get(reverse("accounts:settings"))
+        self.assertContains(page, "Live chat")
+        self.assertContains(page, 'href="https://tawk.to/chat/abc123/default" target="_blank"')
 
     def test_others_cannot_change_the_number(self):
         self.client.force_login(self.bursar)
@@ -77,8 +80,13 @@ class SettingsHelpCardTests(TestCase):
         self.client.force_login(self.platform)
         page = self.client.get(reverse("accounts:settings"))
         self.assertContains(page, 'value="support"')
-        response = self.client.post(reverse("accounts:settings"), {"form": "support", "number": "0800 000 0001"})
+        response = self.client.post(reverse("accounts:settings"), {
+            "form": "support", "number": "0800 000 0001", "email": "help@example.com",
+            "chat_url": "https://tawk.to/chat/abc123/default",
+        })
         self.assertRedirects(response, reverse("accounts:settings"))
         self.assertEqual(support_number(), "2348000000001")
-        bad = self.client.post(reverse("accounts:settings"), {"form": "support", "number": "nope"})
+        s = PioneerSettings.load()
+        self.assertEqual((s.support_email, s.live_chat_url), ("help@example.com", "https://tawk.to/chat/abc123/default"))
+        bad = self.client.post(reverse("accounts:settings"), {"form": "support", "number": "nope", "email": "x@y.z"})
         self.assertContains(bad, "Enter a phone number")

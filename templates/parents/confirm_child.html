@@ -1,0 +1,30 @@
+{% extends "sc/base.html" %}
+{% comment %}
+"Is this your child?": after a phone, name and class search matched
+(parents.views.SchoolCodeView._find). Only the name and class show here; the
+fees show on the pay screen once the parent says yes. The ids are checked again
+against the search kept in the session, so a changed form adds nobody else.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:school' school.slug as back %}{% include "sc/_back.html" with href=back %}
+  </div>
+  <p class="sc-note" style="margin-top:4px">{{ school.name }}{% if school.town %}, {{ school.town }}{% endif %}</p>
+  <h1 class="sc-h">{% if found|length > 1 %}Are these your children?{% else %}Is this your child?{% endif %}</h1>
+  <form method="post" action="{% url 'parents:school' school.slug %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <div class="sc-card sc-card-list">
+      {% for student in found %}
+        <label class="sc-row">
+          <input type="checkbox" name="child" value="{{ student.pk }}" checked{% if found|length == 1 %} hidden{% endif %}>
+          <span class="sc-av" aria-hidden="true">{{ student.first_name|first|upper }}</span>
+          <span class="sc-nm"><b>{{ student.full_name }}</b><small>{{ student.school_class.display_name }}</small></span>
+        </label>
+      {% endfor %}
+    </div>
+    <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Yes, continue to pay</button>
+  </form>
+  <a class="sc-pill sc-pill-outline" style="margin-top:10px" href="{% url 'parents:school' school.slug %}">No, search again</a>
+  <div class="sc-gap"></div>
+{% endblock %}

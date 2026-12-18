@@ -566,6 +566,7 @@ def new_reference() -> str:
 @transaction.atomic
 def report_transfer(*, school, shares: dict, amount: Decimal, part: bool, parent=None,
                     payer_name: str = "", payer_phone: str = "", date_paid=None,
+                    payer_email: str = "", updates_ok: bool = False,
                     narration: str = "", slip=None, via_code: bool = False,
                     reference: str = "") -> ParentPayment:
     """A parent says they transferred ``amount``. One pending payment per child.
@@ -591,6 +592,8 @@ def report_transfer(*, school, shares: dict, amount: Decimal, part: bool, parent
         parent=parent,
         payer_name=payer_name[:160],
         payer_phone=normalise_phone(payer_phone)[:20],
+        payer_email=(payer_email or "").strip()[:254],
+        updates_ok=bool(payer_email) and updates_ok,
         amount=amount,
         is_part=part,
         via_code=via_code,

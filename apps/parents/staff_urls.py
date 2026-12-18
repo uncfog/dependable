@@ -10,4 +10,5 @@ urlpatterns = [
     path("", staff_views.ParentAppView.as_view(), name="index"),
     path("poster/", staff_views.PosterView.as_view(), name="poster"),
     path("pay-codes/", staff_views.PayCodesView.as_view(), name="pay_codes"),
+    path("emails.csv", staff_views.ParentEmailsView.as_view(), name="emails"),
 ]

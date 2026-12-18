@@ -33,7 +33,7 @@ from apps.payments.forms import validate_receipt_upload
 from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
 
-from . import matching, services, signin
+from . import finding, matching, services, signin
 from .models import ParentPayment, ParentPaymentStatus
 
 ZERO = Decimal("0")
@@ -41,11 +41,14 @@ BASKET_KEY = "parent_basket"
 PAYER_KEY = "parent_payer"
 NARRATION_KEY = "parent_narration"
 RECEIPTS_KEY = "parent_receipts"
+#: The children a phone, name and class search found, waiting for "Yes, that's my child".
+FOUND_KEY = "parent_found"
 #: Brothers and sisters paid together in one transfer. Plenty for a family.
 MAX_CHILDREN = 8
 
 WRONG_CODE = "We couldn't find that code. Check your child's fee slip or ask the school office."
 TOO_MANY = "Too many codes tried. Wait a while and try again, or ask the school office."
+TOO_MANY_FINDS = "Too many tries. Wait a while and try again, or ask the school office."
 
 
 def naira(amount) -> str:
@@ -80,11 +83,11 @@ class ParentPage(View):
     template_name = ""
     page_title = "Pay school fees"
 
-    def render(self, request, context=None, status=200):
+    def render(self, request, context=None, status=200, template_name=None):
         context = dict(context or {})
         context["public_preview"] = True
         context.setdefault("page_title", self.page_title)
-        return render(request, self.template_name, context, status=status)
+        return render(request, template_name or self.template_name, context, status=status)
 
 
 # ===========================================================================
@@ -196,10 +199,15 @@ class FindSchoolView(ParentPage):
 
 
 class SchoolCodeView(ParentPage):
-    """The code from the fee slip, at the school the parent picked."""
+    """Find your child at the school the parent picked.
+
+    By the phone number the school has on file, the child's name and class
+    (``finding``), then "Is this your child?". The pay code from the fee slip
+    still works on the same page, as a backup.
+    """
 
     template_name = "parents/code.html"
-    page_title = "Enter your child's pay code"
+    page_title = "Find your child"
 
     def _school(self, slug) -> School:
         school = services.school_by_slug(slug)
@@ -212,6 +220,7 @@ class SchoolCodeView(ParentPage):
         return {
             "school": school,
             "children": children if current == school else [],
+            "classes": finding.class_choices(school),
             **extra,
         }
 
@@ -221,6 +230,11 @@ class SchoolCodeView(ParentPage):
 
     def post(self, request, slug):
         school = self._school(slug)
+        action = request.POST.get("action", "code")
+        if action == "find":
+            return self._find(request, school)
+        if action == "confirm":
+            return self._confirm(request, school)
         code = request.POST.get("code", "")[:40]
         student, error, status = look_up_code(request, code)
         if student is not None and student.school_id != school.pk:
@@ -231,6 +245,40 @@ class SchoolCodeView(ParentPage):
                 request, self._context(request, school, error=error, typed=code), status=status,
             )
         add_to_basket(request, student)
+        return redirect("parents:pay")
+
+    def _find(self, request, school):
+        phone = request.POST.get("phone", "")[:30]
+        name = request.POST.get("name", "")[:120]
+        class_id = request.POST.get("school_class", "")[:12]
+        typed = {"phone": phone, "name": name, "school_class": class_id}
+        allowed = (
+            signin.PAYCODE_CLIENT.allow(client_ip(request))
+            and signin.PAYCODE_SESSION.allow(_session_key(request))
+            and (not phone or signin.PAYCODE_PHONE.allow(phone))
+        )
+        if not allowed:
+            return self.render(request, self._context(
+                request, school, find_error=TOO_MANY_FINDS, found_typed=typed), status=429)
+        children = finding.find_children(school, phone, name, class_id)
+        if not children:
+            return self.render(request, self._context(
+                request, school, find_error=finding.NOT_FOUND, found_typed=typed), status=404)
+        request.session[FOUND_KEY] = {"school": school.pk, "ids": [c.pk for c in children]}
+        return self.render(request, {"school": school, "found": children}, template_name="parents/confirm_child.html")
+
+    def _confirm(self, request, school):
+        saved = request.session.get(FOUND_KEY) or {}
+        if saved.get("school") != school.pk:
+            return redirect("parents:school", slug=school.slug)
+        chosen = {int(i) for i in request.POST.getlist("child") if i.isdigit()} & set(saved.get("ids") or [])
+        if not chosen:
+            return redirect("parents:school", slug=school.slug)
+        for student in Student.all_objects.filter(
+            pk__in=chosen, school=school, status=StudentStatus.ACTIVE,
+        ).order_by("pk"):
+            add_to_basket(request, student)
+        request.session.pop(FOUND_KEY, None)
         return redirect("parents:pay")
 
 
@@ -309,6 +357,8 @@ class PayView(ParentPage):
             "amount": extra.pop("amount", f"{together:.0f}" if together else ""),
             "payer_name": payer.get("name", ""),
             "payer_phone": payer.get("phone_typed", ""),
+            "payer_email": payer.get("email", ""),
+            "updates_ok": payer.get("updates_ok", False),
             "max_children": len(children) >= MAX_CHILDREN,
             **extra,
         }
@@ -327,7 +377,12 @@ class PayView(ParentPage):
         payer_name = request.POST.get("payer_name", "").strip()[:160]
         phone_typed = request.POST.get("payer_phone", "").strip()[:20]
         phone = signin.valid_phone(phone_typed) if phone_typed else ""
-        request.session[PAYER_KEY] = {"name": payer_name, "phone": phone, "phone_typed": phone_typed}
+        payer_email = request.POST.get("payer_email", "").strip()[:254]
+        updates_ok = bool(request.POST.get("updates_ok"))
+        request.session[PAYER_KEY] = {
+            "name": payer_name, "phone": phone, "phone_typed": phone_typed,
+            "email": payer_email, "updates_ok": updates_ok,
+        }
 
         if action == "add":
             return redirect("parents:school", slug=school.slug)
@@ -348,6 +403,14 @@ class PayView(ParentPage):
             return refuse("Enter your name and phone number, for the receipt.")
         if not phone:
             return refuse("Enter a Nigerian phone number, like 0803 123 4567.")
+        if payer_email:
+            from django.core.exceptions import ValidationError
+            from django.core.validators import validate_email
+
+            try:
+                validate_email(payer_email)
+            except ValidationError:
+                return refuse("Check your email address, or leave it blank.")
         if not (signin.REPORT_PHONE.allow(phone) and signin.REPORT_CLIENT.allow(client_ip(request))):
             return refuse("Too many payments reported from here. Please try again later.", 429)
 
@@ -371,6 +434,7 @@ class PayView(ParentPage):
             report = services.report_transfer(
                 school=school, shares=shares, amount=amount, part=amount < together,
                 payer_name=payer_name, payer_phone=phone, narration=narration.text,
+                payer_email=payer_email, updates_ok=updates_ok,
                 slip=slip, via_code=True,
                 reference=narration.text if narration.kind == "reference" else "",
             )

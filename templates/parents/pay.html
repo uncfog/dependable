@@ -14,7 +14,6 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
 {% block sc_screen %}
   <div class="sc-top">
     {% url 'parents:school' school.slug as back %}{% include "sc/_back.html" with href=back %}
-    {% include "sc/_chat.html" %}
   </div>
   <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
@@ -71,6 +70,14 @@ receipt and the bursar's alert. Submitting makes a *pending* payment per child.
       <label for="p-phone">Your phone number</label>
       <input class="sc-input" id="p-phone" name="payer_phone" type="tel" inputmode="tel" value="{{ payer_phone }}" autocomplete="tel" placeholder="080 0000 0000" maxlength="20" required>
     </div>
+    <div class="sc-field">
+      <label for="p-email">Your email (optional)</label>
+      <input class="sc-input" id="p-email" name="payer_email" type="email" inputmode="email" value="{{ payer_email }}" autocomplete="email" maxlength="254" placeholder="you@example.com">
+    </div>
+    <label class="sc-check">
+      <input type="checkbox" name="updates_ok" value="1"{% if updates_ok %} checked{% endif %}>
+      <span>Send me receipts and updates from {{ school.name }}</span>
+    </label>
     <p class="sc-note">For your receipt. The school sees who sent the money.</p>
     <details class="sc-note">
       <summary style="cursor:pointer;font-weight:700">Add a screenshot of the transfer (optional)</summary>

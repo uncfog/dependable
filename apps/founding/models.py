@@ -194,6 +194,15 @@ class PioneerSettings(models.Model):
         help_text="Where Need help goes. International format without +. Blank uses the built-in number. "
         "Edited from your account settings.",
     )
+    support_email = models.EmailField(
+        "support email", default="hello@theschoolcord.com",
+        help_text="Shown in Help and support. Edited from your account settings.",
+    )
+    live_chat_url = models.URLField(
+        "live chat link", blank=True,
+        help_text="Your Tawk.to direct chat link (Administration > Chat widget > Direct chat link). "
+        "Blank: Help and support shows no live chat. Edited from your account settings.",
+    )
     cohort_closes_on = models.DateField(
         "this group closes on", null=True, blank=True,
         help_text="Prices shown to a school are valid until this date. Blank: valid for the days above.",

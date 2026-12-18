@@ -169,7 +169,7 @@ class PioneerSettingsAdmin(admin.ModelAdmin):
         ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_terms", "increase_cap_percent")}),
         ("This group", {"fields": ("cohort_closes_on", "next_cohort_opens_on")}),
         ("Where slot fees are paid", {"fields": ("bank_name", "account_number", "account_name")}),
-        ("Contact", {"fields": ("whatsapp_number", "support_whatsapp_number", "telegram_chat_id")}),
+        ("Contact", {"fields": ("whatsapp_number", "support_whatsapp_number", "support_email", "live_chat_url", "telegram_chat_id")}),
     )
 
     def has_add_permission(self, request):

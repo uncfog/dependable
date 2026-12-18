@@ -2,6 +2,9 @@
 
 * **Parent app**: where parents go, whether they can pay (the school account), the
   payments parents reported that are waiting for a check, and the payment rules.
+* **Parents' emails**: a CSV of the parents who typed an email when paying and
+  ticked "Send me receipts and updates", for the school's own use. Only for those
+  who manage the school's profile.
 * **Pay codes**: each child's code by class, for fee slips. Parents type it in a
   transfer's narration, and anyone can pay with it without signing in.
 
@@ -18,6 +21,7 @@ from django.conf import settings
 from django.db.models import Count, Sum
 from django.urls import reverse
 from django.utils.safestring import mark_safe
+from django.views import View
 from django.views.generic import TemplateView
 
 from apps.academics.models import Class
@@ -27,6 +31,7 @@ from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
 
 from . import services
+from .models import ParentPayment
 
 
 def _school(request):
@@ -98,8 +103,43 @@ class ParentAppView(CapabilityRequiredMixin, TemplateView):
             "waiting_count": waiting["count"] or 0,
             "waiting_total": waiting["total"] or 0,
             "can_set_account": has_capability(request.user, Capability.MANAGE_SCHOOL_PROFILE),
+            "email_count": len(parent_emails(school)),
         })
         return context
+
+
+def parent_emails(school) -> list[dict]:
+    """One row per email address that agreed to updates, newest name and phone kept."""
+    rows: dict[str, dict] = {}
+    for report in ParentPayment.objects.filter(
+        school=school, updates_ok=True,
+    ).exclude(payer_email="").order_by("created_at"):
+        key = report.payer_email.strip().lower()
+        rows[key] = {
+            "email": report.payer_email.strip(), "name": report.payer_name,
+            "phone": report.payer_phone, "last_paid": report.created_at.date().isoformat(),
+        }
+    return sorted(rows.values(), key=lambda row: row["name"].lower())
+
+
+class ParentEmailsView(CapabilityRequiredMixin, View):
+    """``/parent-app/emails.csv``: the parents who agreed to receipts and updates."""
+
+    capability = Capability.MANAGE_SCHOOL_PROFILE
+
+    def get(self, request):
+        import csv
+
+        from django.http import HttpResponse
+
+        school = _school(request)
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="parent-emails.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["Email", "Name", "Phone", "Last paid"])
+        for row in parent_emails(school):
+            writer.writerow([row["email"], row["name"], row["phone"], row["last_paid"]])
+        return response
 
 
 class PosterView(CapabilityRequiredMixin, TemplateView):

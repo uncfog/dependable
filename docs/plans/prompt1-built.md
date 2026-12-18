@@ -3,8 +3,8 @@
 Branch: `claude/jolly-euler-gbi1fs`. Not merged. Screenshots are in `docs/plans/prompt1-screens/`.
 
 ## What a school sees
-- **Need help?** The round WhatsApp button at the top of public and parent pages is now a "Need help?" button. On a parent's page, once their school is known, it goes to the school's contact phone. Otherwise it goes to SchoolCord.
-- **Help and support in account settings.** Every user sees it, with the number and "always open". Only you (the platform owner) can change the number there.
+- **No help button on public or parent pages** (18 Dec): the WhatsApp circle is gone from the front page, pricing, sign-up and parent pages. Parents ask their school.
+- **Help and support in account settings.** Every signed-in user sees Live chat (once you paste your Tawk.to direct chat link), WhatsApp and Email (hello@theschoolcord.com). Only you (the platform owner) can change them there.
 - **State and city.** Two pickers: State, then City (the state's local governments from INEC's list of 774, with Other for a town typed in words). They're on the Pioneers form and the sign-up.
 - **Prices.** One table on Pricing and on the Pioneers form: the five tiers, each with its slot fee that comes off term one.
 - **Price lock.** 3 terms, then at most 15% a year. Quotes already given keep their 12 months.
@@ -31,3 +31,7 @@ Branch: `claude/jolly-euler-gbi1fs`. Not merged. Screenshots are in `docs/plans/
 ## Not done in Prompt 1
 - **City list:** has local governments only, not every town. The town lists I found were missing places like Warri and Lekki, so a school picks its LGA or types its town under Other.
 - **Parent pages:** "Need help?" doesn't put the child's name into the WhatsApp message, to keep personal details out of links.
+
+## Added 18 Dec: parents
+- **Find your child:** on the school's page, the parent types the phone number the school has for them, the child's first name and picks the class. All three must agree. They see only the child's name and class ("Is this your child?"), then go to pay. No SMS code. The pay code still works below it.
+- **Parent email:** optional on the pay screen, with a tick box "Send me receipts and updates from [school]". The school's owner downloads the parents who ticked it (Parent app → Parents' emails). Screenshots: `docs/plans/support-and-parents-screens/`.

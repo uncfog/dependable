@@ -1,13 +1,15 @@
-"""Where "Need help?" goes.
+"""Help and support: in every signed-in user's account settings, nowhere else.
 
-SchoolCord's own support line is one WhatsApp number. The platform owner sets
-it in their account settings (stored on Pioneer settings); blank, the built-in
-number in ``branding`` is used. Support is always open: there are no days or
-hours. On a parent's page, once their school is known, help goes to the school
-instead, at the school's contact phone.
+Three ways to reach SchoolCord: live chat (a Tawk.to direct chat link, opened in
+a new tab, so no outside script runs in the app), WhatsApp and email. The
+platform owner sets all three in their account settings (stored on Pioneer
+settings); a blank WhatsApp number uses the built-in one in ``branding``, and
+with no chat link there is no live chat row. Support is always open: there are
+no days or hours. Public and parent pages have no help button: parents ask
+their school.
 
-Nothing personal goes into a link: the prefilled text names the page and, for a
-signed-in user, their own school, never a child or an amount.
+Nothing personal goes into a link: the prefilled text names the user's own
+school at most, never a child or an amount.
 """
 
 from __future__ import annotations
@@ -57,26 +59,38 @@ def support_url(text: str = "") -> str:
     return wa_url(support_number(), text)
 
 
-def school_help_url(school, text: str = "") -> str:
-    """The school's own WhatsApp, or "" if it has no usable contact phone."""
-    number = whatsapp_digits(getattr(school, "contact_phone", "") or "")
-    return wa_url(number, text) if number else ""
+def _saved(field: str) -> str:
+    from apps.founding.models import PioneerSettings
+
+    try:
+        return PioneerSettings.objects.filter(pk=1).values_list(field, flat=True).first() or ""
+    except Exception:  # no table yet (a fresh database mid-migrate)
+        return ""
 
 
-def help_url(school=None, page: str = "") -> str:
-    """Where a public or parent page's "Need help?" goes."""
-    if school and hasattr(school, "contact_phone"):
-        url = school_help_url(school, f"Hello {school.name}, I need help with paying school fees.")
-        if url:
-            return url
-    return support_url(f"Hello SchoolCord, I need help{' with ' + page if page else ''}.")
+def support_email() -> str:
+    from .branding import CONTACT_EMAIL
+
+    return _saved("support_email") or CONTACT_EMAIL
+
+
+def live_chat_url() -> str:
+    return _saved("live_chat_url")
 
 
 def signed_in_help(user) -> dict:
     """The Help and support card in account settings."""
+    from urllib.parse import urlencode
+
     school = getattr(user, "school", None)
     number = support_number()
     text = "Hello SchoolCord, I need help."
     if school is not None:
         text = f"Hello SchoolCord, I need help. School: {school.name}."
-    return {"number": number, "display": display(number), "url": wa_url(number, text)}
+    email = support_email()
+    subject = f"Help: {school.name}" if school is not None else "Help"
+    return {
+        "number": number, "display": display(number), "url": wa_url(number, text),
+        "email": email, "mailto": f"mailto:{email}?" + urlencode({"subject": subject}).replace("+", "%20"),
+        "chat_url": live_chat_url(),
+    }

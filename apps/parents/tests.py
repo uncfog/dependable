@@ -795,11 +795,134 @@ class PayScreenOrderTests(ParentAppTestCase):
 
 
 class ParentNeedHelpTests(ParentAppTestCase):
-    def test_the_school_page_sends_help_to_the_school(self):
-        School.all_objects.filter(pk=self.school.pk).update(contact_phone="0803 123 4567")
-        page = self.client.get(reverse("parents:school", args=[self.school.slug]))
-        self.assertContains(page, 'href="https://wa.me/2348031234567?text=Hello%20Grace%20Heritage%20Academy')
+    """Parents ask their school: no help button on their pages."""
 
-    def test_before_a_school_is_picked_help_goes_to_schoolcord(self):
-        page = self.client.get(reverse("parents:find_school"))
-        self.assertContains(page, 'class="sc-needhelp" href="https://wa.me/2348135513401')
+    def test_no_help_button_on_parent_pages(self):
+        for url in (reverse("parents:find_school"), reverse("parents:school", args=[self.school.slug])):
+            with self.subTest(url=url):
+                page = self.client.get(url)
+                self.assertNotContains(page, "Need help?")
+                self.assertNotContains(page, "sc-needhelp")
+
+
+class FindByPhoneNameClassTests(ParentAppTestCase):
+    """Phone on file + child's name + class finds the child; no SMS code."""
+
+    def find(self, phone="0803 111 2345", name="Ejiro", school_class=None):
+        return self.client.post(reverse("parents:school", args=[self.school.slug]), {
+            "action": "find", "phone": phone, "name": name,
+            "school_class": school_class or self.p4.pk,
+        })
+
+    def test_the_page_offers_both_ways(self):
+        page = self.client.get(reverse("parents:school", args=[self.school.slug]))
+        self.assertContains(page, "Find your child")
+        self.assertContains(page, "Your phone number")
+        self.assertContains(page, f'<option value="{self.p4.pk}">Primary 4</option>')
+        self.assertContains(page, "Or use the pay code")
+        self.assertNotContains(page, "Tunde")  # no child shows before a match
+
+    def test_all_three_match_shows_only_name_and_class(self):
+        page = self.find()
+        self.assertContains(page, "Is this your child?")
+        self.assertContains(page, "Ejiro Okafor")
+        self.assertContains(page, "Primary 4")
+        self.assertNotContains(page, "Chioma")
+        self.assertNotContains(page, "40,000")
+
+    def test_yes_goes_to_pay(self):
+        self.find()
+        response = self.client.post(reverse("parents:school", args=[self.school.slug]), {
+            "action": "confirm", "child": [self.ejiro.pk],
+        })
+        self.assertRedirects(response, reverse("parents:pay"))
+        self.assertContains(self.client.get(reverse("parents:pay")), "Ejiro")
+
+    def test_confirm_adds_only_children_the_search_found(self):
+        self.find()
+        self.client.post(reverse("parents:school", args=[self.school.slug]), {
+            "action": "confirm", "child": [self.ejiro.pk, self.other.pk, self.stranger.pk],
+        })
+        page = self.client.get(reverse("parents:pay"))
+        self.assertContains(page, "Ejiro")
+        self.assertNotContains(page, "Tunde")
+        self.assertNotContains(page, "Amaka")
+
+    def test_forgiving_about_spelling_case_and_number_format(self):
+        for phone, name in (("+234 803 111 2345", "ejiro"), ("08031112345", "EJIRRO okafor"), ("2348031112345", "Okafor Ejiro")):
+            with self.subTest(phone=phone, name=name):
+                self.assertContains(self.find(phone=phone, name=name), "Ejiro Okafor")
+
+    def test_any_wrong_part_reads_the_same(self):
+        from .finding import NOT_FOUND
+
+        other_class = Class.all_objects.create(
+            branch=self.branch, name="Primary 5", level=Level.PRIMARY, year_in_level=5,
+        )
+        for kwargs in ({"phone": "0809 999 9999"}, {"name": "Zainab"}, {"school_class": other_class.pk},
+                       {"phone": ""}, {"name": ""}, {"name": "Okafor"}, {"school_class": "nope"}):
+            with self.subTest(**kwargs):
+                response = self.find(**kwargs)
+                self.assertEqual(response.status_code, 404)
+                self.assertContains(response, NOT_FOUND.replace("'", "&#x27;"), status_code=404)
+                self.assertNotContains(response, "Is this your child", status_code=404)
+
+    def test_another_schools_child_is_never_found(self):
+        Student.all_objects.filter(pk=self.stranger.pk).update(parent_phone="08031112345")
+        response = self.find(name="Amaka")
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(RATE_LIMITS_ENABLED=True)
+    def test_rate_limited(self):
+        from . import signin
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        for _ in range(signin.PAYCODE_SESSION.limit):
+            self.find(name="Zainab")
+        self.assertEqual(self.find().status_code, 429)
+
+
+class ParentEmailTests(ParentAppTestCase):
+    """An optional email on the pay screen; the school downloads who agreed."""
+
+    def test_the_pay_screen_asks_for_an_optional_email(self):
+        self.enter(self.ejiro)
+        page = self.client.get(reverse("parents:pay"))
+        self.assertContains(page, "Your email (optional)")
+        self.assertContains(page, "Send me receipts and updates from Grace Heritage Academy")
+
+    def test_no_email_is_fine(self):
+        self.enter(self.ejiro)
+        self.pay("50000")
+        report = ParentPayment.objects.get()
+        self.assertEqual((report.payer_email, report.updates_ok), ("", False))
+
+    def test_email_and_agreement_are_saved(self):
+        self.enter(self.ejiro)
+        self.pay("50000", payer_email="ngozi@example.com", updates_ok="1")
+        report = ParentPayment.objects.get()
+        self.assertEqual((report.payer_email, report.updates_ok), ("ngozi@example.com", True))
+
+    def test_a_bad_email_is_refused(self):
+        self.enter(self.ejiro)
+        response = self.pay("50000", payer_email="not an email")
+        self.assertContains(response, "Check your email address", status_code=400)
+        self.assertFalse(ParentPayment.objects.exists())
+
+    def test_the_owner_downloads_only_those_who_agreed(self):
+        self.enter(self.ejiro)
+        self.pay("10000", payer_email="ngozi@example.com", updates_ok="1")
+        self.enter(self.other)
+        self.pay("10000", name="Bisi Bello", payer_email="bisi@example.com")  # did not tick
+        self.client.force_login(self.owner)
+        index = self.client.get(reverse("parent_app:index"))
+        self.assertContains(index, "1 parent gave an email")
+        csv_text = self.client.get(reverse("parent_app:emails")).content.decode()
+        self.assertIn("ngozi@example.com,Ngozi Okafor,08031112345", csv_text)
+        self.assertNotIn("bisi@example.com", csv_text)
+
+    def test_a_bursar_cannot_download_it(self):
+        self.client.force_login(self.bursar)
+        self.assertEqual(self.client.get(reverse("parent_app:emails")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("parent_app:index")), "Parents' emails")

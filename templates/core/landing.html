@@ -4,9 +4,9 @@
 The front page (Direction A, "A: Front page" board), and the intro before it
 ("A: Intro animation"). Three ways in: "Pay school fees" to the parent flow
 (parents:find_school), "Log in" for school staff only (login), and "Join the
-Pioneers" (founding:apply) with the places-left line from
-apps/founding/places.py. "Need help?" (sc/_chat.html) goes to SchoolCord
-support, apps/core/support.py.
+Pioneers" (core:signup) with the places-left line from
+apps/founding/places.py. No Need help button: Help and support is in each
+signed-in user's account settings.
 
 The photo is static/img/hero-classroom.jpg (an empty classroom, no child
 identifiable): a real <img> with its size set, 780px wide for phones (2x a
@@ -44,7 +44,6 @@ never without script (then the page simply opens). It fades into the page by its
   <div class="front-shade" aria-hidden="true"></div>
   <div class="sc-top front-top">
     <a class="sc-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" with on_navy=True %}<span class="sc-wm">{{ product_name }}</span></a>
-    {% include "sc/_chat.html" %}
   </div>
   <div class="front-body">
     <p class="front-eyebrow">School fees, handled</p>
