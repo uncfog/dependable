@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from .models import HOLDS_A_PLACE, GoLive, GoLiveStatus, PioneerApplication, PioneerSettings
 
-SUFFIX = "setup done for you"
+SUFFIX = "set up in minutes"
 
 
 def places_taken() -> int:

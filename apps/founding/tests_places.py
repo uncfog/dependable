@@ -9,12 +9,12 @@ from .testing import make_application
 class PlacesTests(TestCase):
     def test_button_lines(self):
         cases = {
-            10: ("Join the Pioneers", "Only 10 schools this term · setup done for you"),
-            9: ("Join the Pioneers", "9 of 10 places left · setup done for you"),
-            3: ("Join the Pioneers", "3 of 10 places left · setup done for you"),
-            2: ("Join the Pioneers", "Last 2 places · setup done for you"),
-            1: ("Join the Pioneers", "1 of 10 places left · setup done for you"),
-            0: ("Join the waitlist", "Next group opens soon · setup done for you"),
+            10: ("Join the Pioneers", "Only 10 schools this term · set up in minutes"),
+            9: ("Join the Pioneers", "9 of 10 places left · set up in minutes"),
+            3: ("Join the Pioneers", "3 of 10 places left · set up in minutes"),
+            2: ("Join the Pioneers", "Last 2 places · set up in minutes"),
+            1: ("Join the Pioneers", "1 of 10 places left · set up in minutes"),
+            0: ("Join the waitlist", "Next group opens soon · set up in minutes"),
         }
         for left, (label, line) in cases.items():
             with self.subTest(left=left):
@@ -45,4 +45,4 @@ class PlacesTests(TestCase):
     def test_two_left_on_the_form(self):
         for _ in range(8):
             make_application(status=Status.ONBOARDED)
-        self.assertContains(self.client.get(reverse("core:signup")), "Last 2 places · setup done for you")
+        self.assertContains(self.client.get(reverse("core:signup")), "Last 2 places · set up in minutes")

@@ -109,7 +109,7 @@ class ButtonTests(TestCase):
         open_setup()
         b = button()
         self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("core:signup")))
-        self.assertEqual(b["line"], "Only 10 schools this term · setup done for you")
+        self.assertEqual(b["line"], "Only 10 schools this term · set up in minutes")
 
 
 
@@ -139,7 +139,7 @@ class OneFrontDoorTests(TestCase):
         open_setup(cohort_closes_on=date(2026, 1, 1), next_cohort_opens_on=date(2027, 1, 11))
         b = button()
         self.assertTrue(b["waitlist"])
-        self.assertEqual(b["line"], "Next group opens 11 January · setup done for you")
+        self.assertEqual(b["line"], "Next group opens 11 January · set up in minutes")
 
 
 class GoLiveScreenTests(TestCase):

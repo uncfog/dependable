@@ -86,7 +86,7 @@ class ApplyPageTests(TestCase):
     def test_page_copy(self):
         response = self.client.get(self.url)
         self.assertContains(response, "Join the Pioneers")
-        self.assertContains(response, "Next group opens soon · setup done for you")
+        self.assertContains(response, "Next group opens soon · set up in minutes")
         self.assertContains(response, "Join the waiting list")
         self.assertContains(response, "0813 551 3401")
         self.assertNotContains(response, 'type="password"')
@@ -95,7 +95,7 @@ class ApplyPageTests(TestCase):
         self.reopen()
         page = self.client.get(reverse("core:landing"))
         self.assertContains(page, "Join the Pioneers")
-        self.assertContains(page, "Only 10 schools this term · setup done for you")
+        self.assertContains(page, "Only 10 schools this term · set up in minutes")
 
     def test_submit_joins_the_waitlist(self):
         response = self.client.post(self.url, valid_data())
@@ -231,7 +231,7 @@ class WaitingListTests(TestCase):
         s.save()
         make_application(status=Status.ONBOARDED)
         page = self.client.get(reverse("founding:apply"))
-        self.assertContains(page, "Next group opens soon · setup done for you")
+        self.assertContains(page, "Next group opens soon · set up in minutes")
         response = self.client.post(reverse("founding:apply"), valid_data())
         app = PioneerApplication.objects.latest("pk")
         self.assertEqual(app.status, Status.WAITING)
