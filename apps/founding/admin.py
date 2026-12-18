@@ -167,7 +167,7 @@ class PricingTierAdmin(admin.ModelAdmin):
 class PioneerSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_terms", "increase_cap_percent")}),
-        ("This group", {"fields": ("self_service_open", "cohort_closes_on", "next_cohort_opens_on")}),
+        ("This group", {"fields": ("cohort_closes_on", "next_cohort_opens_on")}),
         ("Where slot fees are paid", {"fields": ("bank_name", "account_number", "account_name")}),
         ("Contact", {"fields": ("whatsapp_number", "support_whatsapp_number", "telegram_chat_id")}),
     )

@@ -62,7 +62,6 @@ class TemplateCommentSyntaxTests(TestCase):
         )
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class RenderedPageTests(TestCase):
     """What actually reaches the browser, on the pages a stranger can see."""
 
@@ -175,7 +174,6 @@ class PasswordResetBrandingTests(TestCase):
         self.assertIn(PRODUCT_NAME, mail.outbox[0].from_email)
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class ProductLogoTests(TestCase):
     """SchoolCord's own mark: the asset, and every surface it has to reach."""
 

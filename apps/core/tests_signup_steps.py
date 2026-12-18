@@ -22,7 +22,6 @@ from .tests_auth import signup_post
 User = get_user_model()
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupFieldTests(TestCase):
     url = reverse("core:signup")
 

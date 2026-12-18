@@ -35,7 +35,7 @@ class PlacesTests(TestCase):
         s.total_places = 15
         s.save()
         self.assertEqual(places_left(), 15)
-        self.assertContains(self.client.get(reverse("founding:apply")), "Only 15 schools this term")
+        self.assertContains(self.client.get(reverse("core:signup")), "Only 15 schools this term")
 
     def test_never_below_zero(self):
         for _ in range(11):
@@ -45,4 +45,4 @@ class PlacesTests(TestCase):
     def test_two_left_on_the_form(self):
         for _ in range(8):
             make_application(status=Status.ONBOARDED)
-        self.assertContains(self.client.get(reverse("founding:apply")), "Last 2 places · setup done for you")
+        self.assertContains(self.client.get(reverse("core:signup")), "Last 2 places · setup done for you")

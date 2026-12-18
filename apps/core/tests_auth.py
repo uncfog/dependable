@@ -39,6 +39,7 @@ def signup_post(**overrides) -> dict:
         "password": "correct-horse-battery",
         "password_confirm": "correct-horse-battery",
         "accept_terms": "on",
+        "give_back": "on",
     }
     data.update(overrides)
     return data
@@ -96,7 +97,6 @@ class PublicPagesTests(TestCase):
         self.assertNotIn('name="school_name"', html)
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupTests(TestCase):
     url = reverse("core:signup")
 
@@ -108,7 +108,7 @@ class SignupTests(TestCase):
     def test_it_creates_the_school_its_first_branch_and_the_owner(self):
         response = self.client.post(self.url, signup_post())
         # Plans & billing first, then onboarding.
-        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
+        self.assertRedirects(response, after_signup(reverse("founding:go_live")), fetch_redirect_response=False)
 
         school = School.all_objects.get(name="Bright Star Academy")
         self.assertEqual(school.contact_email, "ngozi@brightstar.example")
@@ -126,17 +126,14 @@ class SignupTests(TestCase):
         self.assertEqual(owner.last_name, "Okonkwo")
         self.assertTrue(owner.check_password("correct-horse-battery"))
 
-    def test_the_new_owner_is_signed_in_and_goes_from_plans_to_onboarding(self):
+    def test_the_new_owner_is_signed_in_and_goes_to_where_parents_pay(self):
         response = self.client.post(self.url, signup_post(), follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["user"].is_authenticated)
         self.assertEqual(response.context["user"].role, Role.SCHOOL_OWNER)
-        # Step 4 first: where parents pay, with a Skip on to the plans.
+        # Step 4 first: where parents pay, then on to Go live.
         self.assertContains(response, "Where parents pay")
         self.assertContains(response, "Step 4 of 4")
-        plans = self.client.get(reverse("billing:checkout") + "?welcome=1")
-        self.assertContains(plans, "Continue to set up your school")
-        self.assertContains(self.client.get(reverse("core:onboarding")), "Academic setup")
 
     def test_a_one_word_name_does_not_crash(self):
         self.client.post(self.url, signup_post(full_name="Ngozi"))
@@ -151,7 +148,7 @@ class SignupTests(TestCase):
     def test_a_clashing_username_is_given_a_suffix_not_an_error(self):
         User.objects.create_user("ngozi", password="pw", role=Role.PLATFORM_OWNER)
         response = self.client.post(self.url, signup_post())
-        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1"))
+        self.assertRedirects(response, after_signup(reverse("founding:go_live")), fetch_redirect_response=False)
         self.assertTrue(
             User.objects.filter(email="ngozi@brightstar.example",
                                 username="ngozi-2").exists()
@@ -432,7 +429,6 @@ class PasswordResetTests(SeededRoleTestCase):
         self.assertContains(response, "Reset your password")
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class OnboardingTests(SeededRoleTestCase):
     def test_a_brand_new_school_has_everything_still_to_do(self):
         self.client.post(reverse("core:signup"), signup_post())
@@ -529,7 +525,6 @@ class DashboardScopingTests(SeededRoleTestCase):
         self.assertNotContains(response, "Annex")
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class PlanBeforeOnboardingTests(TestCase):
     """A plan picked on the landing page rides through sign-up to Plans & billing,
     which offers the way on to onboarding until the school gets there."""
@@ -543,15 +538,6 @@ class PlanBeforeOnboardingTests(TestCase):
     def test_an_unknown_plan_is_dropped(self):
         body = self.client.get(self.url + "?plan=platinum").content.decode()
         self.assertNotIn('name="plan"', body)
-
-    def test_sign_up_opens_plans_with_the_pick_marked(self):
-        response = self.client.post(self.url, signup_post(plan="growth"))
-        self.assertRedirects(response, after_signup(reverse("billing:checkout") + "?welcome=1&plan=growth"))
-        page = self.client.get(reverse("billing:checkout") + "?welcome=1&plan=growth")
-        self.assertContains(page, "Welcome to SchoolCord.")
-        self.assertContains(page, "Your pick")
-        self.assertContains(page, f'href="{reverse("core:onboarding")}"')
-        self.assertContains(page, "Continue to set up your school")
 
     def test_onboarding_ends_the_plan_step(self):
         self.client.post(self.url, signup_post())

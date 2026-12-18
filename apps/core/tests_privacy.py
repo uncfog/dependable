@@ -80,7 +80,6 @@ class PrivacyPageTests(TestCase):
         self.assertIn(PrivacyView.POLICY_UPDATED.strftime("%B %Y"), body)
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class PrivacyIsLinkedTests(TestCase):
     """Reachable without knowing the URL."""
 

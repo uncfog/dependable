@@ -60,12 +60,12 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
     ),
     PublicPage(
         url_name="core:signup",
-        label="Create a school account",
-        title=f"Create your school account · {PRODUCT_NAME}",
+        label="Join the Pioneers",
+        title=f"Join the Pioneers · {PRODUCT_NAME}",
         description=(
-            f"Set up your school on {PRODUCT_NAME}: create the school, its first "
-            "campus and your owner account, then add classes, fees and students. "
-            "No card needed."
+            f"Be one of the first schools on {PRODUCT_NAME}. Create your school "
+            "account, import your students and fees, see your price, and pay "
+            "only when you go live."
         ),
     ),
     PublicPage(
@@ -75,15 +75,6 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         description=(
             f"School owners: put your school on {PRODUCT_NAME} and start collecting "
             "fees. Leave your name and number and we'll set up your classes and fees."
-        ),
-    ),
-    PublicPage(
-        url_name="founding:apply",
-        label="Join the Pioneers",
-        title=f"Join the Pioneers · {PRODUCT_NAME}",
-        description=(
-            f"Be one of the first schools on {PRODUCT_NAME}. Places are limited "
-            "because we set up each school personally. See your price straight away."
         ),
     ),
     PublicPage(
@@ -166,16 +157,12 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/leads/",
     # Add your school's thank-you page; the form itself is public.
     "/add-your-school/done/",
-    # Join the Pioneers: each applicant's own quote.
-    "/founding/quote/",
+    # Join the Pioneers: the waitlist form (otherwise it sends visitors to
+    # /signup/), each applicant's own quote, Telegram's taps, a school's own Go
+    # live screen and the agreement it links to.
+    "/founding/",
     "/office/",
     "/offline/",
-    # Telegram's Confirm / Reject taps: POST only, and secret.
-    "/founding/telegram/",
-    # Start setup: a school's own Go live screen, and the one-screen agreement
-    # it links to (plain, but no reason to index it).
-    "/founding/go-live/",
-    "/founding/agreement/",
     "/media/",
     # A school's logo, /schools/<school-slug>/logo/. Fetched by browsers on the
     # school's pages; nothing a search index needs.
@@ -334,12 +321,8 @@ def structured_data(request) -> str:
 
 
 def listed_pages() -> list[PublicPage]:
-    """The public pages to advertise. The self-serve signup only while it is open:
-    closed, /signup/ just redirects to the Pioneer application."""
-    return [
-        page for page in PUBLIC_PAGES
-        if page.url_name != "core:signup" or settings.PUBLIC_SIGNUP_ENABLED
-    ]
+    """The public pages to advertise."""
+    return list(PUBLIC_PAGES)
 
 
 class PublicPageSitemap(Sitemap):

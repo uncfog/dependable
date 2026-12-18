@@ -199,10 +199,6 @@ class PioneerSettings(models.Model):
         help_text="Prices shown to a school are valid until this date. Blank: valid for the days above.",
     )
     next_cohort_opens_on = models.DateField("next group opens on", null=True, blank=True)
-    self_service_open = models.BooleanField(
-        "Start setup is open", default=False,
-        help_text="On: schools can start setup themselves and go live by paying. Off: nobody sees it.",
-    )
     telegram_chat_id = models.CharField(
         "Telegram chat id", max_length=40, blank=True,
         help_text="Where new applications are announced. Blank uses the TELEGRAM_CHAT_ID environment variable.",

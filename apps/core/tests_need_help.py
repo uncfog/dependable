@@ -40,7 +40,7 @@ class WhereHelpGoesTests(TestCase):
         self.assertTrue(help_url(school).startswith("https://wa.me/2348135513401"))
 
     def test_public_pages_show_need_help_not_the_circle(self):
-        for name in ("core:landing", "founding:apply", "pricing", "parents:find_school"):
+        for name in ("core:landing", "pricing", "parents:find_school"):
             with self.subTest(page=name):
                 page = self.client.get(reverse(name))
                 self.assertContains(page, ">Need help?</a>")

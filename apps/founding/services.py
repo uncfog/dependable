@@ -130,7 +130,6 @@ def page_context(settings: PioneerSettings | None = None, price_lock: str = "") 
             "price_lock": price_lock,
             "cohort_closes_on": s.cohort_closes_on,
             "next_cohort_opens_on": s.next_cohort_opens_on,
-            "self_service_open": s.self_service_open,
             "increase_cap": s.increase_cap_percent,
             "refund_line": config.REFUND_LINE,
             "why_limited": config.WHY_LIMITED_LINE,

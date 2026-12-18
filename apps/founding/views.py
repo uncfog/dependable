@@ -34,15 +34,16 @@ APPLY_CLIENT = Limit("founding-apply-client", 10, HOUR)
 class ApplyView(View):
     """The Pioneers form.
 
-    With Start setup open, the Pioneers lead straight to sign-up: this address
-    sends GET and POST alike there, and the form is only the waiting list once
-    the group is full or closed. With it off, the form works as before.
+    The Pioneers lead straight to sign-up: this address sends GET and POST
+    alike there. The form is only the waiting list, once the group is full or
+    closed. Schools already part-way through it (quoted, slot paid, approved)
+    finish through their quote link and the admin.
     """
 
     template_name = "founding/apply.html"
 
     def dispatch(self, request, *args, **kwargs):
-        if PioneerSettings.load().self_service_open and not button()["waitlist"]:
+        if not button()["waitlist"]:
             return HttpResponseRedirect(reverse("core:signup"))
         return super().dispatch(request, *args, **kwargs)
 

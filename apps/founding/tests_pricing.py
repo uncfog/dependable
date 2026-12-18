@@ -29,4 +29,7 @@ class PricingPageTests(TestCase):
         self.assertContains(page, "Free (worth ₦150,000)")
 
     def test_linked_from_the_form(self):
+        from .testing import close_group
+
+        close_group()  # the form shows only as the waitlist
         self.assertContains(self.client.get(reverse("founding:apply")), f'href="{reverse("pricing")}"')

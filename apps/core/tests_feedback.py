@@ -72,7 +72,6 @@ class FeedbackTestCase(TestCase):
         cls.bursar = User.objects.filter(role=Role.BURSAR).first()
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SigningInAndOutTests(FeedbackTestCase):
     """The two actions that previously confirmed themselves with nothing."""
 
@@ -119,6 +118,7 @@ class SigningInAndOutTests(FeedbackTestCase):
                 "password": "correct-horse-battery",
                 "password_confirm": "correct-horse-battery",
                 "accept_terms": "on",
+                "give_back": "on",
             },
             follow=True,
         )
@@ -178,7 +178,6 @@ class RefusalTests(FeedbackTestCase):
         self.assertNotIn(reverse("login"), html)
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupScreenTests(FeedbackTestCase):
     """Sign-up is its own screen, like Log in (16 Dec review, fix 13).
 

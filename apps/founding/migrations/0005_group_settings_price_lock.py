@@ -54,15 +54,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="pioneersettings",
-            name="self_service_open",
-            field=models.BooleanField(
-                default=False,
-                help_text="On: schools can start setup themselves and go live by paying. Off: nobody sees it.",
-                verbose_name="Start setup is open",
-            ),
-        ),
-        migrations.AddField(
-            model_name="pioneersettings",
             name="support_whatsapp_number",
             field=models.CharField(
                 blank=True,

@@ -9,7 +9,7 @@ from . import config
 from .forms import PioneerApplicationForm
 from .models import PioneerApplication, PioneerSettings, Status
 from .tokens import make_token, quote_path
-from .testing import make_application
+from .testing import make_application, close_group
 
 
 def valid_data(**overrides):
@@ -72,32 +72,43 @@ class FormTests(TestCase):
 
 
 class ApplyPageTests(TestCase):
+    """The form, now only the waitlist (the group is closed here), and the quote
+    page that schools quoted before the one front door still reach."""
+
     url = reverse("founding:apply")
+
+    def setUp(self):
+        close_group()
+
+    def reopen(self):
+        PioneerSettings.objects.update(cohort_closes_on=None)
 
     def test_page_copy(self):
         response = self.client.get(self.url)
         self.assertContains(response, "Join the Pioneers")
-        self.assertContains(response, "Only 10 schools this term · setup done for you")
+        self.assertContains(response, "Next group opens soon · setup done for you")
+        self.assertContains(response, "Join the waiting list")
         self.assertContains(response, "0813 551 3401")
         self.assertNotContains(response, 'type="password"')
 
     def test_front_page_button(self):
+        self.reopen()
         page = self.client.get(reverse("core:landing"))
         self.assertContains(page, "Join the Pioneers")
         self.assertContains(page, "Only 10 schools this term · setup done for you")
 
-    def test_submit_saves_and_shows_the_quote(self):
-        before = timezone.now()
+    def test_submit_joins_the_waitlist(self):
         response = self.client.post(self.url, valid_data())
         app = PioneerApplication.objects.get()
         self.assertRedirects(response, quote_path(app))
+        self.assertEqual(app.status, Status.WAITING)
+
+    def test_an_earlier_quote_still_shows(self):
+        self.reopen()
+        app = make_application(when=timezone.now())
         self.assertEqual(app.status, Status.QUOTED)
         self.assertEqual((app.tier, app.term_price, app.slot_fee), (2, 60_000, 20_000))
-        self.assertEqual(app.expected_fees_collected_per_term, 10_000_000)
-        self.assertGreaterEqual(app.quote_valid_until, before + timedelta(days=7))
-        self.assertLess(app.quote_valid_until, before + timedelta(days=7, minutes=1))
-
-        page = self.client.get(response["Location"])
+        page = self.client.get(quote_path(app))
         for text in (
             "Bright Future School", "₦60,000", "₦20,000", "₦40,000",  # price, slot fee, first-term balance
             "It is credited against your first term.", "Free for Pioneers",
@@ -171,14 +182,16 @@ class ApplyPageTests(TestCase):
         s = PioneerSettings.load()
         s.bank_name, s.account_number, s.account_name = "Test Bank", "0011223344", "SchoolCord Ltd"
         s.save()
-        page = self.client.get(self.client.post(self.url, valid_data())["Location"])
+        self.reopen()
+        page = self.client.get(quote_path(make_application(when=timezone.now())))
         self.assertContains(page, "Test Bank")
         self.assertContains(page, "0011223344")
         self.assertContains(page, "SchoolCord Ltd")
 
     @override_settings(BILLING_BANK_NAME="", BILLING_ACCOUNT_NUMBER="", BILLING_ACCOUNT_NAME="")
     def test_without_bank_details_says_whatsapp(self):
-        page = self.client.get(self.client.post(self.url, valid_data())["Location"])
+        self.reopen()
+        page = self.client.get(quote_path(make_application(when=timezone.now())))
         self.assertContains(page, "We'll send you the account details on WhatsApp.")
 
 
@@ -226,6 +239,9 @@ class WaitingListTests(TestCase):
 
 
 class StateCityTests(TestCase):
+    def setUp(self):
+        close_group()
+
     def test_the_pickers_write_city_and_state(self):
         form = PioneerApplicationForm(valid_data())
         self.assertTrue(form.is_valid(), form.errors)

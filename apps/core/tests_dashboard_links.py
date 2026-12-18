@@ -121,7 +121,6 @@ class PlatformDashboardLinkTests(TestCase):
         self.assertIn(f"<a {href('staff:list')}", html)
 
 
-@override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class TaglineTests(TestCase):
     OLD = "School management that starts with the fees"
 

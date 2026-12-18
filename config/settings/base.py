@@ -281,11 +281,9 @@ BILLING_ACCOUNT_NAME = os.environ.get("BILLING_ACCOUNT_NAME", "")
 BILLING_ACCOUNT_NUMBER = os.environ.get("BILLING_ACCOUNT_NUMBER", "")
 
 # --- Join the Pioneers (apps/founding) ------------------------------------
-# A new school arrives by applying (/founding/) and being approved in the admin,
-# which is the only place a school is created from an application. The old
-# self-serve signup (/signup/) creates a school and a login with no approval, so
-# it is off unless this is set; while off, /signup/ redirects to the application.
-PUBLIC_SIGNUP_ENABLED = env_bool("PUBLIC_SIGNUP_ENABLED", False)
+# "Join the Pioneers" leads straight to sign-up (/signup/): the school starts in
+# setup mode and pays to go live. /founding/ is the waitlist once the group is
+# full or closed.
 #
 # Prices, slot fees, places, quote validity, bank details, the WhatsApp number
 # and the Telegram chat are edited in the admin (Pricing tiers, Pioneer

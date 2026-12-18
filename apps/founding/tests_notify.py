@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import PioneerApplication
+from .testing import close_group
 from .tests_apply import valid_data
 
 
@@ -14,14 +15,28 @@ from .tests_apply import valid_data
     TELEGRAM_BOT_TOKEN="123:abc",
     TELEGRAM_CHAT_ID="42",
 )
+
+
 class NewApplicationNotifyTests(TestCase):
+    def setUp(self):
+        close_group()
+
     def apply(self):
         with mock.patch("apps.founding.notify.telegram_call", return_value={"ok": True}) as call:
             self.client.post(reverse("founding:apply"), valid_data())
         return call
 
     def test_applicant_gets_the_same_quote(self):
-        self.apply()
+        # Quotes now come only from before the one front door; send one directly.
+        from django.utils import timezone
+
+        from .models import PioneerSettings
+        from .notify import notify_new_application
+        from .testing import make_application
+
+        PioneerSettings.objects.update(cohort_closes_on=None)
+        with mock.patch("apps.founding.notify.telegram_call", return_value={"ok": True}):
+            notify_new_application(make_application(when=timezone.now()))
         message = next(m for m in mail.outbox if m.to == ["ada@example.com"])
         self.assertIn("₦60,000 a term", message.subject)
         for line in (

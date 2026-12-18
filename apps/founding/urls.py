@@ -1,4 +1,4 @@
-"""/founding/ is public; quote, telegram, go-live and agreement are in seo.PRIVATE_PATHS."""
+"""All of /founding/ is in seo.PRIVATE_PATHS: the form is only the waitlist now."""
 
 from django.urls import path
 

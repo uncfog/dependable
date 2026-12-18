@@ -378,11 +378,10 @@ class SignupView(FormView):
         context["signup_form"] = context["form"]
         context["signup_start_step"] = signup_start_step(context["form"])
         context["chosen_plan"] = chosen_plan(self.request)
-        if getattr(self, "start_setup", False):
-            # The Pioneers lead straight here: say so, with the places line.
-            from apps.founding.places import button
+        # The Pioneers lead straight here: say so, with the places line.
+        from apps.founding.places import button
 
-            context["pioneers"] = button()
+        context["pioneers"] = button()
         # Imported here rather than at module scope: core importing the auth
         # form at load time would have core and django.contrib.auth reaching
         # into each other before either app registry is ready.
@@ -392,35 +391,19 @@ class SignupView(FormView):
         return context
 
     def dispatch(self, request, *args, **kwargs):
-        # Self-serve signup creates a school and a login with no approval. A new
-        # school now applies to join and is approved in the admin, so this route
-        # is closed unless PUBLIC_SIGNUP_ENABLED is set; GET and POST alike go to
-        # the application, and nothing is created.
-        # Start setup (Pioneer settings) opens it too: then the school starts
+        # The one front door: "Join the Pioneers" leads here. The school starts
         # in setup mode and pays to go live (apps/founding/golive.py). Full, or
         # the group closed: the waitlist, on the Pioneers form.
-        from django.conf import settings
-
         from apps.founding.models import PioneerSettings
         from apps.founding.places import places_left
         from apps.founding.services import cohort_closed
 
         founding = PioneerSettings.load()
-        self.start_setup = founding.self_service_open
-        if self.start_setup and (places_left(founding) <= 0 or cohort_closed(settings=founding)):
-            if request.user.is_authenticated:
-                return HttpResponseRedirect(home_url_for(request.user))
-            return HttpResponseRedirect(reverse("founding:apply"))
-        if not (settings.PUBLIC_SIGNUP_ENABLED or self.start_setup):
+        if places_left(founding) <= 0 or cohort_closed(settings=founding):
             if request.user.is_authenticated:
                 return HttpResponseRedirect(home_url_for(request.user))
             return HttpResponseRedirect(reverse("founding:apply"))
         return super().dispatch(request, *args, **kwargs)
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs["start_setup"] = self.start_setup
-        return kwargs
 
     def get(self, request, *args, **kwargs):
         if request.user.is_authenticated:
@@ -442,39 +425,11 @@ class SignupView(FormView):
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
-        school, branch, owner = form.save()
-        if self.start_setup:
-            return self._start_setup(form, school, branch, owner)
-        # Nothing authenticated this user -- they were created a line ago -- so
-        # the backend has to be named explicitly.
-        login(self.request, owner, backend="apps.accounts.backends.EmailOrUsernameBackend")
-        # Informational, and deliberately not a gate: the account already works,
-        # and this line is below the login for exactly that reason. Best effort --
-        # a welcome that fails to send must not turn a completed signup into an
-        # error page. See apps.core.emails.
-        send_welcome_email(school, branch, owner)
-        messages.success(
-            self.request,
-            f"{school.name} is set up, with {branch.name} as its first campus. "
-            f"Choose your plan, then four steps to go.",
-        )
-        self.request.session[SETUP_AFTER_PLAN] = True
-        url = reverse("billing:checkout") + "?welcome=1"
-        plan = chosen_plan(self.request)
-        if plan:
-            url += f"&plan={plan}"
-        # Step 4 of sign-up first: where parents pay. Saving or skipping it goes
-        # on to the plan, as before.
-        return HttpResponseRedirect(
-            reverse("core:payment_account") + "?" + urlencode({"next": url, "welcome": "1"})
-        )
-
-
-    def _start_setup(self, form, school, branch, owner):
-        """Start setup: the school is in setup mode until it pays to go live."""
+        """The school is in setup mode until it pays to go live."""
         from apps.founding import golive
         from apps.schools.models import SchoolStatus
 
+        school, branch, owner = form.save()
         type(school).all_objects.filter(pk=school.pk).update(status=SchoolStatus.SETUP)
         golive.start(school, agreed=form.cleaned_data.get("give_back", False))
         login(self.request, owner, backend="apps.accounts.backends.EmailOrUsernameBackend")

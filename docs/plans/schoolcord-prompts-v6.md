@@ -123,12 +123,11 @@ Public prices make the tier cliffs visible (a school at 29.9M pays 60,000, at 30
 
 ## Launch
 - Railway's production service deploys from `main` automatically. Merging a prompt's branch puts it on theschoolcord.com within minutes, and the Procfile runs its migrations on start.
-- So the new way does not depend on the merge date: add `self_service_open` to `PioneerSettings`, off by default. Merging changes nothing a school can see. You switch it on in the admin when ready, and off again if something goes wrong.
-- Switch off: the Pioneers form works as it does today (quote, pay, approve), so nothing breaks before bank alerts are set up.
-- Switch on: one front door. The landing button still reads "Join the Pioneers" but leads straight to sign-up, which says "Join the Pioneers" with the places left. The form's address sends visitors to sign-up too. The school gets its account at once, in setup, and pays to go live.
+- No on/off switch (decided 18 Dec): the new way is live as soon as it is merged. Merge only once the bank details, bank alerts and Telegram are set up.
+- One front door. The landing button still reads "Join the Pioneers" but leads straight to sign-up, which says "Join the Pioneers" with the places left. The form's address sends visitors to sign-up too. The school gets its account at once, in setup, and pays to go live.
 - Full, or the group closed: the button and the form become the waitlist, as before. Sign-up sends visitors there too.
 - Schools already part-way through the old form (quoted, slot paid, approved) finish the old way: their quote links, slot payments and approval in the admin keep working. Paid ones keep their place.
-- Production today: one service, no cron services, and no `FOUNDING_IMAP_*` variables, so bank alerts are not read yet. Set those before switching the new way on (Prompt 1, step 10).
+- Production today: one service, no cron services, and no `FOUNDING_IMAP_*` variables, so bank alerts are not read yet. Set those before merging (Prompt 1, step 10).
 
 ## Open decisions
 None.

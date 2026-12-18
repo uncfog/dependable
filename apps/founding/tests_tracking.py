@@ -6,7 +6,13 @@ from .models import EventKind, FoundingEvent
 from .tests_apply import valid_data
 
 
+from .testing import close_group
+
+
 class TrackingTests(TestCase):
+    def setUp(self):
+        close_group()
+
     def counts(self):
         counts = {k: FoundingEvent.objects.filter(kind=k).count() for k in EventKind.values}
         return {k: n for k, n in counts.items() if n}
@@ -17,7 +23,7 @@ class TrackingTests(TestCase):
         self.client.get(reverse("pricing"))
         self.client.post(reverse("founding:apply"), valid_data())
         self.client.post(reverse("founding:apply"), valid_data(phone=""))  # invalid: not counted
-        self.assertEqual(self.counts(), {"form_view": 2, "submit": 1, "pricing_view": 1})
+        self.assertEqual(self.counts(), {"form_view": 2, "submit": 1, "pricing_view": 1, "waitlist_joined": 1})
 
     def test_admin_shows_the_conversion(self):
         for _ in range(4):

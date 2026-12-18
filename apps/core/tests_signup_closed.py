@@ -1,45 +1,40 @@
-"""Public signup is closed by default: a new school applies and is approved.
+"""Sign-up is the one front door, and it closes only when the group does.
 
-No public route may create a School or a user. /signup/ used to do both; with
-PUBLIC_SIGNUP_ENABLED unset it redirects to the Pioneer application and saves
-nothing, whatever is posted to it.
+"Join the Pioneers" leads to /signup/. Full, or past the group's close date,
+/signup/ sends visitors to the waitlist on /founding/ and saves nothing.
 """
 
+from datetime import date
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
+from apps.founding.models import PioneerSettings
 from apps.schools.models import School
 
-POST = {
-    "email": "owner@example.com", "accept_terms": "on", "school_name": "Sneaky Academy",
-    "full_name": "Sneaky Owner", "town": "Lagos", "student_band": "lt100",
-    "password": "a-Very-strong-pass-8812", "password_confirm": "a-Very-strong-pass-8812",
-}
+from .tests_auth import signup_post
 
 
-class SignupClosedTests(TestCase):
-    def test_default_is_closed(self):
-        from django.conf import settings
+class SignupOpenTests(TestCase):
+    def test_signup_is_open(self):
+        self.assertEqual(self.client.get(reverse("core:signup")).status_code, 200)
 
-        self.assertFalse(settings.PUBLIC_SIGNUP_ENABLED)
+    def test_signup_is_advertised(self):
+        self.assertIn("/signup/", self.client.get("/sitemap.xml").content.decode())
 
-    @override_settings(PUBLIC_SIGNUP_ENABLED=False)
-    def test_get_redirects_to_the_application(self):
+
+class SignupClosedWithTheGroupTests(TestCase):
+    def setUp(self):
+        s = PioneerSettings.load()
+        s.cohort_closes_on = date(2026, 1, 1)
+        s.save()
+
+    def test_get_goes_to_the_waitlist(self):
         self.assertRedirects(self.client.get(reverse("core:signup")), reverse("founding:apply"))
 
-    @override_settings(PUBLIC_SIGNUP_ENABLED=False)
     def test_post_creates_nothing(self):
-        response = self.client.post(reverse("core:signup"), POST)
+        response = self.client.post(reverse("core:signup"), signup_post())
         self.assertRedirects(response, reverse("founding:apply"))
         self.assertEqual(School.all_objects.count(), 0)
         self.assertEqual(get_user_model().objects.count(), 0)
-
-    @override_settings(PUBLIC_SIGNUP_ENABLED=True)
-    def test_can_be_switched_back_on(self):
-        self.assertEqual(self.client.get(reverse("core:signup")).status_code, 200)
-
-    @override_settings(PUBLIC_SIGNUP_ENABLED=False)
-    def test_closed_signup_is_not_advertised(self):
-        self.assertNotIn("/signup/", self.client.get("/sitemap.xml").content.decode())
-        self.assertNotIn("Allow: /signup/", self.client.get("/robots.txt").content.decode())

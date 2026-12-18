@@ -39,7 +39,6 @@ User = get_user_model()
 
 def open_setup(**fields):
     s = PioneerSettings.load()
-    s.self_service_open = True
     s.bank_name, s.account_number, s.account_name = "Zenith Bank", "1234567890", "SchoolCord Ltd"
     for key, value in fields.items():
         setattr(s, key, value)
@@ -79,10 +78,6 @@ def alert(amount, sender, when=None):
 
 
 class StartSetupSignupTests(TestCase):
-    def test_closed_unless_switched_on(self):
-        response = self.client.get(reverse("core:signup"))
-        self.assertRedirects(response, reverse("founding:apply"))
-
     def test_start_setup_makes_a_school_in_setup_mode(self):
         open_setup()
         page = self.client.get(reverse("core:signup"))
@@ -98,7 +93,7 @@ class StartSetupSignupTests(TestCase):
 
     def test_the_feedback_box_is_required(self):
         open_setup()
-        response = self.client.post(reverse("core:signup"), signup_post())
+        response = self.client.post(reverse("core:signup"), signup_post(give_back=""))
         self.assertEqual(response.status_code, 200)
         self.assertIn("give_back", response.context["form"].errors)
         self.assertFalse(School.all_objects.exists())
@@ -108,13 +103,6 @@ class StartSetupSignupTests(TestCase):
         make_application(status=Status.ONBOARDED)
         self.assertRedirects(self.client.get(reverse("core:signup")), reverse("founding:apply"))
 
-    @override_settings(PUBLIC_SIGNUP_ENABLED=True)
-    def test_the_old_signup_is_unchanged_when_start_setup_is_off(self):
-        self.client.post(reverse("core:signup"), signup_post())
-        school = School.all_objects.get(name="Bright Star Academy")
-        self.assertEqual(school.status, SchoolStatus.TRIALING)
-        self.assertFalse(GoLive.objects.exists())
-
 
 class ButtonTests(TestCase):
     def test_join_the_pioneers_leads_to_signup_when_open(self):
@@ -123,13 +111,10 @@ class ButtonTests(TestCase):
         self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("core:signup")))
         self.assertEqual(b["line"], "Only 10 schools this term · setup done for you")
 
-    def test_join_the_pioneers_leads_to_the_form_when_closed(self):
-        b = button()
-        self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("founding:apply")))
 
 
 class OneFrontDoorTests(TestCase):
-    """With Start setup open, the Pioneers form leads straight to sign-up."""
+    """The Pioneers form leads straight to sign-up; there is no switch."""
 
     def test_the_form_sends_visitors_to_signup(self):
         open_setup()
@@ -143,9 +128,6 @@ class OneFrontDoorTests(TestCase):
         page = self.client.get(reverse("core:signup"))
         self.assertContains(page, "Join the Pioneers")
         self.assertContains(page, "Only 10 schools this term")
-
-    def test_the_form_still_works_when_start_setup_is_off(self):
-        self.assertEqual(self.client.get(reverse("founding:apply")).status_code, 200)
 
     def test_full_group_keeps_the_form_as_the_waitlist(self):
         open_setup(total_places=0)
