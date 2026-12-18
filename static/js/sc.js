@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   // The front page's intro: it fades out by itself when it has played (CSS),
-  // and Skip or Escape ends it early. Either way the page is left as it was.
+  // and Escape ends it early. Either way the page is left as it was.
   var intro = document.querySelector('[data-intro]');
   if (intro && document.documentElement.classList.contains('show-intro')) {
     var closeIntro = function () {
@@ -11,9 +11,6 @@
     };
     intro.addEventListener('animationend', function (event) {
       if (event.target === intro) closeIntro();
-    });
-    intro.addEventListener('click', function (event) {
-      if (event.target.closest('[data-intro-close]')) closeIntro();
     });
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') closeIntro();

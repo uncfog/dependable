@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
-from io import BytesIO
 
 from django import forms
 from django.contrib import messages
-from django.core.files.base import ContentFile
-from django.db import transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -16,11 +12,11 @@ from django.views.generic import View
 
 from apps.core.forms import StyledFormMixin
 from apps.core.permissions import Capability, CapabilityRequiredMixin
-from apps.core.spreadsheets import WorkbookError, build_workbook, read_named_sheets
+from apps.core.spreadsheets import WorkbookError, build_workbook
 
-from . import engine
-from .models import BatchStatus, ImportBatch, ImportRow, MatchDecision, RowStatus
-from .sheets import ALL_SHEETS, BY_NAME, KEYS
+from . import engine, staging
+from .models import BatchStatus, ImportBatch, ImportRow, MatchDecision, MigrationRequest, RowStatus
+from .sheets import ALL_SHEETS
 
 MAX_BYTES = 10 * 1024 * 1024
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -29,7 +25,6 @@ ANSWERS = {
     "use_existing": "Same one, keep the record here",
     "skip": "Leave this row out",
 }
-_KEY_FOR = {sheet.name: key for key, sheet in KEYS.items()}
 
 
 class ImportMixin(CapabilityRequiredMixin):
@@ -37,12 +32,19 @@ class ImportMixin(CapabilityRequiredMixin):
 
 
 class UploadForm(StyledFormMixin, forms.Form):
-    upload = forms.FileField(label="Workbook (.xlsx)")
+    upload = forms.FileField(
+        label="Excel (.xlsx) or CSV file",
+        help_text="A CSV file is read as the Students sheet.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.csv"}),
+    )
 
     def clean_upload(self):
         upload = self.cleaned_data["upload"]
-        if not (upload.name or "").lower().endswith(".xlsx"):
-            raise forms.ValidationError("Save it as an Excel Workbook (.xlsx) and upload it again.")
+        name = (upload.name or "").lower()
+        if not (name.endswith(".xlsx") or name.endswith(".csv")):
+            raise forms.ValidationError(
+                "Save it as an Excel Workbook (.xlsx) or as CSV and upload it again."
+            )
         if upload.size > MAX_BYTES:
             raise forms.ValidationError(
                 f"That file is {upload.size / 1_048_576:.1f} MB. The limit is "
@@ -61,9 +63,10 @@ class IndexView(ImportMixin, View):
             school = request.user.school
             if school is None:
                 raise Http404("Records are imported from inside a school.")
-            content = form.cleaned_data["upload"].read()
+            name = form.cleaned_data["upload"].name
             try:
-                parsed = read_named_sheets(BytesIO(content), ALL_SHEETS)
+                content = staging.as_workbook(name, form.cleaned_data["upload"].read())
+                parsed = staging.parse(content)
             except WorkbookError as problem:
                 form.add_error("upload", str(problem))
             else:
@@ -76,8 +79,7 @@ class IndexView(ImportMixin, View):
                 elif not any(sheet.rows for sheet in parsed.values()):
                     form.add_error("upload", "The sheets are there, but there is nothing to import in them.")
                 else:
-                    name = form.cleaned_data["upload"].name
-                    batch = _stage(school, request.user, name, content, parsed)
+                    batch = staging.stage(school, request.user, name, content, parsed)
                     return HttpResponseRedirect(batch.get_absolute_url())
         return self._page(request, form)
 
@@ -87,28 +89,8 @@ class IndexView(ImportMixin, View):
             "batches": ImportBatch.objects.all()[:25],
             "sheets": ALL_SHEETS,
             "page_title": "Import records",
+            "requests": MigrationRequest.objects.all()[:10],
         })
-
-
-def _stage(school, user, name, content, parsed) -> ImportBatch:
-    digest = hashlib.sha256(content).hexdigest()
-    with transaction.atomic():
-        batch = ImportBatch(school=school, created_by=user, filename=name[:200], file_hash=digest)
-        batch.file.save(f"{digest}.xlsx", ContentFile(content), save=False)
-        batch.save()
-        ImportRow.objects.bulk_create(
-            [
-                ImportRow(
-                    batch=batch, sheet=_KEY_FOR[sheet_name], number=row.number, raw=row.values,
-                    label=BY_NAME[sheet_name].describe(row.values)[:200],
-                )
-                for sheet_name, sheet in parsed.items()
-                for row in sheet.rows
-            ],
-            batch_size=500,
-        )
-        engine.judge(batch)
-    return batch
 
 
 class TemplateDownloadView(ImportMixin, View):

@@ -1,0 +1,11 @@
+{% comment %}The file picker shared by Snap your notebook and Do it for us.{% endcomment %}
+<div>
+  <label for="id_pages" class="field-label">{{ files_label }}</label>
+  <input type="file" name="pages" id="id_pages" multiple accept="{{ accept }}"
+         {% if capture %}capture="environment"{% endif %}
+         class="block w-full cursor-pointer rounded-md border border-ink-300 bg-surface text-sm text-ink-700
+                file:mr-4 file:cursor-pointer file:border-0 file:bg-ink-100 file:px-4 file:py-3
+                file:text-sm file:font-medium file:text-brand-800 hover:file:bg-ink-200">
+  <p class="field-hint">{{ files_hint }} Up to {{ max_files }} files, 15 MB each.</p>
+  {% if problem %}<p class="field-error">{{ problem }}</p>{% endif %}
+</div>

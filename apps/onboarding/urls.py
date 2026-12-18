@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import help_views, views
 
 app_name = "onboarding"
 
@@ -12,4 +12,9 @@ urlpatterns = [
     path("<int:pk>/undo/", views.UndoView.as_view(), name="undo"),
     path("<int:pk>/discard/", views.DiscardView.as_view(), name="discard"),
     path("rows/<int:pk>/decide/", views.DecideView.as_view(), name="decide"),
+    path("snap/", help_views.SnapView.as_view(), name="snap"),
+    path("help/", help_views.AssistView.as_view(), name="assist"),
+    path("sent/<int:pk>/", help_views.HelpDetailView.as_view(), name="help_detail"),
+    path("sent/<int:pk>/close/", help_views.HelpCancelView.as_view(), name="help_close"),
+    path("sent/files/<int:pk>/", help_views.HelpFileView.as_view(), name="help_file"),
 ]

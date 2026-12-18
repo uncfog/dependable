@@ -26,3 +26,6 @@ reportlab==5.1.0
 # Off until the VAPID keys are set. See apps/notifications/push.py.
 pywebpush==2.5.0
 whitenoise==6.12.0
+# Reads photos of a school's notebooks into rows ("Snap your notebook"). Off
+# until ANTHROPIC_API_KEY is set. See apps/onboarding/reader.py.
+anthropic==2.23.0

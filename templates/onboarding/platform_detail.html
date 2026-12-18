@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block back_href %}{% url 'records_help:list' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-5">
+  <section class="card px-5 py-5 text-sm text-ink-700">
+    <p class="section-label">{{ help.get_kind_display }} &middot; {{ help.get_status_display }}</p>
+    <h2 class="mt-1 text-base font-semibold text-ink-900">{{ help.school.name }}</h2>
+    <dl class="mt-3 space-y-1">
+      <div><dt class="inline font-medium">Sent by:</dt> <dd class="inline">{{ help.created_by.get_full_name|default:help.created_by.username|default:"—" }}, {{ help.created_at|date:"j M Y, H:i" }}</dd></div>
+      {% if help.contact_phone %}<div><dt class="inline font-medium">Phone:</dt> <dd class="inline"><a class="text-brand-800 underline" href="tel:{{ help.contact_phone }}">{{ help.contact_phone }}</a></dd></div>{% endif %}
+      {% if help.note %}<div><dt class="inline font-medium">Note:</dt> <dd class="inline whitespace-pre-line">{{ help.note }}</dd></div>{% endif %}
+      {% if help.reader_note %}<div><dt class="inline font-medium">Why it's here:</dt> <dd class="inline">{{ help.reader_note }}</dd></div>{% endif %}
+      {% if help.batch %}<div><dt class="inline font-medium">Sent back:</dt> <dd class="inline">{{ help.batch.filename }} ({{ help.batch.get_status_display }})</dd></div>{% endif %}
+    </dl>
+    <p class="mt-3 text-xs text-ink-600">Within the SOP's scope only: current pupils, this term, fees and balances. Free for the Founding School Cohort.</p>
+  </section>
+
+  {% if pages %}
+    <section class="card overflow-hidden">
+      <h2 class="border-b border-ink-200 px-5 py-3 text-sm font-semibold text-ink-900">Files</h2>
+      <ul class="divide-y divide-ink-200">
+        {% for page in pages %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <a href="{% url 'records_help:file' page.pk %}" class="min-w-0 break-words font-medium text-brand-800 hover:underline">{{ page.name }}</a>
+            <span class="text-xs text-ink-600">{{ page.size|filesizeformat }}{% if page.read_error %} &middot; {{ page.read_error }}{% elif page.read_at %} &middot; {{ page.rows|length }} read by the AI{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if unsure %}
+    <section class="card px-5 py-4 text-sm text-ink-700">
+      <h2 class="font-semibold text-ink-900">The AI was unsure of</h2>
+      <ul class="mt-2 list-disc pl-5">{% for name in unsure %}<li>{{ name }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+
+  {% if help.status != "closed" %}
+    <section class="card px-5 py-5">
+      <h2 class="text-sm font-semibold text-ink-900">Send the finished workbook</h2>
+      <p class="mt-1 text-sm text-ink-700">Type the records into the <a class="text-brand-800 underline" href="{% url 'onboarding:template' %}">onboarding template</a> (or a CSV of students) and upload it. It lands in the school's import list for them to check and import. Nothing is added until they do.</p>
+      <form method="post" enctype="multipart/form-data" class="mt-4 space-y-3">
+        {% csrf_token %}
+        {% include "partials/_field.html" with field=form.upload %}
+        <button type="submit" class="btn btn-primary text-sm">Send to the school</button>
+      </form>
+      <form method="post" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="close">
+        <button type="submit" class="btn btn-ghost text-sm">Close this request</button>
+      </form>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

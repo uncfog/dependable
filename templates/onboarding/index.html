@@ -1,30 +1,59 @@
 {% extends "base.html" %}
 
-{% block page_actions %}
-  <a href="{% url 'onboarding:template' %}" class="btn btn-secondary text-sm">Download template</a>
-{% endblock %}
-
 {% block content %}
 <div class="mx-auto max-w-3xl space-y-5">
-  <section class="card overflow-hidden">
-    <div class="border-b border-ink-200 px-5 py-3">
-      <h2 class="text-sm font-semibold text-ink-900">Upload a workbook</h2>
+  {% comment %}Three ways in (SOP section 3): Excel or CSV here; photos of the
+  notebook (onboarding:snap); or the team does it (onboarding:assist). All three
+  end on the same review screen.{% endcomment %}
+  <section aria-labelledby="ways-in">
+    <h2 id="ways-in" class="section-label">Three ways to bring your records in</h2>
+    <div class="mt-2 space-y-2.5">
+      <div class="card overflow-hidden" id="upload">
+        <div class="border-b border-ink-200 px-5 py-3">
+          <h3 class="text-sm font-semibold text-ink-900">Upload Excel or CSV</h3>
+          <p class="mt-0.5 text-xs text-ink-600">Fill in our template, or upload your own list.</p>
+        </div>
+        <form method="post" enctype="multipart/form-data" class="px-5 py-5">
+          {% csrf_token %}
+          {% include "partials/_field.html" with field=form.upload %}
+          <div class="mt-4 flex flex-wrap items-center gap-3">
+            <button type="submit" class="btn btn-primary text-sm">Check this file</button>
+            <a href="{% url 'onboarding:template' %}" class="btn btn-secondary text-sm">Download template</a>
+          </div>
+          <p class="field-hint">Nothing is imported yet. You'll see what it would do first.</p>
+          <details class="mt-3 text-sm text-ink-700">
+            <summary class="cursor-pointer font-medium text-ink-900">What goes in the template</summary>
+            <p class="mt-1">Fill in only the sheets you need. A Students sheet with a Family ID column is enough for many schools.</p>
+            <ul class="mt-2 space-y-1">{% for sheet in sheets %}<li>{{ sheet.name }}</li>{% endfor %}</ul>
+          </details>
+        </form>
+      </div>
+      <a href="{% url 'onboarding:snap' %}" class="method-row">
+        <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="row-title">Snap your notebook</span><span class="row-meta">Photos of your register pages, turned into a list</span></span>
+        {% include "partials/_chevron.html" %}
+      </a>
+      <a href="{% url 'onboarding:assist' %}" class="method-row">
+        <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 11l2 2 4-4"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="row-title">Do it for us</span><span class="row-meta">Send what you have; our team puts it in for you</span></span>
+        {% include "partials/_chevron.html" %}
+      </a>
     </div>
-    <form method="post" enctype="multipart/form-data" class="px-5 py-5">
-      {% csrf_token %}
-      {% include "partials/_field.html" with field=form.upload %}
-      <button type="submit" class="btn btn-primary mt-4 text-sm">Check this file</button>
-      <p class="field-hint">Nothing is imported yet. You'll see what it would do first.</p>
-    </form>
   </section>
 
-  <section class="card px-5 py-4 text-sm text-ink-700">
-    <h2 class="font-semibold text-ink-900">What goes in the workbook</h2>
-    <p class="mt-1">Fill in only the sheets you need. A Students sheet with a Family ID column is enough for many schools.</p>
-    <ul class="mt-3 space-y-1">
-      {% for sheet in sheets %}<li>{{ sheet.name }}</li>{% endfor %}
-    </ul>
-  </section>
+  {% if requests %}
+    <section class="card overflow-hidden">
+      <h2 class="border-b border-ink-200 px-5 py-3 text-sm font-semibold text-ink-900">Sent to be typed in</h2>
+      <ul class="divide-y divide-ink-200">
+        {% for item in requests %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <a href="{{ item.get_absolute_url }}" class="font-medium text-brand-800 hover:underline">{{ item.get_kind_display }}</a>
+            <span class="text-xs text-ink-600">{{ item.get_status_display }} &middot; {{ item.created_at|date:"j M Y" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   {% if batches %}
     <section class="card overflow-hidden">

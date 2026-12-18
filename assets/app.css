@@ -5604,7 +5604,13 @@ a.sc-row, button.sc-row { cursor: pointer; }
   position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(180deg, rgb(18 32 58 / 0.55) 0%, rgb(18 32 58 / 0.72) 45%, rgb(18 32 58 / 0.92) 78%);
 }
-.front .sc-screen { justify-content: space-between; }
+.front .sc-screen { justify-content: space-between; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+/* On a phone the page behind the column shows below it: in the strip above
+   the home bar, under Safari's toolbar, and when the page is pulled past its
+   end. Navy there, so the front page has no pale band at the bottom. */
+@media (max-width: 699px) {
+  html:has(.front), html:has(.front) body, html:has(.front) .sc-stage { background-color: var(--c-navy); }
+}
 .front-top { min-height: 80px; }
 .front .sc-wm { color: var(--c-on-navy); }
 .front-body { margin-top: auto; padding-top: 32px; }
@@ -5656,15 +5662,6 @@ a.sc-row, button.sc-row { cursor: pointer; }
    page is there. sc.js clears .show-intro when this ends. */
 .show-intro .intro { animation: intro-out 0.5s ease 2.4s forwards; }
 @keyframes intro-out { to { opacity: 0; visibility: hidden; } }
-/* Skip is a quiet text link: no ring for a mouse or a tap, the ring only
-   for a keyboard. */
-.intro-skip:focus:not(:focus-visible) { outline: none; }
-.intro-skip {
-  position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px;
-  min-height: 44px; padding: 0 16px; border: 0; background: none;
-  color: var(--c-muted); font: inherit; font-size: 15px; font-weight: 500;
-  text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer;
-}
 .intro-stage {
   grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center;
   text-align: center; padding: 24px; opacity: 0;

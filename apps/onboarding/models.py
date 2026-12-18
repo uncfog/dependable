@@ -166,3 +166,104 @@ class MatchDecision(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.signature}: {self.decision}"
+
+
+# ---------------------------------------------------------------------------
+# Snap your notebook, and Do it for us
+# ---------------------------------------------------------------------------
+
+
+class HelpKind(models.TextChoices):
+    SNAP = "snap", "Snap your notebook"
+    ASSISTED = "assisted", "Do it for us"
+
+
+class HelpStatus(models.TextChoices):
+    READING = "reading", "Reading your pages"
+    WITH_TEAM = "with_team", "With the SchoolCord team"
+    READY = "ready", "Ready for you to check"
+    CLOSED = "closed", "Closed"
+
+
+def help_upload_to(instance: "MigrationFile", filename: str) -> str:
+    import os
+    import uuid
+
+    ext = os.path.splitext(filename)[1].lower()[:8]
+    return f"migration/{instance.request.school_id}/{instance.request_id}/{uuid.uuid4().hex}{ext}"
+
+
+class MigrationRequest(TimeStampedModel):
+    """A school's records sent as photos or files, for the AI or the team to type in.
+
+    Either way the result is an ordinary :class:`ImportBatch` the school checks
+    and imports itself. Nothing is added to the school without that.
+    """
+
+    school = models.ForeignKey(
+        "schools.School", on_delete=models.CASCADE, related_name="migration_requests"
+    )
+    kind = models.CharField(max_length=10, choices=HelpKind.choices)
+    status = models.CharField(max_length=12, choices=HelpStatus.choices)
+    #: Which campus the pages are for, at a school with more than one.
+    branch = models.ForeignKey(
+        "schools.Branch", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    contact_phone = models.CharField(max_length=20, blank=True)
+    note = models.TextField(blank=True, max_length=2000)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="migration_requests",
+    )
+    #: The workbook made from the pages, waiting for the school to check.
+    batch = models.ForeignKey(
+        ImportBatch, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    #: Why the AI handed the pages to the team, in a sentence for the team.
+    reader_note = models.CharField(max_length=300, blank=True)
+    #: Held while a page is being read, so two requests don't read it twice.
+    busy_until = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    objects = SchoolWideManager()
+    all_objects = SchoolWideUnscopedManager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} for {self.school}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("onboarding:help_detail", args=[self.pk])
+
+
+class MigrationFile(models.Model):
+    """One photo or file sent with a request. Reached only through its request."""
+
+    request = models.ForeignKey(MigrationRequest, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField(upload_to=help_upload_to, blank=True)
+    name = models.CharField(max_length=200)
+    size = models.PositiveIntegerField(default=0)
+    content_type = models.CharField(max_length=100, blank=True)
+    #: What the AI read from it: a list of children, or empty.
+    rows = models.JSONField(default=list, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    read_error = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def is_image(self) -> bool:
+        return self.content_type.startswith("image/")
+
+    @property
+    def is_readable(self) -> bool:
+        """A page the AI can read: a photo or a PDF."""
+        return self.is_image or self.content_type == "application/pdf"

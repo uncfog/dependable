@@ -40,6 +40,19 @@ one fee lookup.
         <span class="min-w-0 flex-1"><span class="row-title">Bulk import</span><span class="row-meta">Upload a class list from Excel or CSV</span></span>
         {% include "partials/_chevron.html" %}
       </a>
+      {% url 'onboarding:index' as onboarding_url %}
+      {% if onboarding_url in nav_hrefs %}
+        <a href="{% url 'onboarding:snap' %}" class="method-row">
+          <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span>
+          <span class="min-w-0 flex-1"><span class="row-title">Snap your notebook</span><span class="row-meta">Photos of your register, turned into a list</span></span>
+          {% include "partials/_chevron.html" %}
+        </a>
+        <a href="{% url 'onboarding:assist' %}" class="method-row">
+          <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 11l2 2 4-4"/></svg></span>
+          <span class="min-w-0 flex-1"><span class="row-title">Do it for us</span><span class="row-meta">Send what you have; our team puts it in</span></span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      {% endif %}
       <a href="{% url 'students:promote' %}" class="method-row">
         <span class="tile-icon"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
         <span class="min-w-0 flex-1"><span class="row-title">Promote a class</span><span class="row-meta">Move a whole class up at session end</span></span>

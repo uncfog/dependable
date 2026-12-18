@@ -492,12 +492,12 @@ class ImportUploadTests(ImportTestCase):
         response = self.post_file(build_xlsx([], guidance_row=True))
         self.assertContains(response, "no students below them")
 
-    def test_a_non_xlsx_extension_is_refused_before_it_is_read(self):
+    def test_an_unknown_extension_is_refused_before_it_is_read(self):
         response = self.client.post(
             reverse("students:student_import"),
-            {"upload": upload(b"name,class\nAda,JSS 1\n", name="roster.csv")},
+            {"upload": upload(b"name,class\nAda,JSS 1\n", name="roster.xls")},
         )
-        self.assertContains(response, "not an .xlsx file")
+        self.assertContains(response, "not an Excel (.xlsx) or CSV file")
 
     # -- the pending file ----------------------------------------------------
 

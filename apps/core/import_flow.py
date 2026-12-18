@@ -71,8 +71,8 @@ class ScopedUploadForm(StyledFormMixin, forms.Form):
 
     upload = forms.FileField(
         label="Filled-in template",
-        help_text="An .xlsx file. Use the template above so the headings match.",
-        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+        help_text="An Excel (.xlsx) or CSV file. Use the template above so the headings match.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.csv"}),
     )
 
     def __init__(self, *args, flow=None, **kwargs):
@@ -118,11 +118,11 @@ class ScopedUploadForm(StyledFormMixin, forms.Form):
     def clean_upload(self):
         upload = self.cleaned_data["upload"]
         name = (upload.name or "").lower()
-        if not name.endswith(".xlsx"):
+        if not (name.endswith(".xlsx") or name.endswith(".csv")):
             raise forms.ValidationError(
-                "That is not an .xlsx file. Open it in Excel or Google Sheets "
-                "and save it as an Excel Workbook (.xlsx) — .xls and .csv files "
-                "cannot be read here."
+                "That is not an Excel (.xlsx) or CSV file. Open it in Excel or "
+                "Google Sheets and save it as an Excel Workbook (.xlsx) or as "
+                "CSV — .xls files cannot be read here."
             )
         if upload.size and upload.size > self.MAX_BYTES:
             raise forms.ValidationError(
@@ -262,8 +262,10 @@ class ImportFlow:
     # -- pass two: the verdict ---------------------------------------------
 
     def read(self, upload) -> ParsedSheet:
-        from .spreadsheets import read_rows
+        from .spreadsheets import csv_to_workbook, is_csv, read_rows
 
+        if is_csv(getattr(upload, "name", "")):
+            return read_rows(csv_to_workbook(upload.read(), self.sheet.name), self.sheet)
         return read_rows(upload, self.sheet)
 
     def validate(self, rows: list[SourceRow], scope, **parsed) -> ImportReport:

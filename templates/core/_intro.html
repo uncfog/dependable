@@ -2,11 +2,10 @@
 The intro ("A: Intro animation"), about three seconds, CSS only. Shown when
 <html> has .show-intro (set in landing.html's head). One stage: the ring draws
 round the notebook and the name comes in, then it fades into the front page by
-itself. (The fee receipt and welcome stages were removed at the owner's
-request.) Skip is there throughout.
+itself. (The fee receipt and welcome stages, and the Skip button, were removed
+at the owner's request.)
 {% endcomment %}
 <div class="intro" role="region" aria-label="Welcome to {{ product_name }}" data-intro>
-  <button type="button" class="intro-skip" data-intro-close>Skip</button>
   <div class="intro-stage intro-s1" aria-hidden="true">
     <svg class="intro-mark" viewBox="0 0 48 48" width="96" height="96">
       <circle class="intro-ring" cx="24" cy="24" r="22.4" fill="none" style="stroke:var(--c-navy)" stroke-width="1.2"/>

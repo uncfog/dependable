@@ -415,3 +415,53 @@ def _as_text(value) -> str:
     if isinstance(value, bool):
         return "Yes" if value else "No"
     return str(value).strip()
+
+
+#: The encodings a CSV is tried in, in order. Excel on Windows saves "CSV" in
+#: the Windows code page unless told otherwise; Google Sheets saves UTF-8.
+_CSV_ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
+
+
+def is_csv(name: str) -> bool:
+    return (name or "").lower().endswith(".csv")
+
+
+def csv_to_workbook(content: bytes, sheet_name: str) -> BytesIO:
+    """A CSV file as an ``.xlsx`` with one sheet called ``sheet_name``.
+
+    Every cell stays text, so a phone number keeps its leading 0. The workbook
+    then goes through the same reader as an uploaded one, so a CSV is checked
+    exactly as an Excel file would be.
+    """
+    import csv
+    from io import StringIO
+
+    text = None
+    for encoding in _CSV_ENCODINGS:
+        try:
+            text = content.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    if not text or not text.strip():
+        raise WorkbookError("That CSV file is empty.")
+    sample = text[:4096]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    workbook = Workbook()
+    page = workbook.active
+    page.title = sheet_name[:31]
+    try:
+        for record in csv.reader(StringIO(text), dialect):
+            page.append([cell.strip() for cell in record])
+    except csv.Error as exc:
+        raise WorkbookError(
+            "That CSV file could not be read. Open it in Excel or Google Sheets "
+            "and save it again as CSV or as an Excel Workbook (.xlsx)."
+        ) from exc
+    out = BytesIO()
+    workbook.save(out)
+    out.seek(0)
+    return out

@@ -14,7 +14,7 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.onboarding.models import BatchStatus, ImportBatch
+from apps.onboarding.models import BatchStatus, HelpStatus, ImportBatch, MigrationFile
 
 
 class Command(BaseCommand):
@@ -45,4 +45,21 @@ class Command(BaseCommand):
                 batch.file.delete(save=False)
             batch.delete()
             dropped += 1
-        self.stdout.write(f"Cleared {cleared} finished import(s), removed {dropped} old draft(s).")
+        # Photos and files sent to be typed in: removed once the request has been
+        # closed, or its records imported, for the same length of time. What was
+        # read from them stays only as long as the batch's own rows do.
+        sent = MigrationFile.objects.filter(
+            Q(request__status=HelpStatus.CLOSED, request__closed_at__lt=cutoff)
+            | Q(request__batch__status=BatchStatus.COMMITTED, request__batch__committed_at__lt=cutoff)
+        ).exclude(file="")
+        removed = 0
+        for page in sent:
+            page.file.delete(save=False)
+            page.file = ""
+            page.rows = []
+            page.save(update_fields=["file", "rows"])
+            removed += 1
+        self.stdout.write(
+            f"Cleared {cleared} finished import(s), removed {dropped} old draft(s), "
+            f"and {removed} sent file(s)."
+        )

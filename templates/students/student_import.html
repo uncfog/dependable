@@ -29,4 +29,9 @@ child can be placed in one.
 {% block fill_hint %}
   Columns are matched by their heading, so they can be in any order and spare
   columns of your own are ignored. Up to {{ max_rows }} students per file.
+  {% url 'onboarding:index' as onboarding_url %}
+  {% if onboarding_url in nav_hrefs %}
+    Records in a notebook? <a href="{% url 'onboarding:snap' %}" class="font-medium text-brand-800 underline">Snap your notebook</a>,
+    or let <a href="{% url 'onboarding:assist' %}" class="font-medium text-brand-800 underline">our team do it for you</a>.
+  {% endif %}
 {% endblock %}

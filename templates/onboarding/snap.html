@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block back_href %}{% url 'onboarding:index' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-5">
+  <section class="card px-5 py-5 text-sm text-ink-700">
+    <h2 class="text-base font-semibold text-ink-900">Snap your notebook</h2>
+    <p class="mt-1">Take a clear photo of each page of your class register and fee notebook: this term's pupils, their class, parent's name and phone, and what each still owes.</p>
+    <ul class="mt-3 list-disc space-y-1 pl-5">
+      <li>One page per photo, flat, in good light, with nothing cut off.</li>
+      {% if reader_on %}
+        <li>We read the pages for you and turn them into a list. It takes a few minutes.</li>
+      {% else %}
+        <li>The SchoolCord team types the pages in for you, and tells you when they are ready.</li>
+      {% endif %}
+      <li>You then check every name and amount before anything is added. Nothing goes in without you.</li>
+    </ul>
+  </section>
+
+  <section class="card px-5 py-5">
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      {% if form.branch %}{% include "partials/_field.html" with field=form.branch %}{% endif %}
+      {% include "onboarding/_send_files.html" with files_label="Photos of your pages" files_hint="Photos (JPG or PNG) or a PDF scan." %}
+      {% include "partials/_field.html" with field=form.contact_phone %}
+      {% include "partials/_field.html" with field=form.note %}
+      <button type="submit" class="btn btn-primary text-sm">Send the pages</button>
+    </form>
+  </section>
+  <p class="text-center text-xs text-ink-600">Only current pupils, this term, and what they owe. Old results, attendance and medical records stay out.</p>
+</div>
+{% endblock %}

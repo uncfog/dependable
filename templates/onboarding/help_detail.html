@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block back_href %}{% url 'onboarding:index' %}{% endblock %}
+{% block extra_head %}{% if help.status == "reading" %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-5">
+  <section class="card px-5 py-5 text-sm text-ink-700" aria-live="polite">
+    <p class="section-label">{{ help.get_kind_display }} &middot; sent {{ help.created_at|date:"j M Y" }}</p>
+    {% if help.status == "reading" %}
+      <h2 class="mt-1 text-base font-semibold text-ink-900">Reading your pages</h2>
+      <p class="mt-1">{{ read_count }} of {{ pages|length }} read. This page updates by itself; you can also leave and come back.</p>
+    {% elif help.status == "with_team" %}
+      <h2 class="mt-1 text-base font-semibold text-ink-900">With the SchoolCord team</h2>
+      <p class="mt-1">We're typing your records in. We'll tell you here and in your notifications when they're ready to check{% if help.contact_phone %}, and call {{ help.contact_phone }} if anything is unclear{% endif %}.</p>
+    {% elif help.status == "ready" %}
+      <h2 class="mt-1 text-base font-semibold text-ink-900">Ready for you to check</h2>
+      <p class="mt-1">Check every name, class, phone number and amount against your notebook. Change anything with a decision, then import. Nothing is added until you do.</p>
+      {% if help.reader_note %}<p class="mt-2">{{ help.reader_note }} We've told the team, and they'll add those pages.</p>{% endif %}
+      {% if help.batch %}<a href="{{ help.batch.get_absolute_url }}" class="btn btn-primary mt-4 text-sm">Check and import</a>{% endif %}
+    {% else %}
+      <h2 class="mt-1 text-base font-semibold text-ink-900">Closed</h2>
+    {% endif %}
+  </section>
+
+  {% if unsure %}
+    <section class="card px-5 py-4 text-sm text-ink-700">
+      <h2 class="font-semibold text-ink-900">Look closely at these</h2>
+      <p class="mt-1">The handwriting was hard to read, so check the spelling and numbers:</p>
+      <ul class="mt-2 list-disc pl-5">{% for name in unsure %}<li>{{ name }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+
+  {% if pages %}
+    <section class="card overflow-hidden">
+      <h2 class="border-b border-ink-200 px-5 py-3 text-sm font-semibold text-ink-900">What you sent</h2>
+      <ul class="divide-y divide-ink-200">
+        {% for page in pages %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <a href="{% url 'onboarding:help_file' page.pk %}" class="min-w-0 break-words font-medium text-brand-800 hover:underline">{{ page.name }}</a>
+            <span class="text-xs text-ink-600">{% if page.read_error %}Left for the team{% elif page.read_at %}{{ page.rows|length }} pupil{{ page.rows|length|pluralize }} read{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if help.status != "closed" and help.status != "ready" %}
+    <form method="post" action="{% url 'onboarding:help_close' help.pk %}" class="text-center">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-ghost text-sm">Cancel this request</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block back_href %}{% url 'onboarding:index' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-5">
+  <section class="card px-5 py-5 text-sm text-ink-700">
+    <h2 class="text-base font-semibold text-ink-900">Do it for us</h2>
+    <p class="mt-1">Send us your records as they are: spreadsheets, Word files, photos or scans. The SchoolCord team organises them and puts them into SchoolCord for you. Free for schools in the Founding School Cohort.</p>
+    <ul class="mt-3 list-disc space-y-1 pl-5">
+      <li>We cover this term's pupils, their classes and parents, fees for this term, and what each child owes.</li>
+      <li>We call or WhatsApp you if anything is unclear.</li>
+      <li>When it's ready, you check every row and import it yourself. Nothing goes in without you.</li>
+    </ul>
+  </section>
+
+  <section class="card px-5 py-5">
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      {% if form.branch %}{% include "partials/_field.html" with field=form.branch %}{% endif %}
+      {% include "onboarding/_send_files.html" with files_label="Your records (optional)" files_hint="Excel, CSV, Word, PDF or photos. You can also leave this empty and we'll call you." %}
+      {% include "partials/_field.html" with field=form.contact_phone %}
+      {% include "partials/_field.html" with field=form.note %}
+      <button type="submit" class="btn btn-primary text-sm">Ask the team</button>
+    </form>
+  </section>
+  <p class="text-center text-xs text-ink-600">Old results, attendance, medical records and past sessions are not moved.</p>
+</div>
+{% endblock %}

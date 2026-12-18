@@ -158,11 +158,14 @@ MODULES += (
         key="onboarding",
         label="Records import",
         description="Bring a school's existing students, fee records and payments in "
-                    "from one workbook, with a review before anything is written. "
-                    "Off until a school is being brought on.",
+                    "three ways: an Excel or CSV file, photos of the school's notebook, "
+                    "or the SchoolCord team doing it. Every way ends on a review "
+                    "before anything is written.",
         paths=("/onboarding/",),
         capabilities=("import_records",),
-        default_on=False,
+        # On for every school: the three ways in are how a school gets started
+        # (SOP section 3), so none of them should be hidden behind a switch.
+        default_on=True,
     ),
 )
 

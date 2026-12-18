@@ -350,6 +350,13 @@ TERMII_BASE_URL = os.environ.get("TERMII_BASE_URL", "https://api.ng.termii.com")
 # apps/schools/bank_lookup.py.
 KORAPAY_SECRET_KEY = os.environ.get("KORAPAY_SECRET_KEY", "")
 
+# --- Reading notebook photos (Anthropic's Claude) ---------------------------
+# "Snap your notebook": photos of a school's register and fee notebook are read
+# by Claude into rows the school then checks. Unset, nothing is sent anywhere:
+# the photos go to the SchoolCord team to type in. See apps/onboarding/reader.py.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+NOTEBOOK_READER_MODEL = os.environ.get("NOTEBOOK_READER_MODEL", "claude-opus-5-5").strip()
+
 # --- Gateways kept but not the default ----------------------------------
 # BulkSMS Nigeria's integration is complete and still works; a school already
 # registered there keeps sending there, and MESSAGING_PROVIDER=bulksmsnigeria

@@ -276,6 +276,9 @@ NAVIGATION: tuple[NavSection, ...] = (
             NavItem("Plans & billing", "core:platform_billing", "money", (Role.PLATFORM_OWNER,)),
             # What visitors told the landing page's chat widget and poll.
             NavItem("Enquiries", "leads:platform", "chat", (Role.PLATFORM_OWNER,)),
+            # Snap your notebook and Do it for us: records sent to be typed in.
+            NavItem("Records to type in", "records_help:list", "clipboard",
+                    (Role.PLATFORM_OWNER,)),
         ),
     ),
     NavSection(

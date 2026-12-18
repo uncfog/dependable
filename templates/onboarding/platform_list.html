@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% comment %}The team's list: Snap your notebook pages the AI couldn't finish,
+and Do it for us requests. See apps/onboarding/platform_views.py.{% endcomment %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-5">
+  <section class="card overflow-hidden">
+    <h2 class="border-b border-ink-200 px-5 py-3 text-sm font-semibold text-ink-900">Open</h2>
+    {% if open %}
+      <ul class="divide-y divide-ink-200">
+        {% for item in open %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <a href="{% url 'records_help:detail' item.pk %}" class="min-w-0 break-words font-medium text-brand-800 hover:underline">{{ item.school.name }} &middot; {{ item.get_kind_display }}</a>
+            <span class="text-xs text-ink-600">{{ item.get_status_display }} &middot; {{ item.created_at|date:"j M Y" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="px-5 py-4 text-sm text-ink-600">Nothing waiting.</p>
+    {% endif %}
+  </section>
+  {% if closed %}
+    <section class="card overflow-hidden">
+      <h2 class="border-b border-ink-200 px-5 py-3 text-sm font-semibold text-ink-900">Closed</h2>
+      <ul class="divide-y divide-ink-200">
+        {% for item in closed %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <a href="{% url 'records_help:detail' item.pk %}" class="min-w-0 break-words text-brand-800 hover:underline">{{ item.school.name }} &middot; {{ item.get_kind_display }}</a>
+            <span class="text-xs text-ink-600">{{ item.closed_at|date:"j M Y" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
