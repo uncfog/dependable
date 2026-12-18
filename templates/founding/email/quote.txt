@@ -1,14 +1,14 @@
 {% load money %}{% autoescape off %}Hello {{ application.contact_name }},
 
-Thank you for applying to be one of {{ product_name }}'s founding schools.
+Thank you for applying to be one of the schools in {{ product_name }}'s Pioneer Cohort.
 
 Based on {{ application.number_of_students }} students at {{ application.average_fee_per_student|naira }} a term, your SchoolCord price is {{ application.term_price|naira }} a term. We'll confirm this on your setup call.
 
 {% if application.status == 'waiting' %}YOU'RE ON THE WAITING LIST
-All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.
+All {{ founding.total_places }} Pioneer Cohort places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.
 {% else %}TO RESERVE YOUR PLACE
 Pay the slot fee of {{ application.slot_fee|naira }}. This is not an extra charge. It is credited against your first term.
-Setup: free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
+Setup: free for the Pioneer Cohort{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
 
 WHAT YOU PAY
 First term price:      {{ application.term_price|naira }}

@@ -1,4 +1,4 @@
-{% load money %}{% autoescape off %}A school has applied to Join the Pioneers.{% if application.status == 'waiting' %} No places were left, so it is on the waiting list.{% endif %}
+{% load money %}{% autoescape off %}A school has applied to Join the Pioneer Cohort.{% if application.status == 'waiting' %} No places were left, so it is on the waiting list.{% endif %}
 
 School: {{ application.school_name }} ({{ application.location }})
 Contact: {{ application.contact_name }}

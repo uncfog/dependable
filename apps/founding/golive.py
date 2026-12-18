@@ -126,7 +126,7 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
         settings = PioneerSettings.load()
         if places_left(settings) <= 0:
             go_live.status = GoLiveStatus.NO_PLACE
-            go_live.add_note(f"{note} No founding place left: refund due in full.")
+            go_live.add_note(f"{note} No Pioneer Cohort place left: refund due in full.")
             go_live.save()
             transaction.on_commit(lambda: _tell(go_live, alert, full=True))
             return go_live

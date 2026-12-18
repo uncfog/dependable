@@ -60,8 +60,8 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
     ),
     PublicPage(
         url_name="core:signup",
-        label="Join the Pioneers",
-        title=f"Join the Pioneers · {PRODUCT_NAME}",
+        label="Join the Pioneer Cohort",
+        title=f"Join the Pioneer Cohort · {PRODUCT_NAME}",
         description=(
             f"Be one of the first schools on {PRODUCT_NAME}. Create your school "
             "account, import your students and fees, see your price, and pay "
@@ -83,7 +83,7 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         title=f"Pricing · {PRODUCT_NAME}",
         description=(
             f"What {PRODUCT_NAME} costs a term, by how much your school collects in "
-            "fees, and what founding schools get: free setup and a price held for three terms."
+            "fees, and what the Pioneer Cohort gets: free setup and a price held for three terms."
         ),
     ),
     PublicPage(
@@ -157,7 +157,7 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/leads/",
     # Add your school's thank-you page; the form itself is public.
     "/add-your-school/done/",
-    # Join the Pioneers: the waitlist form (otherwise it sends visitors to
+    # Join the Pioneer Cohort: the waitlist form (otherwise it sends visitors to
     # /signup/), each applicant's own quote, Telegram's taps, a school's own Go
     # live screen and the agreement it links to.
     "/founding/",

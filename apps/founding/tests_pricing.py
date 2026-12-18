@@ -13,8 +13,8 @@ class PricingPageTests(TestCase):
                      "Free setup, in minutes",
                      "One feature vote every term",
                      "Your price held for 3 terms, then increases capped at 15% a year",
-                     "Founding school status", "There is no charge for the long August and September vacation.",
-                     "Join the Pioneers"):
+                     "Pioneer Cohort status", "There is no charge for the long August and September vacation.",
+                     "Join the Pioneer Cohort"):
             with self.subTest(text=text):
                 self.assertContains(page, text)
         self.assertNotContains(page, "founder")

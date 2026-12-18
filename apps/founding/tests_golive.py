@@ -108,7 +108,7 @@ class ButtonTests(TestCase):
     def test_join_the_pioneers_leads_to_signup_when_open(self):
         open_setup()
         b = button()
-        self.assertEqual((b["label"], b["href"]), ("Join the Pioneers", reverse("core:signup")))
+        self.assertEqual((b["label"], b["href"]), ("Join the Pioneer Cohort", reverse("core:signup")))
         self.assertEqual(b["line"], "Only 10 schools this term · set up in minutes")
 
 
@@ -126,7 +126,7 @@ class OneFrontDoorTests(TestCase):
     def test_signup_says_join_the_pioneers_with_places_left(self):
         open_setup()
         page = self.client.get(reverse("core:signup"))
-        self.assertContains(page, "Join the Pioneers")
+        self.assertContains(page, "Join the Pioneer Cohort")
         self.assertContains(page, "Only 10 schools this term")
 
     def test_full_group_keeps_the_form_as_the_waitlist(self):

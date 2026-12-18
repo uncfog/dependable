@@ -1,6 +1,6 @@
 {% extends "sc/base.html" %}
 {% comment %}
-Join the Pioneers (apps/founding), drawn as the "A: Application form" board:
+Join the Pioneer Cohort (apps/founding), drawn as the "A: Application form" board:
 three numbered sections, 52px fields, one navy "See my price" button. No
 account, no password, no reference code. The widgets keep StyledFormMixin's
 classes and `.sc-form` draws them. Prices and places come from the admin
@@ -10,12 +10,12 @@ classes and `.sc-form` draws them. Prices and places come from the admin
 <div class="sc-form pioneer">
   {% url 'core:landing' as home %}{% include "sc/_header.html" with back=home back_label="Back to the home page" %}
 
-  <p class="sc-eyebrow">Founding schools</p>
-  <h1 class="sc-h">Join the Pioneers</h1>
+  <p class="sc-eyebrow">Pioneer Cohort</p>
+  <h1 class="sc-h">Join the Pioneer Cohort</h1>
   <p class="sc-strap">{{ button.line }}</p>
   <p class="sc-lede">{{ founding.why_limited }} Tell us about your school and you'll see your price straight away.</p>
   {% include "founding/_tier_table.html" %}
-  <p class="sc-note"><a class="sc-link" href="{% url 'pricing' %}">What founding schools get</a></p>
+  <p class="sc-note"><a class="sc-link" href="{% url 'pricing' %}">What the Pioneer Cohort gets</a></p>
   <p class="sc-note">Prefer to talk? Message us on <a class="sc-link" href="{{ founding.whatsapp_url }}" target="_blank" rel="noopener">{{ founding.whatsapp_display }}</a>.</p>
 
   {% if form.non_field_errors %}

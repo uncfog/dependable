@@ -84,7 +84,7 @@ def mark_paid(request, app, data):
 
     with transaction.atomic():
         if not mark_slot_paid(app, _line("Slot paid, marked by hand", data["note"])):
-            return f"No founding place left: {app.school_name} is on the waiting list. Refund due."
+            return f"No Pioneer Cohort place left: {app.school_name} is on the waiting list. Refund due."
 
 
 @_with_note("Approve (creates the school and its first admin)", "Approved", ApproveForm, one_at_a_time=True)
@@ -150,7 +150,7 @@ class PioneerApplicationAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         expire_stale_quotes()
-        extra_context = {**(extra_context or {}), "subtitle": f"Founding places left: {places_left()}"}
+        extra_context = {**(extra_context or {}), "subtitle": f"Pioneer Cohort places left: {places_left()}"}
         return super().changelist_view(request, extra_context)
 
 
@@ -279,7 +279,7 @@ def confirm_go_live(request, go_live, data):
         return f"{go_live.school.name} is {go_live.get_status_display().lower()}: not changed."
     done = make_live(go_live.pk, _line("Paid, confirmed by hand", data["note"]))
     if done.status != GoLiveStatus.LIVE:
-        return f"No founding place left: {go_live.school.name} stays in setup. Refund due."
+        return f"No Pioneer Cohort place left: {go_live.school.name} stays in setup. Refund due."
 
 
 @_with_note("Mark refunded", "Marked refunded")

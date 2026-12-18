@@ -12,13 +12,13 @@
   </p>
   {% if application.status == 'waiting' %}
   <p style="margin:0 0 14px 0;"><strong style="color:#12203A;">You're on the waiting list.</strong>
-    All {{ founding.total_places }} founding places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
+    All {{ founding.total_places }} Pioneer Cohort places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
   {% else %}
   <p style="margin:0 0 14px 0;">
     <strong style="color:#12203A;">To reserve your place,</strong> pay the slot fee of
     <strong style="color:#12203A;">{{ application.slot_fee|naira }}</strong>.
     This is not an extra charge. It is credited against your first term.
-    Setup is free for Pioneers{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
+    Setup is free for the Pioneer Cohort{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
   </p>
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 14px 0;border-collapse:collapse;">
     <tr><td style="padding:6px 0;border-bottom:1px solid #E4E1D8;">First term price</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4E1D8;">{{ application.term_price|naira }}</td></tr>
