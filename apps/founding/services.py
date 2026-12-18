@@ -114,7 +114,7 @@ def page_context(settings: PioneerSettings | None = None, price_lock: str = "") 
     s = settings or PioneerSettings.load()
     price_lock = price_lock or s.price_lock_words
     perks = (
-        "Free setup, done for you",
+        "Free setup, in minutes",
         "One feature vote every term",
         f"Your price held for {price_lock}, then increases capped at "
         f"{s.increase_cap_percent}% a year",

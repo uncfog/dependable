@@ -112,7 +112,7 @@ class ApplyPageTests(TestCase):
         for text in (
             "Bright Future School", "₦60,000", "₦20,000", "₦40,000",  # price, slot fee, first-term balance
             "It is credited against your first term.", "Free for Pioneers",
-            "What's included", "Free setup, done for you",
+            "What's included", "Free setup, in minutes",
             app.quote_valid_until.strftime("%-d %B %Y"), "10 of 10",  # places left
             config.REFUND_LINE.replace("'", "&#x27;"),
             "Pay slot fee", "Send proof on WhatsApp",
