@@ -1,4 +1,4 @@
-"""Join the Pioneer Cohort: the application form (/founding/) and the quote it gives."""
+"""Join the Founding School Cohort: the application form (/founding/) and the quote it gives."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class ApplyView(View):
             "form": form,
             "button": button(),
             "public_preview": True,
-            "page_title": "Join the Pioneer Cohort",
+            "page_title": "Join the Founding School Cohort",
         }, status=status)
 
     def get(self, request):
@@ -190,7 +190,7 @@ class AgreementView(View):
 
     def get(self, request):
         return render(request, "founding/agreement.html", {
-            **page_context(), "public_preview": True, "page_title": "What Pioneer Cohort schools agree to",
+            **page_context(), "public_preview": True, "page_title": "What schools in the Founding School Cohort agree to",
         })
 
 

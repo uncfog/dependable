@@ -46,7 +46,7 @@ class SplashCopyTests(SplashTestCase):
     def test_three_ways_in(self):
         self.assertRegex(self.html, rf'href="{reverse("parents:find_school")}">Pay school fees</a>')
         self.assertRegex(self.html, rf'href="{reverse("login")}">Log in</a>')
-        self.assertRegex(self.html, rf'href="{reverse("core:signup")}">Join the Pioneer Cohort</a>')
+        self.assertRegex(self.html, rf'href="{reverse("core:signup")}">Join the Founding School Cohort</a>')
         self.assertIn("Only 10 schools this term · set up in minutes", self.html)
         self.assertNotIn(">Add your school</a>", self.html)
         self.assertRegex(self.html, rf'href="{reverse("core:privacy")}">Privacy policy</a>')

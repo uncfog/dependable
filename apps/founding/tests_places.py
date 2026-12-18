@@ -9,11 +9,11 @@ from .testing import make_application
 class PlacesTests(TestCase):
     def test_button_lines(self):
         cases = {
-            10: ("Join the Pioneer Cohort", "Only 10 schools this term · set up in minutes"),
-            9: ("Join the Pioneer Cohort", "9 of 10 places left · set up in minutes"),
-            3: ("Join the Pioneer Cohort", "3 of 10 places left · set up in minutes"),
-            2: ("Join the Pioneer Cohort", "Last 2 places · set up in minutes"),
-            1: ("Join the Pioneer Cohort", "1 of 10 places left · set up in minutes"),
+            10: ("Join the Founding School Cohort", "Only 10 schools this term · set up in minutes"),
+            9: ("Join the Founding School Cohort", "9 of 10 places left · set up in minutes"),
+            3: ("Join the Founding School Cohort", "3 of 10 places left · set up in minutes"),
+            2: ("Join the Founding School Cohort", "Last 2 places · set up in minutes"),
+            1: ("Join the Founding School Cohort", "1 of 10 places left · set up in minutes"),
             0: ("Join the waitlist", "Next group opens soon · set up in minutes"),
         }
         for left, (label, line) in cases.items():

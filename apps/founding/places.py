@@ -32,7 +32,7 @@ def _when(date) -> str:
 def button(left: int | None = None) -> dict:
     """The button's text, where it goes, and the line under it.
 
-    It reads "Join the Pioneer Cohort" and leads straight to sign-up: one front door. Full, or past the group's close date: the waitlist, with the next
+    It reads "Join the Founding School Cohort" and leads straight to sign-up: one front door. Full, or past the group's close date: the waitlist, with the next
     opening date if one is set.
     """
     from django.urls import reverse
@@ -55,4 +55,4 @@ def button(left: int | None = None) -> dict:
         line = f"Last 2 places · {SUFFIX}"
     else:
         line = f"{left} of {total} places left · {SUFFIX}"
-    return {"label": "Join the Pioneer Cohort", "line": line, "left": left, "waitlist": False, "href": reverse("core:signup")}
+    return {"label": "Join the Founding School Cohort", "line": line, "left": left, "waitlist": False, "href": reverse("core:signup")}

@@ -1,4 +1,4 @@
-"""Join the Pioneer Cohort: the copy and limits that are not prices.
+"""Join the Founding School Cohort: the copy and limits that are not prices.
 
 Prices, slot fees, the number of places, how long a quote lasts, the price hold,
 bank details, the WhatsApp number and the Telegram chat are edited in the admin
@@ -36,7 +36,7 @@ NO_VACATION_CHARGE_LINE = "There is no charge for the long August and September 
 
 #: What setup costs a school that is not a founding school, in naira.
 #: TODO(owner): the brief says ₦[SETUP VALUE]. While this is None the pages say
-#: "Setup: free for the Pioneer Cohort" and leave out the "worth ₦..." figure.
+#: "Setup: free for the Founding School Cohort" and leave out the "worth ₦..." figure.
 SETUP_FEE = None
 
 REFUND_LINE = "If we can't onboard your school, your slot fee is returned in full."
@@ -47,7 +47,7 @@ WHY_LIMITED_LINE = (
 )
 
 #: Sent with the WhatsApp button. No names or amounts: nothing personal goes in a URL.
-WHATSAPP_PROOF_TEXT = "Hello SchoolCord, I'm sending proof of my Pioneer Cohort slot fee payment."
+WHATSAPP_PROOF_TEXT = "Hello SchoolCord, I'm sending proof of my Founding School Cohort slot fee payment."
 
 
 # --- The form ----------------------------------------------------------------

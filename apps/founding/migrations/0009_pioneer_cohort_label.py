@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
             model_name="pioneersettings",
             name="total_places",
             field=models.PositiveSmallIntegerField(
-                default=10, verbose_name="Pioneer Cohort places"
+                default=10, verbose_name="Founding School Cohort places"
             ),
         ),
     ]

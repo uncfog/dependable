@@ -149,7 +149,7 @@ def mark_slot_paid(application: PioneerApplication, note: str, alert: BankAlert 
     application.slot_paid_at = timezone.now()
     if full:
         application.status = Status.WAITING
-        application.add_note(f"{note} No Pioneer Cohort place left: refund due in full.")
+        application.add_note(f"{note} No Founding School Cohort place left: refund due in full.")
     else:
         application.status = Status.SLOT_PAID
         application.add_note(note)

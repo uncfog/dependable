@@ -5,4 +5,4 @@ class FoundingConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.founding"
     label = "founding"
-    verbose_name = "Pioneer Cohort"
+    verbose_name = "Founding School Cohort"

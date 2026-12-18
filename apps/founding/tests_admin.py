@@ -39,7 +39,7 @@ class AdminActionTests(TestCase):
         page = self.client.get(self.url + "?status__exact=quoted")
         self.assertContains(page, "Bright Future School")
         self.assertNotContains(self.client.get(self.url + "?status__exact=declined"), "Bright Future School")
-        self.assertContains(page, "Pioneer Cohort places left: 10")
+        self.assertContains(page, "Founding School Cohort places left: 10")
 
     def test_no_add_button(self):
         self.assertEqual(self.client.get(reverse("admin:founding_pioneerapplication_add")).status_code, 403)
@@ -145,7 +145,7 @@ class AdminActionTests(TestCase):
 
     def test_settings_and_tiers_are_editable(self):
         page = self.client.get(reverse("admin:founding_pioneersettings_changelist"), follow=True)
-        self.assertContains(page, "Pioneer Cohort places")
+        self.assertContains(page, "Founding School Cohort places")
         self.assertContains(page, "WhatsApp number")
         self.assertContains(self.client.get(reverse("admin:founding_pricingtier_changelist")), "₦10M to ₦30M")
 

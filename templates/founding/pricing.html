@@ -19,15 +19,15 @@ and unchanged.
     <b>Setup</b>
     {% if founding.setup_fee %}
       <div class="sc-kv"><span>Setup fee</span><b>{{ founding.setup_fee|naira }}</b></div>
-      <div class="sc-kv"><span>Pioneer Cohort</span><b>Free (worth {{ founding.setup_fee|naira }})</b></div>
+      <div class="sc-kv"><span>Founding School Cohort</span><b>Free (worth {{ founding.setup_fee|naira }})</b></div>
     {% else %}
-      <div class="sc-kv"><span>Pioneer Cohort</span><b>Free</b></div>
+      <div class="sc-kv"><span>Founding School Cohort</span><b>Free</b></div>
     {% endif %}
     <p class="sc-note">We set up your classes, fees and students with you on a call.</p>
   </div>
 
   <div class="sc-card">
-    <b>Pioneer Cohort</b>
+    <b>Founding School Cohort</b>
     <p class="sc-note">{{ founding.why_limited }} Only {{ founding.total_places }} schools this round. You get:</p>
     <ul class="sc-lines">
       {% for perk in founding.perks %}<li>{{ perk }}</li>{% endfor %}

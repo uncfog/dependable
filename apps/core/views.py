@@ -391,7 +391,7 @@ class SignupView(FormView):
         return context
 
     def dispatch(self, request, *args, **kwargs):
-        # The one front door: "Join the Pioneer Cohort" leads here. The school starts
+        # The one front door: "Join the Founding School Cohort" leads here. The school starts
         # in setup mode and pays to go live (apps/founding/golive.py). Full, or
         # the group closed: the waitlist, on the Pioneers form.
         from apps.founding.models import PioneerSettings

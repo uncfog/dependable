@@ -1,6 +1,6 @@
 """Sign-up is the one front door, and it closes only when the group does.
 
-"Join the Pioneer Cohort" leads to /signup/. Full, or past the group's close date,
+"Join the Founding School Cohort" leads to /signup/. Full, or past the group's close date,
 /signup/ sends visitors to the waitlist on /founding/ and saves nothing.
 """
 

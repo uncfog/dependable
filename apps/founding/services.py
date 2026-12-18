@@ -118,7 +118,7 @@ def page_context(settings: PioneerSettings | None = None, price_lock: str = "") 
         "One feature vote every term",
         f"Your price held for {price_lock}, then increases capped at "
         f"{s.increase_cap_percent}% a year",
-        "Pioneer Cohort status",
+        "Founding School Cohort status",
     )
     wa = whatsapp(s)
     return {

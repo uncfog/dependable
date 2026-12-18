@@ -85,7 +85,7 @@ class ApplyPageTests(TestCase):
 
     def test_page_copy(self):
         response = self.client.get(self.url)
-        self.assertContains(response, "Join the Pioneer Cohort")
+        self.assertContains(response, "Join the Founding School Cohort")
         self.assertContains(response, "Next group opens soon · set up in minutes")
         self.assertContains(response, "Join the waiting list")
         self.assertContains(response, "0813 551 3401")
@@ -94,7 +94,7 @@ class ApplyPageTests(TestCase):
     def test_front_page_button(self):
         self.reopen()
         page = self.client.get(reverse("core:landing"))
-        self.assertContains(page, "Join the Pioneer Cohort")
+        self.assertContains(page, "Join the Founding School Cohort")
         self.assertContains(page, "Only 10 schools this term · set up in minutes")
 
     def test_submit_joins_the_waitlist(self):
@@ -111,7 +111,7 @@ class ApplyPageTests(TestCase):
         page = self.client.get(quote_path(app))
         for text in (
             "Bright Future School", "₦60,000", "₦20,000", "₦40,000",  # price, slot fee, first-term balance
-            "It is credited against your first term.", "Free for the Pioneer Cohort",
+            "It is credited against your first term.", "Free for the Founding School Cohort",
             "What's included", "Free setup, in minutes",
             app.quote_valid_until.strftime("%-d %B %Y"), "10 of 10",  # places left
             config.REFUND_LINE.replace("'", "&#x27;"),
