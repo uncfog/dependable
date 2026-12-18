@@ -792,3 +792,14 @@ class PayScreenOrderTests(ParentAppTestCase):
         self.assertEqual(found, sorted(found))
         self.assertIn('class="sc-sticky-cta"', html)
         self.assertEqual(html.count("data-copy="), 2)
+
+
+class ParentNeedHelpTests(ParentAppTestCase):
+    def test_the_school_page_sends_help_to_the_school(self):
+        School.all_objects.filter(pk=self.school.pk).update(contact_phone="0803 123 4567")
+        page = self.client.get(reverse("parents:school", args=[self.school.slug]))
+        self.assertContains(page, 'href="https://wa.me/2348031234567?text=Hello%20Grace%20Heritage%20Academy')
+
+    def test_before_a_school_is_picked_help_goes_to_schoolcord(self):
+        page = self.client.get(reverse("parents:find_school"))
+        self.assertContains(page, 'class="sc-help" href="https://wa.me/2348135513401')

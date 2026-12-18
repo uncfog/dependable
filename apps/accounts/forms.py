@@ -348,3 +348,27 @@ StaffRowFormSet = forms.formset_factory(
     StaffRowForm, formset=BaseStaffRowFormSet, extra=3, can_delete=False
 )
 
+
+
+class SupportNumberForm(StyledFormMixin, forms.Form):
+    """The platform owner's support WhatsApp number: where Need help goes."""
+
+    number = forms.CharField(
+        label="Support WhatsApp number", max_length=20,
+        widget=forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "placeholder": "0813 551 3401"}),
+    )
+
+    def clean_number(self):
+        from apps.core.support import whatsapp_digits
+
+        digits = whatsapp_digits(self.cleaned_data["number"])
+        if not digits:
+            raise forms.ValidationError("Enter a phone number, like 0813 551 3401.")
+        return digits
+
+    def save(self):
+        from apps.founding.models import PioneerSettings
+
+        settings = PioneerSettings.load()
+        settings.support_whatsapp_number = self.cleaned_data["number"]
+        settings.save(update_fields=["support_whatsapp_number", "updated_at"])

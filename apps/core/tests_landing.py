@@ -51,11 +51,10 @@ class SplashCopyTests(SplashTestCase):
         self.assertNotIn(">Add your school</a>", self.html)
         self.assertRegex(self.html, rf'href="{reverse("core:privacy")}">Privacy policy</a>')
 
-    def test_the_chat_button_is_icon_only_with_a_label(self):
-        self.assertIn(
-            f'<a class="sc-chat" aria-label="Chat with us on WhatsApp" href="{SUPPORT_WHATSAPP_URL}"',
-            self.html,
-        )
+    def test_need_help_replaces_the_whatsapp_circle(self):
+        self.assertIn('<a class="sc-help" href="https://wa.me/2348135513401?text=', self.html)
+        self.assertIn(">Need help?</a>", self.html)
+        self.assertNotIn("sc-chat", self.html)
         self.assertEqual(SUPPORT_WHATSAPP_URL, "https://wa.me/2348135513401")
 
     def test_the_original_classroom_photo_not_an_embedded_one(self):

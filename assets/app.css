@@ -5447,13 +5447,15 @@ h2.auth-title {
   background: var(--sc-surface); color: var(--sc-ink);
   border: 1px solid var(--sc-line); cursor: pointer; text-decoration: none;
 }
-.sc-chat {
-  width: var(--sc-icon-btn); height: var(--sc-icon-btn); flex: 0 0 auto;
-  border-radius: 50%; display: grid; place-items: center;
+/* "Need help?" in the top bar: a text pill where the WhatsApp circle was. */
+.sc-help {
+  min-height: var(--sc-icon-btn); flex: 0 0 auto; padding: 0 16px;
+  border-radius: 999px; display: inline-flex; align-items: center;
   background: var(--sc-mint-chat); color: var(--sc-ink); text-decoration: none;
   border: 1px solid var(--sc-line);
+  font-family: var(--sc-font-label); font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-.sc-back:focus-visible, .sc-chat:focus-visible, .sc-pill:focus-visible, .sc-chip:focus-visible,
+.sc-back:focus-visible, .sc-help:focus-visible, .sc-pill:focus-visible, .sc-chip:focus-visible,
 .sc-mini:focus-visible, .sc-row:focus-visible, .sc-iconbtn:focus-visible, .sc-link:focus-visible {
   outline: 3px solid var(--sc-focus); outline-offset: 2px;
 }
@@ -5613,7 +5615,7 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .front .sc-screen { justify-content: space-between; }
 .front-top { min-height: 80px; }
 .front .sc-wm { color: var(--c-on-navy); }
-.front .sc-chat {
+.front .sc-help {
   background: rgb(18 32 58 / 0.35); color: var(--c-on-navy);
   border: 1px solid rgb(251 250 246 / 0.55);
 }

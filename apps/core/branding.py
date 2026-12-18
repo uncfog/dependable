@@ -139,5 +139,15 @@ def branding(request=None) -> dict:
         "social_links": SOCIAL_LINKS,
         "support_phone": SUPPORT_PHONE,
         "support_phone_tel": SUPPORT_PHONE_TEL,
-        "support_whatsapp_url": SUPPORT_WHATSAPP_URL,
+        # The number the platform owner set in their account settings, read
+        # only on pages that print it.
+        "support_whatsapp_url": _lazy_support_url(),
     }
+
+
+def _lazy_support_url():
+    from django.utils.functional import lazy
+
+    from .support import support_url
+
+    return lazy(support_url, str)()

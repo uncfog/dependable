@@ -1,1 +1,5 @@
-<a class="sc-chat" aria-label="Chat with us on WhatsApp" href="{{ support_whatsapp_url }}" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/></svg></a>
+{% load support %}{% comment %}
+"Need help?" in the top bar of public and parent pages. On a parent's page with
+a known school it goes to that school; otherwise to SchoolCord support.
+Signed-in staff find Help and support in their account settings instead.
+{% endcomment %}<a class="sc-help" href="{% need_help_url school %}" target="_blank" rel="noopener">Need help?</a>
