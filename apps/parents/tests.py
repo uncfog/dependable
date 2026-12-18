@@ -802,4 +802,4 @@ class ParentNeedHelpTests(ParentAppTestCase):
 
     def test_before_a_school_is_picked_help_goes_to_schoolcord(self):
         page = self.client.get(reverse("parents:find_school"))
-        self.assertContains(page, 'class="sc-help" href="https://wa.me/2348135513401')
+        self.assertContains(page, 'class="sc-needhelp" href="https://wa.me/2348135513401')

@@ -52,7 +52,7 @@ class SplashCopyTests(SplashTestCase):
         self.assertRegex(self.html, rf'href="{reverse("core:privacy")}">Privacy policy</a>')
 
     def test_need_help_replaces_the_whatsapp_circle(self):
-        self.assertIn('<a class="sc-help" href="https://wa.me/2348135513401?text=', self.html)
+        self.assertIn('<a class="sc-needhelp" href="https://wa.me/2348135513401?text=', self.html)
         self.assertIn(">Need help?</a>", self.html)
         self.assertNotIn("sc-chat", self.html)
         self.assertEqual(SUPPORT_WHATSAPP_URL, "https://wa.me/2348135513401")
