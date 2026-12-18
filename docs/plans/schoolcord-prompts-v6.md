@@ -52,10 +52,10 @@ Mockup: https://claude.ai/artifact/3CVVxpBEdRLw1dgagyPpDu
     - Migration: add `setup` to `SchoolStatus` (choices only, no data change).
 11. Need help:
     - Top bar: remove the round WhatsApp button (`templates/sc/_chat.html`) and put a "Need help?" text button in its place. It is in the header on: `sc/_header.html`, `core/landing.html`, `founding/apply.html`, `founding/quote.html`, `founding/pricing.html`, `leads/add_school.html`, `parents/pay.html`, `parents/code.html`, `parents/find_school.html`.
-    - Signed-in users: "Help and support" section in account settings (`accounts/settings.html`) for every role. Shows the support days, hours and a WhatsApp button.
-    - The platform owner edits support days, open and close times (Africa/Lagos) and the support WhatsApp number in their own account settings. Everyone else sees them read-only. Default number: the current `SUPPORT_WHATSAPP_URL`.
-    - The button opens WhatsApp inside hours and shows "Back Mon 9:00" outside them. Signed-in, it attaches the school and the current step. Do not reuse the proof-of-payment number.
-    - Parent pages (pay, code, find school): once the parent's school is known, "Need help?" goes to that school, using its contact phone (`School.contact_phone`), with the child and page attached. Support hours do not apply. Before a school is known (find school, code not yet entered), or if the school has no contact phone, it goes to SchoolCord support.
+    - Signed-in users: "Help and support" section in account settings (`accounts/settings.html`) for every role. Shows the support WhatsApp button.
+    - The platform owner edits the support WhatsApp number in their own account settings. Everyone else sees it read-only. Default number: the current `SUPPORT_WHATSAPP_URL`.
+    - No support days or hours: the button always opens WhatsApp. Signed-in, it attaches the school and the current step. Do not reuse the proof-of-payment number.
+    - Parent pages (pay, code, find school): once the parent's school is known, "Need help?" goes to that school, using its contact phone (`School.contact_phone`), with the child and page attached. Before a school is known (find school, code not yet entered), or if the school has no contact phone, it goes to SchoolCord support.
 12. Funnel events: add setup_started, import_done, go_live_viewed, deposit_paid and waitlist_joined to `EventKind` (choices-only migration; all fit `max_length=16`).
 
 ## Prompt 2: Self-service onboarding wizard
@@ -67,7 +67,7 @@ Build around the existing import engine (ImportBatch, review, decide, commit, un
 - Review screen: stat tiles (Ready, No class, Maybe twice, Unmatched, Held out), one row per issue, one "I've checked this" box, then "Go live with N students". "No class", "Maybe twice" and "Unmatched" are not row states: count them from the messages on REVIEW and PROBLEM rows. Held rows stay out of the count.
 - Go live here opens the Prompt 1 Go live screen. The tier comes from what was imported.
 - Save a summary (counts, totals, who signed, when).
-- Retention: keep `purge_import_files`. Decide the period (default 30 days after commit), schedule it, and add one line to the privacy page. Do not invent a new rule.
+- Retention (decided): keep uploaded import files and their copied rows for three terms. Save the school's current term on the batch at commit. `purge_import_files` clears a batch once the school's current term is three terms on from that one (counted by `Term.sequence` and `academic_year`; `Term` has no dates), or 12 months after commit if the term never moves on. Replace `--days` with this rule, schedule it daily, and add one line to the privacy page: "Uploaded files are deleted three terms after import. What was imported stays." Drafts nobody came back to are still removed after 30 days.
 - Human help only on triggers: disputed values, unresolved duplicates, allocations that will not reconcile, a school stuck on a step, or an out-of-scope request. Each one points to Need help with the school, step and batch attached. Out-of-scope work becomes a paid request.
 
 ## Prompt 3: Automation per role (after the first two)
@@ -79,7 +79,7 @@ New:
 - Bursar: suggest a match for each bank transfer (reference, amount, name). One tap to confirm. Send the parent a receipt on confirm. Build on `apps/payments/record.py` (`siblings_to_suggest`), not beside it.
 - Principal: copy classes and fees into a new term in one step. Build on the existing "New term" form (`apps/fees/views.py:301`) and `apps/fees/enrolment.py`.
 - School owner: a weekly summary (collected, owed, stuck).
-- Platform owner: weekly founding digest (applications, setups started, go-live screens viewed, payments, refunds due, support hours).
+- Platform owner: weekly founding digest (applications, setups started, go-live screens viewed, payments, refunds due).
 - Billing after the price lock: tier from actual last-term collections, not the go-live estimate. Move up a tier only after two terms above a threshold. Never during a school's price lock, and never to an existing school without your approval.
 
 ## Prompt 4: Trust and data protection (before the cohort opens)
@@ -96,7 +96,7 @@ New:
 | Price shown | Hidden until quote | Public table; own tier at go-live | Decided |
 | Tier input | Applicant's estimate | Imported fees at go-live; collections after the lock | Decided |
 | Price lock | 12 months, then max 15% a year | Three terms, then max 15% a year, saved per school | Decided |
-| Direct line to founder | Unlimited | Need help, with support hours, in settings | Decided |
+| Direct line to founder | Unlimited | Need help, always open, in settings | Decided |
 | Founding schools give back | Nothing asked | Feedback calls, testimonial, two referrals | Prompt 1 checkbox |
 | Deposit | Paid before use | Paid at Go live, after the school has seen its own numbers | Decided |
 | Approval | Manual, creates the school | Go-live step, automatic on a clear match | Decided |
@@ -115,9 +115,9 @@ Public prices make the tier cliffs visible (a school at 29.9M pays 60,000, at 30
 - Approval: becomes the go-live step.
 - Need help: replaces the WhatsApp button at the top; Help and support moves into every user's account settings.
 - Parent pages: "Need help?" goes to the parent's school.
+- Import files: kept for three terms.
+- Support: no days or hours; always open.
 
 ## Open decisions
-1. Import-file retention period (default 30 days after commit).
-2. Cliff fix before or after the table goes live.
-3. When self-service replaces the Pioneers application.
-4. Support hours (days and times) and the support WhatsApp number.
+1. Cliff fix before or after the table goes live.
+2. When self-service replaces the Pioneers application.
