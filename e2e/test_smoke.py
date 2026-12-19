@@ -579,7 +579,7 @@ class FontTests(BrowserTestCase):
 
 @override_settings(PUBLIC_SIGNUP_ENABLED=True)  # the self-serve signup, kept behind a switch
 class SignupStepperTests(BrowserTestCase):
-    def test_a_new_school_walks_the_steps_to_the_bank_and_on_to_plans(self):
+    def test_a_new_school_walks_the_steps_to_the_bank_and_on_to_go_live(self):
         page = self.page_for(PHONE)
         self.go(page, "/signup/")
         form = page.locator("[data-signup-form]")
@@ -589,12 +589,22 @@ class SignupStepperTests(BrowserTestCase):
         page.locator('[data-signup-step="1"] [data-signup-next]').click()
         self.assertTrue(page.locator('[data-signup-step="1"]').is_visible())
         form.locator('[name="accept_terms"]').check()
+        # The founding schools' "feedback and a testimonial" box, when it is asked.
+        give_back = form.locator('[name="give_back"]')
+        if give_back.count():
+            give_back.check()
         page.locator('[data-signup-step="1"] [data-signup-next]').click()
 
         self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
         form.locator('[name="school_name"]').fill("Stepper Academy")
         form.locator('[name="full_name"]').fill("Ada Stepper")
         form.locator('[name="phone"]').fill("0803 123 4567")
+        form.locator('[name="state"]').select_option(index=1)
+        city = form.locator('[name="city"]')
+        city.select_option(city.evaluate(
+            "s => [...s.options].find(o => o.value && o.value !== '__other__' && !o.disabled && !o.hidden"
+            " && !(o.parentElement.disabled || o.parentElement.hidden)).value"
+        ))
         page.locator('[data-signup-step="2"] label.sc-chip:has-text("Primary")').click()
         page.locator('[data-signup-step="2"] label.sc-chip:has-text("Bank transfer")').click()
         page.locator('[data-signup-step="2"] [data-signup-next]').click()
@@ -608,22 +618,24 @@ class SignupStepperTests(BrowserTestCase):
         ), 0)
 
         page.get_by_role("link", name="Skip", exact=True).click()
-        page.wait_for_url("**/plan/**")
+        page.wait_for_url("**/founding/go-live/**")
         self.assertEqual(page.script_errors, [])
 
 
 class StudentFlowTests(BrowserTestCase):
-    def test_students_to_a_class_to_a_profile_on_a_phone(self):
+    def test_students_to_find_a_student_to_a_profile_on_a_phone(self):
         page = self.page_for(PHONE)
         self.sign_in(page, "bursar")
         self.go(page, "/students/")
 
-        # The class list is on the Students screen itself.
-        page.locator(".class-chip", has_text="JSS 1A").click()
-        page.wait_for_url("**/students/?class=*")
-        self.assertIn("12 students", page.locator("#class-heading + p").inner_text())
+        # The Students screen is for finding a student: a name, then Next.
+        page.fill("#hub-q", "Adeyemi1")
+        page.get_by_role("button", name="Next").click()
+        page.wait_for_url("**/students/find/?q=*")
+        rows = page.locator("main .list-row")
+        self.assertIn("Adeyemi1", rows.first.inner_text())
 
-        page.locator("#class-lists .list-row").first.click()
+        rows.first.click()
         page.wait_for_url("**/students/*/")
         self.assertTrue(page.get_by_role("link", name="Record Payment").is_visible())
         self.assertLessEqual(page.evaluate(
