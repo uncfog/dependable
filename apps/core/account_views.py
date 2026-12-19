@@ -14,7 +14,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import NoReverseMatch, reverse
 from django.views.generic import TemplateView
 
-from .navigation import ICONS
+from .navigation import ICONS, bottom_nav_url_names
 
 #: Outline glyphs for the rows that are not sidebar entries, on the 24px grid.
 EXTRA_ICONS = {
@@ -110,7 +110,11 @@ class MeView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        allowed = _available_by_href(_sidebar(self.request))
+        sections = _sidebar(self.request)
+        allowed = _available_by_href(sections)
+        # Results and Reports share a place in the bottom bar; whichever is not
+        # there is a row here, so neither is ever more than a tap from Me.
+        in_bar = bottom_nav_url_names(getattr(user, "role", None), sections)
         school = getattr(user, "school", None)
 
         from .context_processors import _capability_strings
@@ -131,6 +135,14 @@ class MeView(LoginRequiredMixin, TemplateView):
 
         groups = [
             (
+                "Reports",
+                [
+                    None if "reports:index" in in_bar else _from_sidebar(
+                        allowed, "reports:index",
+                        "Briefing, collections and downloads"),
+                ],
+            ),
+            (
                 "School",
                 [
                     _from_sidebar(allowed, "core:school_settings", "Name, logo and contacts"),
@@ -143,10 +155,8 @@ class MeView(LoginRequiredMixin, TemplateView):
                                   label="Session, terms & fees")
                     # A bursar has no Terms page; give them the fees themselves.
                     or _from_sidebar(allowed, "fees:structure_list", "What each class pays"),
-                    # Results is on the Menu too, but owners could not find it
-                    # there: on a phone it is one tap from Me.
-                    _from_sidebar(allowed, "results:index",
-                                  "Marks, report cards and publishing"),
+                    None if "results:index" in in_bar else _from_sidebar(
+                        allowed, "results:index", "Marks, report cards and publishing"),
                     _from_sidebar(allowed, "staff:list", "Invite and manage staff",
                                   label="Staff & roles"),
                 ],

@@ -75,7 +75,21 @@ class BottomNavTests(ResponsiveTestCase):
         return [item.label for item in bottom_nav_for(role, sections)]
 
     def test_each_role_gets_the_screens_it_lives_on(self):
-        for role in (Role.BURSAR, Role.SCHOOL_OWNER, Role.PRINCIPAL):
+        # Results has Reports' old place; Reports is on Me.
+        for role in (Role.SCHOOL_OWNER, Role.PRINCIPAL):
+            with self.subTest(role=role):
+                self.assertEqual(
+                    self.labels(role, {"view_results"}, {"results"}),
+                    ["Home", "Students", "Fees", "Results", "Me"],
+                )
+        # A bursar has no Results, so keeps Reports there.
+        self.assertEqual(
+            self.labels(Role.BURSAR, {"view_results"}, {"results"}),
+            ["Home", "Students", "Fees", "Reports", "Me"],
+        )
+
+    def test_a_school_with_results_off_keeps_reports_in_the_bar(self):
+        for role in (Role.SCHOOL_OWNER, Role.PRINCIPAL):
             with self.subTest(role=role):
                 self.assertEqual(
                     self.labels(role), ["Home", "Students", "Fees", "Reports", "Me"]
@@ -148,17 +162,23 @@ class BottomNavTests(ResponsiveTestCase):
         response = self.client.get(reverse("core:me"))
         self.assertContains(response, f'href="{reverse("fees:structure_list")}"')
 
-    def test_results_are_one_tap_from_me(self):
-        # Owners could not find Results behind Me > Menu, so Me lists it.
-        results = reverse("results:index")
+    def test_results_in_the_bar_and_reports_on_me(self):
+        results, reports = reverse("results:index"), reverse("reports:index")
         for user in (self.owner, self.principal):
-            self.client.force_login(user)
-            response = self.client.get(reverse("core:me"))
-            self.assertContains(response, f'href="{results}"')
-            self.assertContains(response, "Marks, report cards and publishing")
-        # A bursar has no Results, so Me does not offer it.
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                response = self.client.get(reverse("core:me"))
+                bar = response.content.decode().split('class="bottom-nav', 1)[1]
+                self.assertIn(f'href="{results}"', bar)
+                self.assertContains(response, "Briefing, collections and downloads")
+                self.assertContains(response, f'href="{reports}"')
+                # Results is in the bar, so Me does not repeat it.
+                self.assertNotContains(response, "Marks, report cards and publishing")
+        # A bursar keeps Reports in the bar, so Me does not repeat it.
         self.client.force_login(self.bursar)
-        self.assertNotContains(self.client.get(reverse("core:me")), f'href="{results}"')
+        response = self.client.get(reverse("core:me"))
+        self.assertNotContains(response, "Briefing, collections and downloads")
+        self.assertNotContains(response, f'href="{results}"')
 
     def test_signed_out_pages_do_not_have_it(self):
         self.assertNotContains(self.client.get(reverse("login")), 'class="bottom-nav')
