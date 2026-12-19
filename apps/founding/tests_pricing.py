@@ -19,6 +19,12 @@ class PricingPageTests(TestCase):
                 self.assertContains(page, text)
         self.assertNotContains(page, "founder")
 
+    def test_no_phone_number_for_search_engines(self):
+        """The page is indexed, so the owner's own WhatsApp number stays off it."""
+        page = self.client.get(reverse("pricing"))
+        self.assertNotContains(page, "0813 551 3401")
+        self.assertNotContains(page, "wa.me/")
+
     def test_setup_fee_shown_when_set(self):
         original = config.SETUP_FEE
         config.SETUP_FEE = 150_000

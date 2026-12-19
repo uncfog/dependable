@@ -220,6 +220,18 @@ class LlmsTxtTests(TestCase):
             with self.subTest(page=page.url_name):
                 self.assertIn(f"]({ORIGIN}{reverse(page.url_name)})", self.body)
 
+    def test_it_describes_what_schoolcord_does_now(self):
+        """19 Dec: parent messaging and admissions are not sold; paying the school is."""
+        for text in ("Parents pay the school directly", "Who still owes", "Snap your notebook"):
+            with self.subTest(text=text):
+                self.assertIn(text, self.body)
+        for text in ("communication with parents", "Admissions", "messaging"):
+            with self.subTest(text=text):
+                self.assertNotIn(text, self.body)
+        home = self.client.get("/").content.decode()
+        self.assertIn('"Parents pay the school directly"', home)
+        self.assertNotIn("Admissions", home)
+
     def test_it_is_not_html_escaped(self):
         self.assertNotIn("&#x27;", self.body)
         self.assertIn("school's", self.body)

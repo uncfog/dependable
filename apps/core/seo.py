@@ -197,15 +197,25 @@ NAMED_CRAWLERS: tuple[str, ...] = (
 #: What the product does, in the order a school would care about it.
 FEATURES: tuple[tuple[str, str], ...] = (
     (
-        "School fee management",
-        "Set each class's fees per term, record payments, and see every "
-        "student's balance at a glance. Balances are always worked out from the "
-        "fee structure and confirmed payments, never typed in.",
+        "School fees per class and term",
+        "Set each class's fees for the term, as one amount or line by line. A "
+        "new school sets them while it signs up.",
+    ),
+    (
+        "Parents pay the school directly",
+        f"Parents pay straight into the school's own bank account; {PRODUCT_NAME} "
+        "never holds the money. The school checks each payment before it counts.",
+    ),
+    (
+        "Who still owes",
+        "Every student's balance at a glance: paid, part-paid, not paid or "
+        "overdue. Balances are always worked out from the fees and confirmed "
+        "payments, never typed in.",
     ),
     (
         "Student records",
-        "One roster per campus, with Excel import for a school's existing "
-        "student list.",
+        "One roster per campus, imported from Excel or from a photo of the "
+        "class register (Snap your notebook).",
     ),
     (
         "Multiple campuses",
@@ -215,11 +225,6 @@ FEATURES: tuple[tuple[str, str], ...] = (
         "Role-based access",
         "Owners, principals and bursars each see only what their role needs; a "
         "bursar records payments without being able to change the fees.",
-    ),
-    (
-        "Admissions (add-on)",
-        "A public enquiry page for each school and an enquiry-to-enrolment "
-        "pipeline.",
     ),
 )
 

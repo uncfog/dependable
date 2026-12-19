@@ -2,7 +2,7 @@
 
 > {{ product_description }}
 
-{{ product_name }} is a web-based school management platform built for Nigerian schools. Each school has its own private account, with one or more campuses and staff who sign in by role. It is used by proprietors, principals and bursars to run fees, student records and communication with parents from one place, on a phone or a computer.
+{{ product_name }} is a web-based school management platform built for Nigerian schools. Each school has its own private account, with one or more campuses and staff who sign in by role. It is used by proprietors, principals and bursars to set fees, take parents' payments straight into the school's own account and keep student records, from one place, on a phone or a computer.
 
 ## What it does
 {% for name, detail in features %}
