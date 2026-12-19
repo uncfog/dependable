@@ -183,6 +183,7 @@ def _prepared(page: MigrationFile) -> tuple[str, bytes]:
         return "application/pdf", content
     from PIL import Image, ImageOps, UnidentifiedImageError
 
+    _open_heic()
     try:
         image = Image.open(BytesIO(content))
         image = ImageOps.exif_transpose(image).convert("RGB")
@@ -192,6 +193,15 @@ def _prepared(page: MigrationFile) -> tuple[str, bytes]:
     out = BytesIO()
     image.save(out, format="JPEG", quality=85)
     return "image/jpeg", out.getvalue()
+
+
+def _open_heic() -> None:
+    """Teach Pillow iPhone photos (HEIC/HEIF). Safari can send them as they are."""
+    try:
+        from pillow_heif import register_heif_opener
+    except ImportError:  # pragma: no cover - installed with requirements.txt
+        return
+    register_heif_opener()
 
 
 def _ask(media_type: str, data: bytes, classes: list[str]) -> list[dict]:
