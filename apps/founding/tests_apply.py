@@ -88,7 +88,9 @@ class ApplyPageTests(TestCase):
         self.assertContains(response, "Join the Founding School Cohort")
         self.assertContains(response, "Next group opens soon · set up in minutes")
         self.assertContains(response, "Join the waiting list")
-        self.assertContains(response, "0813 551 3401")
+        # The owner's own number is no longer printed on public pages (19 Dec).
+        self.assertNotContains(response, "0813 551 3401")
+        self.assertNotContains(response, "wa.me/")
         self.assertNotContains(response, 'type="password"')
 
     def test_front_page_button(self):
