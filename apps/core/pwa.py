@@ -251,6 +251,9 @@ class ManifestView(View):
             "start_url": "/",
             "scope": "/",
             "display": "standalone",
+            # Turn with the phone. Held sideways, the app switches to the laptop
+            # layout (assets/app.css, the `lg` variant).
+            "orientation": "any",
             "background_color": BACKGROUND,
             "theme_color": THEME,
             "icons": icons,

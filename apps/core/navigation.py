@@ -492,18 +492,22 @@ ME_URL_NAMES = ("core:me", "core:services")
 #:
 #: Record a payment is not in the bar: it is the one action on the home screen's
 #: hero card, as the redesign draws it.
-BOTTOM_NAV: dict[str, tuple[str, ...]] = {
+BOTTOM_NAV: dict[str, tuple[str | tuple[str, ...], ...]] = {
     Role.PLATFORM_OWNER: (
         HOME, "core:platform_schools", "staff:list", "students:student_list", ME,
     ),
+    # Results takes the fourth place and Reports moved to Me (the owner's
+    # decision, 19 Dec). A slot that is a tuple shows its first entry this
+    # account has, so a bursar (no Results), or a school with Results off,
+    # keeps Reports there.
     Role.SCHOOL_OWNER: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
+        HOME, "students:student_list", FEES, ("results:index", "reports:index"), ME,
     ),
     Role.PRINCIPAL: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
+        HOME, "students:student_list", FEES, ("results:index", "reports:index"), ME,
     ),
     Role.BURSAR: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
+        HOME, "students:student_list", FEES, ("results:index", "reports:index"), ME,
     ),
     Role.TEACHER: (HOME, ME),
 }
@@ -514,6 +518,7 @@ BOTTOM_LABELS: dict[str, str] = {
     "students:student_list": "Students",
     "fees:structure_list": "Fees",
     "reports:index": "Reports",
+    "results:index": "Results",
     "core:platform_schools": "Schools",
 }
 
@@ -547,7 +552,10 @@ def bottom_nav_for(
     by_href = {item.href: item for section in sections for item in section.items}
     me = _me_item(current_path)
     found = []
-    for url_name in BOTTOM_NAV.get(role, ()):
+    for slot in BOTTOM_NAV.get(role, ()):
+        url_name = _first_offered(slot, by_href) if isinstance(slot, tuple) else slot
+        if url_name is None:
+            continue
         if url_name == ME:
             if me is not None:
                 found.append(me)
@@ -575,6 +583,28 @@ def bottom_nav_for(
             for item in found
         ]
     return found
+
+
+def _first_offered(choices: tuple[str, ...], by_href: dict) -> str | None:
+    """The first of ``choices`` the sidebar gives this account, if any."""
+    for name in choices:
+        try:
+            if reverse(name) in by_href:
+                return name
+        except NoReverseMatch:
+            continue
+    return None
+
+
+def bottom_nav_url_names(role: str | None, sections: list[ResolvedSection]) -> set[str]:
+    """The URL names the phone bar shows this account, so Me need not repeat them."""
+    by_href = {item.href: item for section in sections for item in section.items}
+    names = set()
+    for slot in BOTTOM_NAV.get(role, ()) if role else ():
+        name = _first_offered(slot, by_href) if isinstance(slot, tuple) else slot
+        if name:
+            names.add(name)
+    return names
 
 
 def _fees_item(by_href: dict, current_path: str) -> ResolvedItem | None:

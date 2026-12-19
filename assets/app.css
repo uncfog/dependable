@@ -4001,6 +4001,40 @@ a.list-row:hover .row-title { text-decoration: underline; }
   .form-cta { padding-top: 1rem; }
 }
 
+/* --- A phone held sideways ------------------------------------------------
+   Still the phone view: the same header, bottom bar and screens, not the laptop
+   layout (the owner's decision, 19 Dec). A sideways screen is short, so the two
+   bars slim down (each tab's icon sits beside its label) to leave the page room,
+   and everything keeps clear of the notch, which is now on a side. */
+@media (max-width: 1023.98px) and (orientation: landscape) and (max-height: 540px) {
+  :root { --bottom-nav-h: 3.5rem; }
+  .app-header,
+  .band-overlap .app-header {
+    min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+    padding-top: calc(0.25rem + env(safe-area-inset-top, 0px));
+    padding-bottom: 0.25rem;
+  }
+  #main {
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+  .bottom-nav {
+    min-height: 3.25rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    padding-top: 0.25rem;
+  }
+  .bottom-nav-link {
+    flex-direction: row;
+    gap: 0.5rem;
+    height: 2.5rem;
+    min-height: 2.5rem;
+    border-radius: 1.25rem;
+    font-size: 12px;
+  }
+  .bottom-nav-link svg { flex: none; }
+}
+
 /* The rules in this section set `display` outside the layers, which would beat the
    `lg:hidden` utility these phone-only parts carry. Hand it back from lg up. */
 @media (min-width: 1024px) {

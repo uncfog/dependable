@@ -26,6 +26,8 @@ class ManifestTests(TestCase):
     def test_it_opens_like_an_app_at_the_dashboard(self):
         data = json.loads(self.manifest().content)
         self.assertEqual(data["display"], "standalone")
+        # Turns with the phone; sideways it takes the laptop layout.
+        self.assertEqual(data["orientation"], "any")
         self.assertEqual(data["start_url"], "/")
         self.assertEqual(data["theme_color"], "#12203A")
         self.assertEqual(data["background_color"], "#FBFAF6")
