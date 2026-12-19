@@ -49,13 +49,17 @@ def imported_fees(school) -> Imported:
     return Imported(len(students), int(total))
 
 
-def start(school, *, agreed: bool) -> GoLive:
+def start(school, *, agreed: bool, collects_fees: str = "", biggest_problem: str = "") -> GoLive:
     """Called once, when a school starts setup. Importing is its first step, so
-    the records import (off by default) is switched on for it."""
+    the records import is switched on for it. The sign-up's answers about how it
+    collects fees are kept here for the team."""
     from apps.schools.models import SchoolModule
 
     SchoolModule.set_state(school, "onboarding", True)
-    go_live, _ = GoLive.objects.get_or_create(school=school)
+    go_live, _ = GoLive.objects.get_or_create(
+        school=school,
+        defaults={"collects_fees": collects_fees, "biggest_problem": (biggest_problem or "").strip()},
+    )
     if agreed and go_live.agreed_at is None:
         go_live.agreed_at = timezone.now()
         go_live.save(update_fields=["agreed_at"])

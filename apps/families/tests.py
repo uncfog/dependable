@@ -190,17 +190,6 @@ class ScreenTests(FamilyTestCase):
             self.client.get(reverse("families:detail", args=[self.family.pk])), "Sade"
         )
 
-    def test_families_takes_outstandings_place_on_the_phone_home(self):
-        self.client.force_login(self.bursar)
-
-        response = self.client.get(reverse("core:bursar_dashboard"))
-
-        labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertIn("Families", labels)
-        self.assertNotIn("Outstanding", labels)
-        services = [tile["label"] for tile in response.context["phone_services"]]
-        self.assertNotIn("Families", services)
-
     def test_the_profile_is_a_hub_like_the_students(self):
         self.client.force_login(self.owner)
 

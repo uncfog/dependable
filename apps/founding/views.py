@@ -225,6 +225,7 @@ class GoLiveView(View):
         price(go_live)
         settings = PioneerSettings.load()
         return render(request, self.template_name, {
+            "saved_name": request.GET.get("saved") == "1",
             "go_live": go_live,
             "bank": bank_details(settings),
             "places_left": places_left(settings),
@@ -233,3 +234,25 @@ class GoLiveView(View):
             "refund_line": config.REFUND_LINE,
             "page_title": "Go live",
         })
+
+    def post(self, request):
+        """Save the name on the bank account the slot fee will come from."""
+        from django.shortcuts import redirect
+
+        from apps.core.roles import Role
+        from apps.schools.models import SchoolStatus
+
+        from .models import GoLive, GoLiveStatus
+
+        user = request.user
+        school = getattr(user, "school", None) if user.is_authenticated else None
+        go_live = GoLive.objects.filter(school=school).first() if school else None
+        if (
+            go_live is None or user.role != Role.SCHOOL_OWNER
+            or go_live.status == GoLiveStatus.LIVE or school.status != SchoolStatus.SETUP
+        ):
+            return self.get(request)
+        name = " ".join(request.POST.get("paying_account_name", "").split())[:160]
+        go_live.paying_account_name = name
+        go_live.save(update_fields=["paying_account_name"])
+        return redirect(reverse("founding:go_live") + "?saved=1")

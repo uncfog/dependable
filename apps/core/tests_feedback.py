@@ -118,6 +118,8 @@ class SigningInAndOutTests(FeedbackTestCase):
                 "password": "correct-horse-battery",
                 "password_confirm": "correct-horse-battery",
                 "accept_terms": "on",
+                "phone": "08031234567",
+                "collects_fees": "transfer",
                 "give_back": "on",
             },
             follow=True,

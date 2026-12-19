@@ -187,6 +187,8 @@ class SignupLimitTests(RateLimitTestCase):
                 "password": PASSWORD,
                 "password_confirm": PASSWORD,
                 "accept_terms": "on",
+                "phone": "08031234567",
+                "collects_fees": "transfer",
             },
         )
 

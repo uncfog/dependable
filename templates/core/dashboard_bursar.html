@@ -41,6 +41,7 @@ The bursar's Overview: what the term is worth, how much is in, and what is waiti
 {% endblock %}
 
 {% block content %}
+{% if current_school.status == "setup" %}<div class="mb-4">{% include "core/_setup_banner.html" %}</div>{% endif %}
 {% include "core/_phone_home.html" %}
 <div class="space-y-4">
 
@@ -75,7 +76,7 @@ The bursar's Overview: what the term is worth, how much is in, and what is waiti
     <div class="min-w-0 max-lg:order-1">{% include "core/_waiting_receipts.html" %}</div>
   </div>
 
-  {% include "core/_setup_banner.html" %}
+  {% if current_school.status != "setup" %}{% include "core/_setup_banner.html" %}{% endif %}
 
 </div>
 {% endblock %}

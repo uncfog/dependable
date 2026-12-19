@@ -118,13 +118,14 @@ class HomeTaskTests(PaymentsTestCase):
         self.assertEqual([r["student"] for r in context["owed_rows"]], [self.bola])
         self.assertIn("q=Bola", context["who_see_all"])
 
-    def test_the_owner_reads_the_week_and_recent_activity(self):
+    def test_the_owner_reads_what_waits_and_recent_activity(self):
         self.pay(self.ada, "4000")
         self.pay(self.bola, "1000", status=PaymentStatus.PENDING)
         context = self.home(self.owner, "core:school_dashboard").context
         self.assertTrue(context["owner_home"])
         self.assertEqual(context["waiting_total"], D("1000"))
-        self.assertEqual(context["week_total"], D("4000"))
+        self.assertNotIn("week_total", context)
+        self.assertNotContains(self.home(self.owner, "core:school_dashboard"), "This week")
         # An owner who records nothing gets no task cards.
         self.assertEqual(context["tasks"], [])
 

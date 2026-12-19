@@ -41,6 +41,8 @@ SIGNUP = {
     "password": "correct-horse-battery-staple-42",
     "password_confirm": "correct-horse-battery-staple-42",
     "accept_terms": "on",
+    "phone": "08031234567",
+    "collects_fees": "transfer",
     "give_back": "on",
 }
 

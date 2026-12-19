@@ -43,6 +43,33 @@ class SignupFieldTests(TestCase):
 
         self.assertEqual(response.context["signup_start_step"], 3)
 
+    def test_the_phone_and_how_fees_are_collected_are_kept(self):
+        from apps.founding.models import GoLive
+
+        self.client.post(self.url, signup_post(
+            phone="+234 803 123 4567", collects_fees="cash", biggest_problem="  Lost receipts ",
+        ))
+        school = self.school()
+        self.assertEqual(school.contact_phone, "08031234567")
+        go_live = GoLive.objects.get(school=school)
+        self.assertEqual(go_live.collects_fees, "cash")
+        self.assertEqual(go_live.biggest_problem, "Lost receipts")
+        self.assertEqual(go_live.paying_account_name, "")
+
+    def test_the_phone_and_fees_question_are_on_step_two(self):
+        for field, value in (("phone", "123"), ("collects_fees", "")):
+            with self.subTest(field=field):
+                response = self.client.post(self.url, signup_post(**{field: value}))
+                self.assertIn(field, response.context["form"].errors)
+                self.assertEqual(response.context["signup_start_step"], 2)
+        self.assertFalse(School.all_objects.exists())
+
+    def test_the_biggest_problem_is_optional(self):
+        data = signup_post()
+        data.pop("biggest_problem", None)
+        self.client.post(self.url, data)
+        self.assertTrue(School.all_objects.filter(name="Bright Star Academy").exists())
+
     def test_a_missing_school_name_reopens_step_two(self):
         response = self.client.post(self.url, signup_post(school_name=""))
 

@@ -32,12 +32,21 @@ class StudentsHubTests(PaymentsTestCase):
         self.assertEqual(hub["owing_count"], len(owing))
         self.assertEqual(hub["paid_count"], 1)
         self.assertNotContains(response, "Needs attention")
-        # Only the term, the search and the class list (plus Add students).
-        self.assertContains(response, "Select class")
+        # Only the term, the search and the add rows: no class picker on the hub.
+        self.assertNotContains(response, "Select class")
+        self.assertNotIn("class_list", response.context)
         self.assertNotContains(response, "?tab=")
         self.assertNotContains(response, "View all")
-        # The desktop table keeps its Fee collection row; the phone hub has none.
-        self.assertEqual(response.content.decode().count(reverse("reports:by_class")), 1)
+        # The desktop table keeps its Fee collection row, and the bottom bar's Fees
+        # opens Fees by class; the phone hub adds no link of its own.
+        self.assertEqual(response.content.decode().count(reverse("reports:by_class")), 2)
+
+    def test_the_hub_offers_add_bulk_import_and_promote(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        for name in ("students:student_create", "students:student_import", "students:promote"):
+            self.assertContains(response, reverse(name))
+        self.assertNotContains(response, reverse("onboarding:snap"))
 
     def test_a_search_or_view_all_shows_the_table_instead(self):
         self.client.force_login(self.principal)
@@ -47,32 +56,9 @@ class StudentsHubTests(PaymentsTestCase):
                 self.assertFalse(response.context["show_hub"])
                 self.assertNotIn("hub", response.context)
 
-    def test_the_hub_shows_a_class_and_who_in_it_owes(self):
-        self.pay(self.ada, "50000")
-        self.client.force_login(self.principal)
-        response = self.client.get(self.url, {"class": self.jss1.pk})
-
-        self.assertTrue(response.context["show_hub"])
-        listing = response.context["class_list"]
-        self.assertEqual(listing["chosen"], self.jss1)
-        states = {row.student: row.owes for row in listing["rows"]}
-        self.assertEqual(states, {self.ada: False, self.bola: True, self.chidi: True})
-        self.assertEqual(listing["owing_count"], 2)
-        self.assertContains(response, f'href="{self.url}?class={self.jss1.pk}#class-lists"')
-        self.assertContains(response, reverse("students:student_detail", args=[self.bola.pk]))
-
-    def test_the_hub_defaults_to_a_class_and_ignores_another_campus(self):
-        self.client.force_login(self.principal)
-        response = self.client.get(self.url, {"class": self.south_p1.pk})
-
-        listing = response.context["class_list"]
-        self.assertIsNotNone(listing["chosen"])
-        self.assertNotEqual(listing["chosen"], self.south_p1)
-        self.assertNotIn(self.south_kid, [row.student for row in listing["rows"]])
-
     def test_the_hub_costs_the_same_however_big_the_class(self):
         self.client.force_login(self.principal)
-        url = f"{self.url}?class={self.jss1.pk}"
+        url = self.url
         with CaptureQueriesContext(connection) as few:
             self.client.get(url)
         for index in range(8):
@@ -138,7 +124,7 @@ class FindStudentTests(PaymentsTestCase):
 
     def test_the_page_costs_the_same_however_big_the_class(self):
         self.client.force_login(self.principal)
-        url = f"{self.url}?class={self.jss1.pk}"
+        url = self.url
         with CaptureQueriesContext(connection) as few:
             self.client.get(url)
         for index in range(8):
@@ -157,10 +143,8 @@ class StudentProfilePhoneTests(PaymentsTestCase):
         self.assertContains(response, f'{reverse("payments:record")}?student={self.ada.pk}')
         self.assertContains(response, reverse("payments:student_history", args=[self.ada.pk]))
         self.assertContains(response, "Fee breakdown")
-        # Back goes to the student's class on the Students screen.
-        self.assertContains(
-            response, f'{reverse("students:student_list")}?class={self.jss1.pk}#class-lists'
-        )
+        # Back goes to the Students screen.
+        self.assertContains(response, f'href="{reverse("students:student_list")}"')
         # The bursar may not set a discount.
         self.assertNotContains(response, reverse("fees:adjustment_create", args=[self.ada.pk]))
 

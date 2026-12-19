@@ -279,6 +279,8 @@ class SignupFormPolicyTests(TestCase):
             "full_name": "Ada Obi",
             "email": "ada@riverbank.test",
             "accept_terms": "on",
+            "phone": "08031234567",
+            "collects_fees": "transfer",
             "give_back": "on",
         }
 

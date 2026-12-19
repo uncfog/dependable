@@ -146,21 +146,17 @@ class StudentListView(ReadStudentsMixin, ListView):
         # roster is empty or their search was too narrow.
         if not page:
             context["total_count"] = Student.objects.count()
-        # The phone hub, on the plain roster only (?class= picks the hub's class
-        # list): a search, a filter, a page number or ?all=1 shows the full table.
+        # The phone hub, on the plain roster only: a search, a filter, a page
+        # number or ?all=1 shows the full table.
         context["show_hub"] = not any(
             self.request.GET.get(name)
             for name in ("q", "school_class", "status", "balance", "page", "all")
         )
         if context["show_hub"]:
-            from .overview import class_list, classes_with_counts, student_overview
+            from .overview import student_overview
 
-            # The term at a glance, then the class list (?class= picks one), both
-            # from the one fee lookup student_overview makes.
-            context["hub"] = hub = student_overview()
-            context["class_list"] = class_list(
-                classes_with_counts(), self.request.GET.get("class"), hub["rows"]
-            )
+            # The term at a glance, from one fee lookup.
+            context["hub"] = student_overview()
         context["page_title"] = "Students"
         return context
 

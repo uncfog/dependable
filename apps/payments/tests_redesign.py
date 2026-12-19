@@ -134,19 +134,10 @@ class PhoneHomeTests(PaymentsTestCase):
         self.assertContains(response, "You see the whole term")
         self.assertContains(response, "Who still owes")
         self.assertContains(response, f'href="{reverse("payments:record")}">Record a payment')
-        labels = [tile["label"] for tile in response.context["phone_actions"]]
-        self.assertEqual(labels[0], "Students")
-        self.assertNotIn("Record", labels)
-        services = [tile["label"] for tile in response.context["phone_services"]]
-        self.assertNotIn("Family payments", services)
-        self.assertNotIn("Daily payments", services)
-        # The Outstanding page is gone: the Students class list shows who owes.
-        self.assertNotIn("Outstanding", labels)
-        self.assertNotIn("Outstanding", services)
-        # Families moved up to the action row, so it is never in the grid.
-        self.assertNotIn("Families", services)
-        self.assertEqual(response.context["phone_services"][-1]["href"],
-                         reverse("core:services"))
+        # No navigation tiles on the home: the bottom bar and Me reach every page.
+        self.assertNotIn("phone_actions", response.context)
+        self.assertNotContains(response, 'class="action-card"')
+        self.assertNotContains(response, 'class="service-card"')
         self.assertContains(response, "Hi, ")
 
     def test_pending_receipts_become_a_to_do(self):
@@ -164,5 +155,6 @@ class PhoneHomeTests(PaymentsTestCase):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(reverse(name))
-                self.assertContains(response, 'class="action-card"')
+                self.assertContains(response, "Who still owes")
+                self.assertNotContains(response, 'class="action-card"')
                 self.assertIn("owing_count", response.context)

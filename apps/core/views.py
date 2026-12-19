@@ -40,7 +40,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import NoReverseMatch, reverse, reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.generic import DetailView, FormView, TemplateView, UpdateView, View
 
@@ -346,6 +346,7 @@ def chosen_plan(request) -> str:
 SIGNUP_STEP_OF = {
     "email": 1, "accept_terms": 1, "give_back": 1,
     "school_name": 2, "full_name": 2, "state": 2, "city": 2, "city_other": 2, "sections": 2, "student_band": 2,
+    "phone": 2, "collects_fees": 2, "biggest_problem": 2,
     "password": 3, "password_confirm": 3,
 }
 
@@ -430,8 +431,15 @@ class SignupView(FormView):
         from apps.schools.models import SchoolStatus
 
         school, branch, owner = form.save()
-        type(school).all_objects.filter(pk=school.pk).update(status=SchoolStatus.SETUP)
-        golive.start(school, agreed=form.cleaned_data.get("give_back", False))
+        type(school).all_objects.filter(pk=school.pk).update(
+            status=SchoolStatus.SETUP, contact_phone=form.cleaned_data["phone"][:20],
+        )
+        golive.start(
+            school,
+            agreed=form.cleaned_data.get("give_back", False),
+            collects_fees=form.cleaned_data.get("collects_fees", ""),
+            biggest_problem=form.cleaned_data.get("biggest_problem", ""),
+        )
         login(self.request, owner, backend="apps.accounts.backends.EmailOrUsernameBackend")
         send_welcome_email(school, branch, owner)
         messages.success(
@@ -1009,90 +1017,23 @@ def quick_access(request) -> list[dict]:
     return tiles
 
 
-#: The phone home's two rows of shortcuts, as the redesign draws them. Each is
-#: (label, url name, glyph path on the 24px grid). The four in a mint tile are the
-#: day's actions; the round ones below are the rest of the school at a glance,
-#: ending in All services. Every tile is offered only where the sidebar would be.
-PHONE_ACTIONS = (
-    ("Students", "students:student_list",
-     "M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"
-     "M21 20v-1a4 4 0 0 0-3-3.9"),
-    ("Remind", "messaging:fee_reminder", "M4 18l1.2-3.6A8 8 0 1 1 9 18.8L4 20zM12 8v4M12 15h.01"),
-    ("Families", "families:list", "M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"),
-    ("Receipts", "payments:index", "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"),
-)
-PHONE_SERVICES = (
-    ("Fees by Class", "reports:by_class", "M3 4h18v16H3zM3 10h18M9 10v10"),
-    ("Reports", "reports:index", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
-    ("Staff & Roles", "staff:list", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"),
-    ("Fee list", "fees:structure_list", "M3 7h18v12H3zM3 11h18M7 15h3"),
-)
-#: Where a tile's own gate is not a sidebar row, the sidebar row it rides on.
-PHONE_GATES = {
-    "payments:record": None,  # Asked of the capability directly; see phone_home.
-    "payments:daily": "payments:index",
-    "reports:by_class": "reports:index",
-    "messaging:fee_reminder": "messaging:index",
-}
-
-
 def phone_home(request, status=None) -> dict:
-    """The phone home's tiles and to-dos, for an owner, principal or bursar."""
+    """The phone home's to-dos and lists, for an owner, principal or bursar.
+
+    It has no navigation tiles (the owner's decision): the bottom bar and Me
+    reach every page.
+    """
     from .context_processors import tenancy
 
-    ctx = tenancy(request)
-    allowed = {
-        item.href
-        for section in ctx["nav_sections"]
-        for item in section.items
-        if item.available
-    }
-    capabilities = ctx["capabilities"]
-
-    def permitted(url_name: str) -> str | None:
-        try:
-            href = reverse(url_name)
-        except NoReverseMatch:
-            return None
-        if url_name == "payments:record":
-            return href if "record_payments" in capabilities else None
-        if url_name == "messaging:fee_reminder" and "send_messages" not in capabilities:
-            return None
-        gate = PHONE_GATES.get(url_name, url_name)
-        try:
-            gate_href = reverse(gate)
-        except NoReverseMatch:
-            return None
-        return href if gate_href in allowed else None
-
-    def tiles(source, limit):
-        found = []
-        for label, url_name, icon in source:
-            href = permitted(url_name)
-            if href and href not in {tile["href"] for tile in found}:
-                found.append({"label": label, "href": href, "icon": icon})
-        return found[:limit]
-
-    actions = tiles(PHONE_ACTIONS, 4)
-    services = tiles(PHONE_SERVICES, 7)
-    services.append({
-        "label": "More",
-        "href": reverse("core:services"),
-        "icon": "M5 12h.01M12 12h.01M19 12h.01",
-    })
+    capabilities = tenancy(request)["capabilities"]
 
     owing = 0
     if status:
         owing = sum(
             bucket["count"] for bucket in status.get("buckets", []) if bucket["key"] != "paid"
         )
-    remind_href = permitted("messaging:fee_reminder")
     return {
-        "phone_actions": actions,
-        "phone_services": services,
         "owing_count": owing,
-        "remind_href": remind_href if owing else None,
-        "record_hub_href": permitted("payments:record"),
         "quick_record_href": reverse("payments:record") if "record_payments" in capabilities else None,
         # Charge on POS shows only once card payments through SchoolCord exist.
         "pos_charge_href": None,
@@ -1226,25 +1167,15 @@ def home_tasks(request, capabilities) -> dict:
 
 
 def owner_overview(request, capabilities) -> dict:
-    """The owner's home: this week against last, what waits, and what happened.
+    """The owner's home: what waits to be checked, and what happened.
 
-    "This week" is Monday to today, against the same days last week, confirmed
-    money only. Recent activity is read from the audit log, so it says who.
+    Recent activity is read from the audit log, so it says who.
     """
     if "view_payments" not in capabilities:
         return {}
     from apps.audit.models import AuditEvent
     from apps.payments.models import Payment, PaymentStatus
 
-    today = timezone.localdate()
-    monday = today - timedelta(days=today.weekday())
-    last_monday = monday - timedelta(days=7)
-    confirmed = Payment.objects.filter(status=PaymentStatus.CONFIRMED)
-    this_week = confirmed.filter(date_paid__gte=monday, date_paid__lte=today).aggregate(
-        total=Sum("amount"))["total"] or ZERO
-    last_week = confirmed.filter(
-        date_paid__gte=last_monday, date_paid__lte=last_monday + (today - monday)
-    ).aggregate(total=Sum("amount"))["total"] or ZERO
     waiting = Payment.objects.filter(status=PaymentStatus.PENDING).aggregate(
         n=Count("id"), total=Sum("amount"))
 
@@ -1281,9 +1212,6 @@ def owner_overview(request, capabilities) -> dict:
         })
     return {
         "owner_home": True,
-        "week_total": this_week,
-        "last_week_total": last_week,
-        "week_up": this_week >= last_week,
         "waiting_count": waiting["n"],
         "waiting_total": waiting["total"] or ZERO,
         "activity": activity,
@@ -1589,6 +1517,20 @@ def setup_progress(request) -> dict:
     }
 
 
+def records_url(request) -> str:
+    """Where "Bring your records in" goes: the three ways, if the school has them.
+
+    The onboarding module is on by default; a school that switched it off gets
+    the student spreadsheet import instead.
+    """
+    from .modules import enabled_for_school
+
+    school = getattr(request.user, "school", None)
+    if school is None or "onboarding" in enabled_for_school(school.pk):
+        return reverse("onboarding:index")
+    return reverse("students:student_import")
+
+
 def onboarding_steps(request) -> list[dict]:
     """The four setup steps, each marked done or not from the data itself.
 
@@ -1635,10 +1577,10 @@ def onboarding_steps(request) -> list[dict]:
         },
         {
             "key": "students",
-            "label": "Import students",
-            "description": "Bring your roster over from a spreadsheet, or add "
-                           "students one at a time.",
-            "url": reverse("students:student_import"),
+            "label": "Bring your records in",
+            "description": "Upload Excel or CSV, snap your notebook, or let our "
+                           "team do it for you.",
+            "url": records_url(request),
             "done": Student.objects.exists(),
             "count": Student.objects.count(),
             "noun": "student",

@@ -259,6 +259,12 @@ class GoLive(models.Model):
     #: The "I'll give feedback and a testimonial" box, ticked at Start setup.
     agreed_at = models.DateTimeField("agreed to give feedback", null=True, blank=True)
     first_import_at = models.DateTimeField(null=True, blank=True)
+    #: From the sign-up form, as the Founding School Cohort application asks.
+    collects_fees = models.CharField("collects fees by", max_length=12, choices=CollectsFees.choices, blank=True)
+    biggest_problem = models.TextField("biggest problem with fees", blank=True)
+    #: Asked on the Go live screen: the bank-alert reader matches the slot fee
+    #: by the payer's name. Blank means the school's and owner's names are tried.
+    paying_account_name = models.CharField("name on the account you'll pay from", max_length=160, blank=True)
 
     #: The price, worked out on the Go live screen from what was imported.
     students = models.PositiveIntegerField(default=0)
@@ -301,14 +307,14 @@ class GoLive(models.Model):
 
     @property
     def payer_names(self) -> list[str]:
-        """Names the slot fee could arrive under: the school's own account, the
-        school, and its owner."""
+        """Names the slot fee could arrive under: the name the owner gave on the
+        Go live screen, the school's own account, the school, and its owner."""
         from django.contrib.auth import get_user_model
 
         from apps.core.roles import Role
 
         school = self.school
-        names = [school.bank_account_name, school.name]
+        names = [self.paying_account_name, school.bank_account_name, school.name]
         owner = get_user_model().objects.filter(school=school, role=Role.SCHOOL_OWNER).order_by("pk").first()
         if owner is not None:
             names.append(owner.get_full_name())

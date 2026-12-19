@@ -157,6 +157,18 @@ class GoLiveScreenTests(TestCase):
         self.client.get(reverse("founding:go_live"))
         self.assertEqual(FoundingEvent.objects.filter(kind=EventKind.GO_LIVE_VIEWED).count(), 1)
 
+    def test_the_owner_gives_the_paying_account_name_here(self):
+        open_setup()
+        school, owner, go_live = setup_school(students=100, fee=150_000)
+        self.client.force_login(owner)
+        page = self.client.get(reverse("founding:go_live"))
+        self.assertContains(page, "Name on the bank account you'll pay from")
+        response = self.client.post(reverse("founding:go_live"), {"paying_account_name": "  Ada   Obi "})
+        self.assertRedirects(response, reverse("founding:go_live") + "?saved=1", fetch_redirect_response=False)
+        go_live.refresh_from_db()
+        self.assertEqual(go_live.paying_account_name, "Ada Obi")
+        self.assertEqual(go_live.payer_names[0], "Ada Obi")
+
     def test_nothing_imported_asks_for_an_import(self):
         open_setup()
         school, owner, go_live = setup_school(students=0)

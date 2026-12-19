@@ -58,6 +58,16 @@ price yet, only the way to import.
           <div class="kv-row"><dt>Account number</dt><dd class="font-bold tabular-nums">{{ bank.account_number }}</dd></div>
         </dl>
         <p class="mt-3 text-sm text-ink-700">You go live by yourself when it arrives. Pay from the school's account if you can.</p>
+        <form method="post" action="{% url 'founding:go_live' %}" class="mt-4 space-y-2">
+          {% csrf_token %}
+          <label class="field-label" for="paying-name">Name on the bank account you'll pay from (optional)</label>
+          <div class="flex gap-2">
+            <input id="paying-name" name="paying_account_name" maxlength="160" class="field-input flex-1" value="{{ go_live.paying_account_name }}" autocomplete="off">
+            <button type="submit" class="btn btn-secondary">Save</button>
+          </div>
+          <p class="text-xs text-ink-600">Exactly as your bank shows it. It helps us spot your payment when it arrives.</p>
+          {% if saved_name %}<p class="text-sm font-semibold tone-text-paid" role="status">Saved.</p>{% endif %}
+        </form>
         <p class="mt-1 text-xs text-ink-600">
           {{ places_left }} place{{ places_left|pluralize }} left &middot; price good until {{ go_live.price_valid_until|date:"j F Y" }}
         </p>

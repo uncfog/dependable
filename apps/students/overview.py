@@ -83,30 +83,9 @@ def classes_with_counts() -> list[dict]:
     return groups
 
 
-def class_list(groups: list[dict], wanted, rows: list[StudentRow]) -> dict:
-    """The class picker and the chosen class's students, from rows already priced.
-
-    ``wanted`` is the ``?class=`` value; without a valid one, the first class with
-    anyone in it is shown.
-    """
-    classes = [klass for group in groups for klass in group["classes"]]
-    by_pk = {str(klass.pk): klass for klass in classes}
-    chosen = by_pk.get(str(wanted or "")) or next((k for k in classes if k.roll), None)
-    members = sorted(
-        (row for row in rows if chosen and row.student.school_class_id == chosen.pk),
-        key=lambda row: (row.student.last_name.lower(), row.student.first_name.lower()),
-    )
-    return {
-        "class_groups": groups,
-        "chosen": chosen,
-        "rows": members,
-        "owing_count": sum(1 for row in members if row.owes),
-    }
-
-
 def student_overview() -> dict:
     """What the phone Students hub shows: the term at a glance, and every active
-    student priced once (``rows``) for the class list beneath it."""
+    student priced once (``rows``)."""
     rows = rows_for(_active())
     priced = [row for row in rows if row.position.is_priced or row.position.arrears]
     terms = {row.position.term for row in rows if row.position.term is not None}

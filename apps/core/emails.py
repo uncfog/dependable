@@ -65,8 +65,8 @@ WELCOME_STEPS: tuple[tuple[str, str], ...] = (
         "The current term, and what each class owes in it.",
     ),
     (
-        "Import students",
-        "Bring your roster over from a spreadsheet, or add students one at a time.",
+        "Bring your records in",
+        "Upload Excel or CSV, snap your notebook, or let our team do it for you.",
     ),
     (
         "Invite staff",

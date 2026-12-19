@@ -59,11 +59,10 @@ These are `dashboard_school.html`, `dashboard_branch.html` and `dashboard_bursar
 1. **Greeting**: an initial avatar, "Hi, {first name}" and a role chip. There are no profile photos yet.
 2. **Hero card** (`.hero-card`): "Collected this term" with an eye that hides the amounts, plus an outlined "Record Payment" pill linking to `payments:record`. Below that: the collected figure, "Outstanding", a mint progress bar, and "{n}% collected · {n} receipts to check". A darker footer, "Last transactions", shows two recent payments and a "See all" link.
    - The eye is `data-amount-toggle` in `ui.js`. It toggles `amounts-hidden` on the nearest `[data-amounts]`, which swaps each `.amount-real` for its `.amount-mask`, and is remembered per device. Amounts show by default.
-3. **Action card**: up to four mint tiles (`.action-card` / `.action-tile` / `.action-icon`), from `PHONE_ACTIONS`: Students, Remind, Families, Receipts.
-4. **Service grid**: round tiles (`.service-card` / `.service-tile` / `.service-icon`) from `PHONE_SERVICES`, always ending in More, which links to `core:services`.
-5. **Task cards, Record a payment and Who still owes** (the 16 Dec review), right under the term card: "{n} payments to check" and "{n} parent reports waiting" with their amounts (`core.views.home_tasks`, linking to `payments:pending?from=school|parents`); the Record a payment button (Charge on POS only once it exists); then "Who still owes" (`who_owes`): a search, Owing / Paid / All with counts, the first ten biggest first and "See all N" to the filtered student list. No pay codes on the home. The owner gets "This week" against last week, "Waiting to be checked" and "Recent activity" from the audit log (`owner_overview`), and the task cards only if they recorded a payment in the last 90 days. The old "Today's to-dos" card is gone.
+3. **No navigation tiles** (the owner's decision, 18 Dec): the action card and the round service grid are gone from the home. The bottom bar and Me reach every page.
+4. **Task cards, Record a payment and Who still owes** (the 16 Dec review), right under the term card: "{n} payments to check" and "{n} parent reports waiting" with their amounts (`core.views.home_tasks`, linking to `payments:pending?from=school|parents`); the Record a payment button (Charge on POS only once it exists); then "Who still owes" (`who_owes`): a search, Owing / Paid / All with counts, the first ten biggest first and "See all N" to the filtered student list. No pay codes on the home. The owner gets "Waiting to be checked" (under Record a payment) and "Recent activity" from the audit log (`owner_overview`); "This week" was removed, and the task cards only if they recorded a payment in the last 90 days. The old "Today's to-dos" card is gone.
 
-Tiles come from `core.views.phone_home(request, status)`, which offers each one only where the sidebar would; `PHONE_GATES` maps a page with no sidebar row to the row it rides on. Keep `quick_access()` and `QUICK_ACCESS` working for desktop: tests call them.
+The context comes from `core.views.phone_home(request, status)`. A school still setting up sees the setup card first (records step: "Bring your records in", to `onboarding:index`) and no "No current term" box. Keep `quick_access()` and `QUICK_ACCESS` working for desktop: tests call them.
 
 The platform owner gets the greeting and the restyled cards, but no hero card.
 
@@ -83,11 +82,11 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
 
 Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 - **Students** (`students:student_list`, plain roster only): the hub in `students/_hub.html`, kept to finding a student (the owner's decision).
-  - It holds only the term banner, "Find a student" (a name, then Next, to `students:find?q=`), the class list (`students/_class_list.html`: chips by band in number order, `?class=` picks one, its students show Owing / Paid), and Add students. No Fee collection row, no Needs attention, no Recent / Owing / Families tabs.
-  - `?class=` keeps the hub. Any filter, `page` or `?all=1` shows the table on phones too.
-  - The data comes from `apps/students/overview.py` (`student_overview` + `class_list`), one `fees.load()`. The query count must stay flat.
+  - It holds only the term banner, "Find a student" (a name, then Next, to `students:find?q=`), then Add a student, Bulk import and Promote a class. No class picker (the owner's decision, 18 Dec), no Fee collection row, no Needs attention, no tabs. Snap your notebook and Do it for us live on the Bulk import page.
+  - Any filter, `page` or `?all=1` shows the table on phones too.
+  - The data comes from `apps/students/overview.py` (`student_overview`), one `fees.load()`. The query count must stay flat.
 - **Find a student** (`students:find`): `?q=` is the search (names, admission number, parent name). Without `q` it shows the same class list, for older links.
-- **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the student's class on the Students screen.
+- **Student profile:** `students/_profile_phone.html` (identity, navy balance card with Record Payment, quick actions, parent card, payment history). The desktop identity, parent, payment and fee-position cards are `max-lg:hidden`. Fee history (`#fee-history`), Remind me and Manage are shared. Back goes to the Students screen.
 - **Families:** `families/_cards_phone.html`, one `<details>` card per family with what it owes, from `families.balances.owed_by_family` (one batch per page).
 - **Family profile** (`families:detail`): `families/_profile_phone.html`, laid out like the student profile: identity, navy card with what the children owe and Record family payment, tiles (Payments, Children, Add child, Edit), parent card, children rows (Remove for `manage_families`) and a payment history that merges family payments with each child's own (`FamilyDetailView` `history`). Desktop cards are `max-lg:hidden`; Add a child is shared.
 - **No Outstanding page** (the owner's decision): who owes is on the Students class list. `/payments/outstanding/` redirects there, and Families took its tile in the phone home's action card.
@@ -145,9 +144,11 @@ Log in (`registration/login.html`), sign-up (`core/signup.html` + `core/_panel_s
 - **Sign-up** (`core/_panel_signup.html`) is one form and one POST, split into fieldsets that `initSignupSteps` in `ui.js` shows one at a time, with a stepper and "Step N of 4":
   1. Register your school: email and the required `accept_terms`.
   2. About your school:
-     - school name, your name, and town and state;
+     - school name, your name, phone (WhatsApp, saved as the school's contact phone), and town and state;
      - "sections you run" chips, which create the class ladder at the first campus through `apps.academics.curriculum.create_classes(..., streams=False)`;
-     - a student-count band.
+     - a student-count band;
+     - how you collect fees today (required) and your biggest problem with fees (optional), kept on the school's `GoLive`.
+     The name on the bank account the slot fee comes from is asked on the Go live screen, not here.
   3. Create a password.
   4. Where parents pay: `core:payment_account`, after the account exists.
 

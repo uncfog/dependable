@@ -50,6 +50,7 @@ campuses themselves lives at /branches/.
 {% endblock %}
 
 {% block content %}
+{% if current_school.status == "setup" %}<div class="mb-4">{% include "core/_setup_banner.html" %}</div>{% endif %}
 {% include "core/_phone_home.html" %}
 <div class="space-y-4">
 
@@ -57,7 +58,7 @@ campuses themselves lives at /branches/.
 
   <div class="max-lg:hidden">{% include "core/_quick_access.html" %}</div>
 
-  {% if branches_without_a_term %}
+  {% if branches_without_a_term and current_school.status != "setup" %}
     <div class="note-banner">
       <span>
         <strong>No current term at {{ branches_without_a_term|join:", " }}.</strong>
@@ -74,7 +75,7 @@ campuses themselves lives at /branches/.
   </div>
 
   {% comment %} Setup prompts stay reachable, below the day's work rather than ahead of it. {% endcomment %}
-  {% include "core/_setup_banner.html" %}
+  {% if current_school.status != "setup" %}{% include "core/_setup_banner.html" %}{% endif %}
 
   {% comment %}
   The reported gap: people could not find where to add a school logo. The place

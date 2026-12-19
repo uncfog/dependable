@@ -261,6 +261,29 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
         required=False,
         widget=forms.RadioSelect,
     )
+    #: Asked as on the Founding School Cohort application, so the team can reach
+    #: the school and knows how it takes fees today. Saved on the school (phone)
+    #: and its go-live record (the other two).
+    phone = forms.CharField(
+        label="Phone number (WhatsApp)",
+        max_length=20,
+        widget=forms.TextInput(
+            attrs={"placeholder": "0803 123 4567", "autocomplete": "tel", "inputmode": "tel"}
+        ),
+        error_messages={"required": "Enter a phone number we can reach you on."},
+    )
+    collects_fees = forms.ChoiceField(
+        label="How do you collect fees today?",
+        choices=[],
+        widget=forms.RadioSelect,
+        error_messages={"required": "Pick how you collect fees today."},
+    )
+    biggest_problem = forms.CharField(
+        label="Your biggest problem with fees (optional)",
+        required=False,
+        max_length=1000,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "e.g. Parents say they paid and we can't find it"}),
+    )
     accept_terms = forms.BooleanField(
         label="I agree to the terms and privacy policy",
         error_messages={"required": "Tick the box to agree before you continue."},
@@ -281,6 +304,14 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
 
     def clean_school_name(self):
         return " ".join(self.cleaned_data["school_name"].split())
+
+    def clean_phone(self):
+        from apps.students.validators import normalise_phone
+
+        phone = normalise_phone(self.cleaned_data["phone"])
+        if len(phone) != 11 or not phone.startswith("0"):
+            raise ValidationError("Enter an 11-digit phone number, like 0803 123 4567.")
+        return phone
 
     def clean_full_name(self):
         return " ".join(self.cleaned_data["full_name"].split())
@@ -306,6 +337,9 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
         super().__init__(*args, **kwargs)
         # Where the school is: optional here, as the town was.
         self.setup_state_city(required=False)
+        from apps.founding.models import CollectsFees
+
+        self.fields["collects_fees"].choices = CollectsFees.choices
 
     def clean(self):
         cleaned = self.clean_state_city(super().clean())

@@ -39,6 +39,8 @@ def signup_post(**overrides) -> dict:
         "password": "correct-horse-battery",
         "password_confirm": "correct-horse-battery",
         "accept_terms": "on",
+        "phone": "08031234567",
+        "collects_fees": "transfer",
         "give_back": "on",
     }
     data.update(overrides)
