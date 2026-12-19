@@ -548,10 +548,10 @@ class SeedCommandTests(TestCase):
 
 
 class NavigationTests(TestCase):
-    def test_every_role_gets_the_fee_structures_link(self):
+    def test_every_office_role_gets_the_fee_structures_link(self):
         from apps.core.navigation import nav_for
 
-        for role in Role.values:
+        for role in (r for r in Role.values if r != Role.TEACHER):
             finance = [
                 item
                 for section in nav_for(role, "/")
@@ -560,6 +560,9 @@ class NavigationTests(TestCase):
             ]
             labels = {item.label for item in finance}
             self.assertIn("Fee Structures", labels, role)
+
+        # A teacher never sees the school's money.
+        self.assertNotIn("Fee Structures", {i.label for s in nav_for(Role.TEACHER, "/") for i in s.items})
 
     def test_the_fee_structures_link_resolves(self):
         from apps.core.navigation import nav_for

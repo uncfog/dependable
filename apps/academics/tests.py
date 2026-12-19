@@ -898,12 +898,15 @@ class SubjectBulkCreateTests(AcademicsTestCase):
 
 
 class NavigationTests(TestCase):
-    def test_every_role_gets_the_academics_section(self):
+    def test_every_office_role_gets_the_academics_section(self):
         from apps.core.navigation import nav_for
 
-        for role in Role.values:
+        for role in (r for r in Role.values if r != Role.TEACHER):
             labels = {s.label for s in nav_for(role, "/")}
             self.assertIn("Academics", labels, role)
+
+        # A teacher's marks are under Results, not the classes list.
+        self.assertNotIn("Academics", {s.label for s in nav_for(Role.TEACHER, "/")})
 
     def test_academics_links_resolve_now_that_the_app_exists(self):
         from apps.core.navigation import nav_for
