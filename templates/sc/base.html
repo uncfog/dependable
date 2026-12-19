@@ -7,7 +7,15 @@ splash, the parent pay flow, Add your school and Log in. Never the staff shell:
 every view rendering one of these sets `public_preview`, so base.html stays on
 its signed-out branch.
 
+From 1024px up (a laptop) the column stops being drawn as a phone: the
+navy `sc-aside` panel (the brand, the classroom photo and the front page's
+own words) fills the left and the screen sits in a plain pale column on the
+right. Below 1024px the aside is display:none, so phones and tablets are
+exactly as before. The front page fills the whole width instead and has no
+aside (`sc_aside` is empty there).
+
 Blocks:
+  sc_aside    the laptop-only panel on the left (empty: no panel)
   sc_class    extra classes on the column (e.g. front)
   sc_style    inline style on the column (the splash photo)
   sc_screen   the screen itself
@@ -15,6 +23,19 @@ Blocks:
 {% block extra_head %}<script src="{% static 'js/sc.js' %}" defer></script>{% block sc_head %}{% endblock %}{% endblock %}
 {% block anonymous_content %}
 <div class="sc-stage">
+  {% block sc_aside %}
+  <aside class="sc-aside" aria-label="About {{ product_name }}">
+    <img class="sc-aside-photo" src="{% static 'img/hero-classroom.jpg' %}" width="1024" height="685" alt="" loading="lazy" decoding="async">
+    <div class="sc-aside-shade" aria-hidden="true"></div>
+    <a class="sc-brand sc-aside-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" with on_navy=True %}<span class="sc-wm">{{ product_name }}</span></a>
+    <div class="sc-aside-body">
+      <p class="front-eyebrow">School fees, handled</p>
+      <p class="sc-aside-hero">The school office, <em>made easy</em></p>
+      <p class="front-sub">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
+    </div>
+    <p class="sc-aside-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+  </aside>
+  {% endblock %}
   <main id="main" class="sc-phone {% block sc_class %}{% endblock %}" {% block sc_style %}{% endblock %}>
     <div class="sc-screen">
       {% block sc_screen %}{% endblock %}

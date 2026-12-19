@@ -34,6 +34,7 @@ never without script (then the page simply opens). It shows the logo and name fo
 {% block sc_head %}<script type="application/ld+json">{{ structured_data }}</script>
 <link rel="preload" as="image" href="{% static 'img/hero-classroom-780.jpg' %}" imagesrcset="{% static 'img/hero-classroom-780.jpg' %} 780w, {% static 'img/hero-classroom.jpg' %} 1024w" imagesizes="(max-width: 430px) 100vw, 430px">{% endblock %}
 
+{% block sc_aside %}{% endblock %}
 {% block sc_class %}front{% endblock %}
 
 {% block sc_screen %}

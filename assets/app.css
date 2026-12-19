@@ -5725,6 +5725,80 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .sc-in-shell { margin: -1.5rem -1rem 0; color: var(--sc-ink); font-family: var(--sc-font); }
 .sc-in-shell .sc-body { padding: 0 1rem; }
 
+/* --- Laptop (1024px up): a real page, not a phone on a desk ---------------
+   Everything here is inside min-width: 1024px, so phones and tablets keep the
+   column exactly as above. The navy aside (sc/base.html) takes the left, the
+   screen sits in a plain pale column on the right, vertically centred, and
+   buttons no longer sink to the bottom of a tall window. The front page has
+   no aside: its photo fills the window and the words sit on the left. */
+.sc-aside { display: none; }
+@media (min-width: 1024px) {
+  .sc-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(500px, 44%);
+    padding: 0;
+    background: var(--sc-page);
+  }
+  .sc-aside {
+    position: sticky; top: 0;
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
+    isolation: isolate; overflow: hidden;
+    padding: 40px clamp(40px, 5vw, 88px);
+    background: var(--c-navy);
+    color: var(--c-on-navy);
+  }
+  .sc-aside-photo {
+    position: absolute; inset: 0; z-index: -2;
+    width: 100%; height: 100%; object-fit: cover; object-position: center 30%;
+  }
+  .sc-aside-shade {
+    position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgb(18 32 58 / 0.6) 0%, rgb(18 32 58 / 0.78) 50%, rgb(18 32 58 / 0.94) 100%);
+  }
+  .sc-aside .sc-wm { color: var(--c-on-navy); }
+  .sc-aside-brand { align-self: flex-start; }
+  .sc-aside-body { max-width: 560px; }
+  .sc-aside-hero {
+    margin-top: 16px;
+    font-family: var(--f-display); font-weight: 500;
+    font-size: clamp(44px, 4.4vw, 64px); line-height: 1.05; letter-spacing: -0.015em;
+  }
+  .sc-aside-hero em { font-style: italic; color: var(--c-green-light); }
+  .sc-aside .front-sub { max-width: 460px; margin-top: 18px; font-size: 18px; }
+  .sc-aside-legal { max-width: 460px; font-size: 14px; line-height: 1.5; color: var(--c-on-navy-muted); }
+
+  .sc-phone {
+    max-width: none;
+    min-height: 100vh; min-height: 100dvh;
+    justify-content: center;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  .sc-phone .sc-screen {
+    flex: 0 0 auto;
+    width: 100%; max-width: 500px;
+    margin: 0 auto;
+    padding: 24px 40px 48px;
+  }
+
+  /* The front page: the whole window. */
+  .sc-stage:has(> .front) { grid-template-columns: minmax(0, 1fr); }
+  .front .sc-screen {
+    flex: 1 1 auto;
+    max-width: none;
+    margin: 0;
+    padding: 0 clamp(40px, 7vw, 128px) 40px;
+  }
+  .front-shade {
+    background: linear-gradient(90deg, rgb(18 32 58 / 0.94) 0%, rgb(18 32 58 / 0.8) 40%, rgb(18 32 58 / 0.4) 100%);
+  }
+  .front-body, .front-stack { width: 100%; max-width: 520px; }
+  .front-body { margin-top: auto; margin-bottom: 0; }
+  .front-hero { font-size: clamp(48px, 5vw, 76px); }
+  .front-sub { max-width: 460px; font-size: 18px; }
+  .front-stack { margin-bottom: auto; }
+}
+
 @media print {
   .sc-stage { background: var(--c-white); padding: 0; }
   .sc-phone { border: 0; box-shadow: none; max-width: none; }
