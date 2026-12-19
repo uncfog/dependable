@@ -148,6 +148,18 @@ class BottomNavTests(ResponsiveTestCase):
         response = self.client.get(reverse("core:me"))
         self.assertContains(response, f'href="{reverse("fees:structure_list")}"')
 
+    def test_results_are_one_tap_from_me(self):
+        # Owners could not find Results behind Me > Menu, so Me lists it.
+        results = reverse("results:index")
+        for user in (self.owner, self.principal):
+            self.client.force_login(user)
+            response = self.client.get(reverse("core:me"))
+            self.assertContains(response, f'href="{results}"')
+            self.assertContains(response, "Marks, report cards and publishing")
+        # A bursar has no Results, so Me does not offer it.
+        self.client.force_login(self.bursar)
+        self.assertNotContains(self.client.get(reverse("core:me")), f'href="{results}"')
+
     def test_signed_out_pages_do_not_have_it(self):
         self.assertNotContains(self.client.get(reverse("login")), 'class="bottom-nav')
 

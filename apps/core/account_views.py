@@ -143,6 +143,10 @@ class MeView(LoginRequiredMixin, TemplateView):
                                   label="Session, terms & fees")
                     # A bursar has no Terms page; give them the fees themselves.
                     or _from_sidebar(allowed, "fees:structure_list", "What each class pays"),
+                    # Results is on the Menu too, but owners could not find it
+                    # there: on a phone it is one tap from Me.
+                    _from_sidebar(allowed, "results:index",
+                                  "Marks, report cards and publishing"),
                     _from_sidebar(allowed, "staff:list", "Invite and manage staff",
                                   label="Staff & roles"),
                 ],
