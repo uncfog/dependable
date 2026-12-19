@@ -154,7 +154,7 @@ class PaymentAccountTests(TestCase):
         next_url = reverse("billing:checkout") + "?welcome=1"
         response = self.client.get(self.url, {"welcome": "1", "next": next_url})
 
-        self.assertContains(response, "Step 4 of 4")
+        self.assertContains(response, "Step 4 of 5")
         self.assertContains(response, "Where parents pay")
         self.assertContains(response, f'href="{next_url}"')
 

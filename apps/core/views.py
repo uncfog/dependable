@@ -446,9 +446,13 @@ class SignupView(FormView):
             self.request,
             f"{school.name} is set up. Import your students and fees, then go live.",
         )
-        return HttpResponseRedirect(
-            reverse("core:payment_account")
+        # Step 4 (where parents pay), then step 5 (each class's fees), then Go live.
+        fees = (
+            reverse("core:welcome_fees")
             + "?" + urlencode({"next": reverse("founding:go_live"), "welcome": "1"})
+        )
+        return HttpResponseRedirect(
+            reverse("core:payment_account") + "?" + urlencode({"next": fees, "welcome": "1"})
         )
 
 

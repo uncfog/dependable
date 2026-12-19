@@ -9,7 +9,7 @@ Saved as typed; nothing looks the account up.
 {% block shell_class %}band-overlap no-bottom-nav{% endblock %}
 {% block header_back %}{% if welcome %}<span class="w-2 lg:hidden"></span>{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block back_href %}{% url 'core:me' %}{% endblock %}
-{% block page_title %}{% if welcome %}Step 4 of 4{% else %}School account{% endif %}{% endblock %}
+{% block page_title %}{% if welcome %}Step 4 of 5{% else %}School account{% endif %}{% endblock %}
 
 {% block page_actions %}
   {% if welcome %}
@@ -21,7 +21,7 @@ Saved as typed; nothing looks the account up.
 <div class="mx-auto max-w-xl">
   {% if welcome %}
     <span data-tour-hold hidden></span>
-    <div class="stepper" aria-hidden="true"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i></div>
+    <div class="stepper" aria-hidden="true"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i></i></div>
   {% endif %}
 
   <h2 class="auth-title {% if welcome %}mt-6{% endif %}">Where parents pay</h2>

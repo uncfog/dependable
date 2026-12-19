@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+Your fees (apps/core/welcome_fees.py): step 5 of sign-up when `welcome` is set
+(stepper, Skip), before Go live. The term the school is in, then one "School
+fees" amount per class. A class priced line by line on Fee structures shows its
+total instead of a box. Blank boxes are left as they are.
+{% endcomment %}
+
+{% block shell_class %}band-overlap no-bottom-nav{% endblock %}
+{% block header_back %}{% if welcome %}<span class="w-2 lg:hidden"></span>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block back_href %}{% url 'fees:structure_list' %}{% endblock %}
+{% block page_title %}{% if welcome %}Step 5 of 5{% else %}Your fees{% endif %}{% endblock %}
+
+{% block page_actions %}
+  {% if welcome %}
+    <a href="{{ next_url }}" class="auth-link px-2 py-3 text-sm max-lg:ml-auto">Skip</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+  {% if welcome %}
+    <span data-tour-hold hidden></span>
+    <div class="stepper" aria-hidden="true"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i></div>
+  {% endif %}
+
+  <h2 class="auth-title {% if welcome %}mt-6{% endif %}">Your fees</h2>
+  <p class="auth-sub" id="fees-help">Type each class&rsquo;s school fees for this term. Leave a class blank to do it later. You can add books, uniform and other lines on Fee structures.</p>
+
+  <form method="post" class="mt-6 space-y-5" novalidate data-welcome-fees>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}
+
+    {% if has_term %}
+      <p class="note-banner text-sm"><span>Fees for <strong>{{ term.name }}</strong>{% if many_campuses %} at each campus&rsquo;s current term{% endif %}.</span></p>
+    {% else %}
+      <fieldset class="card space-y-4 p-4">
+        <legend class="section-label px-1">Which term are you in now?</legend>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="fees-sequence" class="field-label">Term</label>
+            <select id="fees-sequence" name="sequence" class="field-input"{% if errors.sequence %} aria-invalid="true"{% endif %}>
+              {% for value, label in sequences %}<option value="{{ value }}"{% if value == picked_sequence %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            {% if errors.sequence %}<p class="field-error">{{ errors.sequence }}</p>{% endif %}
+          </div>
+          <div>
+            <label for="fees-session" class="field-label">Session</label>
+            <select id="fees-session" name="session" class="field-input"{% if errors.session %} aria-invalid="true"{% endif %}>
+              {% for value in sessions %}<option value="{{ value }}"{% if value == picked_session %} selected{% endif %}>{{ value }}</option>{% endfor %}
+            </select>
+            {% if errors.session %}<p class="field-error">{{ errors.session }}</p>{% endif %}
+          </div>
+        </div>
+      </fieldset>
+    {% endif %}
+
+    {% if rows %}
+      <div class="flex items-center justify-between gap-3">
+        <h3 class="section-label">School fees per class</h3>
+        <button type="button" class="auth-link shrink-0 whitespace-nowrap text-sm" data-fees-copy hidden title="Fill the empty boxes with the first amount typed">Same for all</button>
+      </div>
+      <div class="list-card">
+        {% for row in rows %}
+          {% ifchanged row.klass.branch_id %}{% if many_campuses %}<p class="section-label px-4 pt-4">{{ row.klass.branch.name }}</p>{% endif %}{% endifchanged %}
+          <div class="list-row flex-wrap">
+            <label for="{{ row.key }}" class="row-title min-w-0 flex-1">{{ row.klass.display_name }}</label>
+            {% if row.finer %}
+              <span class="text-right text-sm"><span class="numeric block font-bold">{{ row.total|naira }}</span><a class="auth-link text-xs" href="{% url 'fees:structure_list' %}">Set on Fee structures</a></span>
+            {% else %}
+              <div class="money-field w-44 shrink-0">{{ row.input }}</div>
+              {% for key, message in errors.items %}{% if key == row.key %}<p class="field-error w-full">{{ message }}</p>{% endif %}{% endfor %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card p-4 text-sm text-ink-600">
+        <p>There are no classes yet, so there is nothing to price.</p>
+        <a class="auth-link mt-2 inline-block" href="{% url 'academics:class_list' %}">Add your classes</a>
+      </div>
+    {% endif %}
+
+    <div class="form-cta">
+      <button type="submit" class="btn btn-primary btn-full">{% if welcome %}Save and continue{% else %}Save fees{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  // "Use the first amount for all": fills the empty boxes with the first amount typed.
+  (function () {
+    var form = document.querySelector('[data-welcome-fees]');
+    var button = form && form.querySelector('[data-fees-copy]');
+    if (!button) return;
+    var boxes = form.querySelectorAll('input[data-money]');
+    if (boxes.length < 2) return;
+    button.hidden = false;
+    button.addEventListener('click', function () {
+      var first = '';
+      for (var i = 0; i < boxes.length; i++) { if (boxes[i].value.trim()) { first = boxes[i].value; break; } }
+      if (!first) { boxes[0].focus(); return; }
+      for (var j = 0; j < boxes.length; j++) { if (!boxes[j].value.trim()) boxes[j].value = first; }
+    });
+  })();
+</script>
+{% endblock %}
