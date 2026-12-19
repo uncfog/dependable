@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% comment %}
+While a photo of a score sheet is read (apps/results/uploads.py). The page
+reloads itself every few seconds and moves on to the score sheet when ready.
+{% endcomment %}
+
+{% block extra_head %}{% if record.status == "reading" %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+
+{% block back_href %}{% url 'results:upload' klass.pk term.pk subject.pk %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if record.status == "reading" %}
+    <div class="card card-pad space-y-2" role="status">
+      <p class="font-bold">Reading the marks&hellip;</p>
+      <p class="text-sm text-ink-700">This usually takes under a minute. The score sheet opens by itself when it's done, with the marks filled in for you to check.</p>
+    </div>
+  {% else %}
+    <div class="card card-pad space-y-3" role="alert">
+      <p class="font-bold">The photo couldn't be read</p>
+      <p class="text-sm text-ink-700">{{ record.note|default:"Try a clearer photo, or type the marks in." }}</p>
+      <a class="btn btn-primary btn-full" href="{% url 'results:upload' klass.pk term.pk subject.pk %}">Try another photo</a>
+      <a class="btn btn-secondary btn-full" href="{% url 'results:scores' klass.pk term.pk subject.pk %}">Type the marks in</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

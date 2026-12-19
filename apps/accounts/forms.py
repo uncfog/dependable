@@ -99,7 +99,9 @@ class EmailChangeForm(StyledFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
 
     def clean_email(self):
-        email = BaseUserManager.normalize_email(self.cleaned_data["email"].strip())
+        from apps.core.contact_checks import check_email
+
+        email = BaseUserManager.normalize_email(check_email(self.cleaned_data["email"]))
         if email.lower() == (self.user.email or "").lower():
             raise ValidationError("That is already your email address.")
         others = get_user_model().objects.filter(email__iexact=email).exclude(pk=self.user.pk)
@@ -163,7 +165,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
     #:
     #: Both are refused in ``clean_role`` as well, not just left out of the
     #: choices, because a ``<select>`` is a suggestion and a POST is not.
-    ASSIGNABLE_ROLES = (Role.PRINCIPAL, Role.BURSAR)
+    ASSIGNABLE_ROLES = (Role.PRINCIPAL, Role.BURSAR, Role.TEACHER)
 
     full_name = forms.CharField(
         label="Full name", max_length=150,
@@ -183,7 +185,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
         queryset=Branch.objects.none(),
         required=False,
         label="Campus",
-        help_text="Principals and bursars work at one campus. Leave blank for "
+        help_text="Principals, bursars and teachers work at one campus. Leave blank for "
                   "an account that covers the whole school.",
     )
     job_title = forms.CharField(
@@ -206,7 +208,9 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
         self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
 
     def clean_email(self):
-        email = BaseUserManager.normalize_email(self.cleaned_data["email"].strip())
+        from apps.core.contact_checks import check_email
+
+        email = BaseUserManager.normalize_email(check_email(self.cleaned_data["email"]))
         if get_user_model().objects.filter(email__iexact=email).exists():
             raise ValidationError(
                 "An account with that email address already exists. If they "
@@ -214,6 +218,12 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
                 "sign-in page."
             )
         return email
+
+    def clean_phone(self):
+        from apps.core.contact_checks import check_phone
+
+        value = self.cleaned_data.get("phone", "").strip()
+        return check_phone(value) if value else ""
 
     def clean_role(self):
         role = self.cleaned_data["role"]
@@ -230,7 +240,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
                 "staff for one."
             )
         role, branch = cleaned.get("role"), cleaned.get("branch")
-        if role in {Role.PRINCIPAL, Role.BURSAR} and branch is None:
+        if role in {Role.PRINCIPAL, Role.BURSAR, Role.TEACHER} and branch is None:
             self.add_error(
                 "branch",
                 f"A {Role(role).label.lower()} works at one campus. Choose which.",

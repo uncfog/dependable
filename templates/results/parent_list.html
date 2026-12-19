@@ -1,0 +1,43 @@
+{% extends "sc/base.html" %}
+{% comment %}
+Check your child's result (parent app). The pay code from the fee slip finds the
+child, under the same limits as paying; children already found on this visit to
+pay are listed too. Each published term opens the result
+(parent_result.html). Nothing about any other child shows.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:find_school' as back %}{% include "sc/_back.html" with href=back %}
+  </div>
+  <h1 class="sc-h">Check your child's result</h1>
+
+  {% for row in rows %}
+    <div class="sc-card sc-card-list">
+      <div class="sc-row">
+        <span class="sc-av" aria-hidden="true">{{ row.student.first_name|first|upper }}</span>
+        <span class="sc-nm"><b>{{ row.student.full_name }}</b><small>{{ row.student.school.name }}</small></span>
+      </div>
+      {% for result in row.results %}
+        <a class="sc-row" href="{% url 'parents:result' row.student.pk result.term_id %}">
+          <span class="sc-nm"><b>{{ result.term.name }}</b><small>{{ result.school_class.display_name }}</small></span>
+          <span class="sc-tag sc-tag-ok">Ready</span>
+          <span class="sc-chev" aria-hidden="true">&rsaquo;</span>
+        </a>
+      {% empty %}
+        <p class="sc-note" style="padding-bottom:10px">No results published yet. The school will publish them at the end of term.</p>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  <p class="{% if rows %}sc-section-head{% else %}sc-lede{% endif %}" style="margin-top:{% if rows %}28px{% else %}0{% endif %}">{% if rows %}Another child{% else %}Enter the pay code on your child's fee slip. The school office can also send it to you.{% endif %}</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="sc-field">
+      <label for="code">Pay code</label>
+      <input class="sc-input sc-code-input" id="code" name="code" value="{{ typed|default:'' }}" placeholder="CD-XXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="e-code"{% endif %}>
+    </div>
+    <p class="sc-err" id="e-code" role="alert">{{ error|default:'' }}</p>
+    <button class="sc-pill sc-pill-mint" type="submit" style="margin-top:14px">Find my child's result</button>
+  </form>
+  <div class="sc-gap"></div>
+{% endblock %}

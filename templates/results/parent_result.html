@@ -1,0 +1,36 @@
+{% extends "sc/base.html" %}
+{% comment %}
+One published result in the parent app. Held for fees: the result is ready but
+locked, with the balance and a way to pay; it opens once the school confirms the
+payment (apps.results.parent_views). Otherwise the card, as the school laid it
+out, and a PDF to download or print.
+{% endcomment %}
+{% block sc_screen %}
+  <div class="sc-top">
+    {% url 'parents:results' as back %}{% include "sc/_back.html" with href=back %}
+  </div>
+  <p class="sc-note" style="margin-top:4px">{{ student.school.name }}</p>
+  <h1 class="sc-h">{{ student.first_name }}'s result</h1>
+  <p class="sc-lede">{{ result.term.name }} &middot; {{ result.school_class.display_name }}</p>
+
+  {% if held %}
+    <div class="result-held">
+      <span class="sc-tag sc-tag-ok">Result ready</span>
+      <p class="result-held-text">{{ student.first_name }}'s result is ready. It opens once the school fees are paid.</p>
+      <p class="result-held-balance"><span>Balance to pay</span><b>{{ owed_text }}</b></p>
+      {% if can_pay_here %}
+        <form method="post">
+          {% csrf_token %}
+          <button class="sc-pill sc-pill-mint" type="submit">Pay {{ owed_text }}</button>
+        </form>
+        <p class="result-held-note">The result opens by itself as soon as the school confirms the payment.</p>
+      {% else %}
+        <p class="result-held-note">Please pay the school directly. The result opens as soon as they record the payment.</p>
+      {% endif %}
+    </div>
+  {% else %}
+    <div style="margin-top:14px">{% include "results/_card.html" %}</div>
+    <a class="sc-pill sc-pill-mint" style="margin-top:16px" href="{% url 'parents:result_pdf' student.pk result.term_id %}">Download PDF</a>
+  {% endif %}
+  <div class="sc-gap"></div>
+{% endblock %}

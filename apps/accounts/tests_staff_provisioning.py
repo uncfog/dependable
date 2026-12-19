@@ -162,12 +162,12 @@ class OwnerCreatesStaffTests(StaffProvisioningTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(email="co@example.com").exists())
 
-    def test_the_dropdown_offers_a_principal_and_a_bursar_and_nothing_else(self):
+    def test_the_dropdown_offers_a_principal_a_bursar_and_a_teacher_and_nothing_else(self):
         response = self.client.get(CREATE_URL)
         offered = {
             value for value, _ in response.context["form"].fields["role"].choices
         }
-        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR})
+        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR, Role.TEACHER})
 
     def test_a_branch_role_without_a_campus_is_refused(self):
         response = self.client.post(CREATE_URL, form_data(branch=""))

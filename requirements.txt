@@ -4,6 +4,9 @@ Django==5.2.20
 django-anymail[resend]==15.2
 gunicorn==27.0.1
 openpyxl==3.1.5
+# Looks up an email's domain at sign-up, so a made-up one is refused. See
+# apps/core/contact_checks.py.
+dnspython==2.9.2
 # Uploaded files -- school logos and payment receipts -- live in an
 # S3-compatible bucket rather than on the container's own disk, which on Railway
 # is both unserved and ephemeral. The [s3] extra brings boto3. See

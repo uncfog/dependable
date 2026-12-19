@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+One class's results for one term. Subjects first (each opens its score sheet),
+then the children in position order (each opens their report card), then the
+class's own details and Publish. Held results are amber with the amount owed:
+they are not overdue in this screen's sense, only waiting on fees.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:index' %}{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{{ term.name }}{% if result.is_published %} &middot; Published{% endif %}</p>
+{% endblock %}
+
+{% block page_actions %}
+  <a href="{% url 'results:class_pdf' klass.pk term.pk %}" class="btn btn-secondary hidden text-sm sm:inline-flex">Download all report cards</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  <section class="page-hero" aria-label="Marks entered">
+    <p class="page-hero-label">{{ klass.display_name }} &middot; {{ term.name }}</p>
+    <p class="mt-1 flex items-baseline gap-2">
+      <span class="page-hero-figure">{{ sheet.percent_entered }}%</span>
+      <span class="text-sm text-panel-muted">of marks entered &middot; {{ sheet.cards|length }} student{{ sheet.cards|length|pluralize }}</span>
+    </p>
+    <span class="progress" role="img" aria-label="{{ sheet.percent_entered }}% of marks entered"><i style="width: {{ sheet.percent_entered }}%"></i></span>
+    {% if settings.hold_for_fees and held_count %}
+      <p class="mt-3 text-sm text-panel-muted">{{ held_count }} result{{ held_count|pluralize }} will be held until fees are paid.</p>
+    {% endif %}
+  </section>
+
+  <p class="section-label">Subjects</p>
+  {% if progress %}
+    <div class="list-card">
+      {% for row in progress %}
+        <a href="{% url 'results:scores' klass.pk term.pk row.subject.pk %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center justify-between gap-3">
+              <span class="row-title">{{ row.subject.name }}</span>
+              <span class="numeric text-sm font-bold {% if row.complete %}tone-text-paid{% elif row.done %}tone-text-partial{% else %}text-ink-600{% endif %}">{{ row.done }}/{{ row.size }}</span>
+            </span>
+            <span class="bar-track"><i{% if row.complete %} class="tone-bg-paid"{% elif row.done %} class="tone-bg-partial"{% endif %} style="width: {{ row.percent }}%"></i></span>
+            {% if not row.can_mark %}<span class="row-meta mt-1.5 block">View only</span>{% endif %}
+          </span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="card card-pad text-sm text-ink-600">No subjects are taught in {{ klass.display_name }} yet.
+      {% if "manage_academics" in capabilities %}<a class="font-semibold underline" href="{% url 'academics:subject_list' %}">Assign subjects</a>{% endif %}</p>
+  {% endif %}
+
+  <p class="section-label">Students</p>
+  {% if students %}
+    <div class="list-card">
+      {% for row in students %}
+        <a href="{% url 'results:report' klass.pk term.pk row.card.student.pk %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block truncate">{{ row.card.student.full_name }}</span>
+            <span class="row-meta block">
+              {% if row.card.has_marks %}Average {{ row.card.average }}{% if settings.show_position %} &middot; {{ row.card.position_label }}{% endif %}{% else %}No marks yet{% endif %}
+            </span>
+          </span>
+          {% if row.held %}<span class="status-pill status-partial shrink-0">Held &middot; owes {{ row.owed|naira }}</span>{% endif %}
+          {% include "partials/_chevron.html" %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="card card-pad text-sm text-ink-600">No students in {{ klass.display_name }} for this term.</p>
+  {% endif %}
+
+  {% if can_manage %}
+    <form method="post" class="card card-pad space-y-3" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save">
+      <p class="font-bold">For every card in this class</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block">
+          <span class="field-label">{{ form.days_opened.label|capfirst }}</span>
+          {{ form.days_opened }}
+          {% for error in form.days_opened.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </label>
+        <label class="block">
+          <span class="field-label">{{ form.next_term_begins.label|capfirst }}</span>
+          {{ form.next_term_begins }}
+          {% for error in form.next_term_begins.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </label>
+      </div>
+      <button class="btn btn-secondary" type="submit">Save</button>
+    </form>
+
+    <form method="post" class="card card-pad space-y-3">
+      {% csrf_token %}
+      {% if result.is_published %}
+        <p class="text-sm text-ink-700">Published on {{ result.published_at|date:"j M Y" }} at {{ result.published_at|date:"g:i A" }}. Parents can check these results in the parent app with their child's pay code{% if settings.hold_for_fees %}, unless the result is held for fees{% endif %}. Changes you make now show to them straight away.</p>
+        <button class="btn btn-secondary" name="action" value="unpublish" type="submit">Take results back</button>
+      {% else %}
+        {% if missing %}
+          <p class="note-banner">{{ missing }} subject{{ missing|pluralize }} still {{ missing|pluralize:"has,have" }} marks missing. You can publish anyway; missing marks show as a dash.</p>
+        {% endif %}
+        <p class="text-sm text-ink-700">Publishing lets parents check these results in the parent app with their child's pay code.{% if settings.hold_for_fees %} Children who owe fees will see that their result is ready, and it opens once the fees are paid.{% endif %}</p>
+        <button class="btn btn-primary btn-full" name="action" value="publish" type="submit">Publish {{ klass.display_name }} results</button>
+      {% endif %}
+    </form>
+  {% endif %}
+
+  <a href="{% url 'results:class_pdf' klass.pk term.pk %}" class="btn btn-secondary btn-full sm:hidden">Download all report cards</a>
+</div>
+{% endblock %}

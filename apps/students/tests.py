@@ -737,10 +737,10 @@ class SeedCommandTests(TestCase):
 
 
 class NavigationTests(TestCase):
-    def test_every_role_gets_the_students_link(self):
+    def test_every_office_role_gets_the_students_link(self):
         from apps.core.navigation import nav_for
 
-        for role in Role.values:
+        for role in (r for r in Role.values if r != Role.TEACHER):
             items = [
                 item
                 for section in nav_for(role, "/")
@@ -748,6 +748,9 @@ class NavigationTests(TestCase):
                 for item in section.items
             ]
             self.assertIn("Students", {item.label for item in items}, role)
+
+        # A teacher sees their class through Results, not the whole roster.
+        self.assertNotIn("Students", {i.label for s in nav_for(Role.TEACHER, "/") for i in s.items})
 
     def test_the_students_link_resolves(self):
         from apps.core.navigation import nav_for

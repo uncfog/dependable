@@ -30,6 +30,9 @@ class Role(models.TextChoices):
     SCHOOL_OWNER = "school_owner", "School Owner"
     PRINCIPAL = "principal", "Principal / Branch Admin"
     BURSAR = "bursar", "Bursar"
+    #: Enters marks for the classes and subjects they are given (Results ›
+    #: Teachers). No money, no students list, no setup.
+    TEACHER = "teacher", "Teacher"
 
 
 #: The single source of truth mapping a role to its data visibility.
@@ -38,6 +41,7 @@ ROLE_SCOPES: dict[str, Scope] = {
     Role.SCHOOL_OWNER: Scope.SCHOOL,
     Role.PRINCIPAL: Scope.BRANCH,
     Role.BURSAR: Scope.BRANCH,
+    Role.TEACHER: Scope.BRANCH,
 }
 
 

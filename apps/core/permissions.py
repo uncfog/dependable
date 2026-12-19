@@ -78,6 +78,16 @@ class Capability(str, Enum):
     # between children is the proprietor's, like the rest of the school's setup.
     VIEW_PARENT_APP = "view_parent_app"
     MANAGE_PARENT_APP = "manage_parent_app"
+    # Results (module "results"): reading the score sheets and report cards, and
+    # entering marks, comments and publishing them, with how the card looks.
+    # Academic work, so it sits with the owner and the principal and not with
+    # the bursar, who takes money rather than marks.
+    VIEW_RESULTS = "view_results"
+    #: Typing marks, ratings and the class teacher's comment. A teacher holds it
+    #: for their own classes and subjects only (apps/results/access.py); owner
+    #: and principal for every class.
+    ENTER_SCORES = "enter_scores"
+    MANAGE_RESULTS = "manage_results"
     # Which features a school has. The platform's decision and nobody else's:
     # a proprietor who could switch on their own paid add-ons would be writing
     # their own invoice. Granted only in _PLATFORM below, and it is the one
@@ -125,6 +135,9 @@ _LEADERSHIP = frozenset(
         Capability.VIEW_FAMILIES,
         Capability.MANAGE_FAMILIES,
         Capability.VIEW_PARENT_APP,
+        Capability.VIEW_RESULTS,
+        Capability.ENTER_SCORES,
+        Capability.MANAGE_RESULTS,
     }
 )
 
@@ -214,6 +227,17 @@ _BURSAR = frozenset(
     }
 )
 
+#: A teacher opens the results of the classes they are given and enters marks
+#: there. Which classes and subjects is not a capability but an assignment, kept
+#: in apps/results (TeachingAssignment), so the screens narrow it further. No
+#: money, no roster, no setup: a teacher never sees what a family owes.
+_TEACHER = frozenset(
+    {
+        Capability.VIEW_RESULTS,
+        Capability.ENTER_SCORES,
+    }
+)
+
 _EVERYTHING = frozenset(Capability)
 
 #: The grant table. Add a capability here, not with an ad-hoc check in a view.
@@ -222,6 +246,7 @@ ROLE_CAPABILITIES: dict[str, frozenset[Capability]] = {
     Role.SCHOOL_OWNER: _LEADERSHIP | _SCHOOL_ADMIN,
     Role.PRINCIPAL: _LEADERSHIP,
     Role.BURSAR: _BURSAR,
+    Role.TEACHER: _TEACHER,
 }
 
 

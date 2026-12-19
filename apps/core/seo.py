@@ -148,6 +148,8 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/plan/",
     "/admissions/",
     "/reports/",
+    # Report cards: marks, comments and publishing. Signed-in staff only.
+    "/results/",
     # Each person's own notifications and reminders.
     "/notifications/",
     # The parent app: a parent's own children and payments, and the school's side.

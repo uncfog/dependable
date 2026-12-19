@@ -18,6 +18,9 @@ from .monitoring import start as start_error_reporting
 
 DEBUG = False
 
+# Refuse sign-ups with an email domain that does not exist (contact_checks.py).
+EMAIL_DNS_CHECK = os.environ.get("EMAIL_DNS_CHECK", "1") == "1"
+
 # Off until SENTRY_DSN is set. See config/settings/monitoring.py for what is kept
 # out of the reports.
 start_error_reporting(

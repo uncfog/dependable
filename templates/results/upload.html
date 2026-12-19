@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% comment %}
+Two ways to bring one subject's marks in without typing each box: a spreadsheet
+(the template, or the school's own with a Name column), or a photo of the
+teacher's score sheet. Either way the marks land in the score sheet for checking;
+nothing is saved here. See apps/results/uploads.py.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:scores' klass.pk term.pk subject.pk %}{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{{ klass.display_name }} &middot; {{ term.name }}</p>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if error %}<p class="field-error card card-pad" role="alert">{{ error }}</p>{% endif %}
+
+  {% if photos_on %}
+    <form method="post" enctype="multipart/form-data" class="card card-pad space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="photo">
+      <p class="font-bold">Snap the score sheet</p>
+      <p class="text-sm text-ink-700">Take a clear photo of the page, flat and in good light, with the names and every column in view. We read the marks and put them in the score sheet for you to check before saving.</p>
+      <label class="block">
+        <span class="field-label">Photo (or a PDF)</span>
+        <input class="field-input" type="file" name="file" accept="image/*,.heic,.heif,application/pdf" capture="environment" required>
+      </label>
+      <button class="btn btn-primary btn-full" type="submit">Read the marks</button>
+    </form>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="card card-pad space-y-3">
+    {% csrf_token %}
+    <input type="hidden" name="kind" value="spreadsheet">
+    <p class="font-bold">From a spreadsheet</p>
+    <p class="text-sm text-ink-700">Download the template, fill in the marks in Excel or Google Sheets, then upload it here. Your own sheet works too if it has a Name column followed by
+      {% for column in columns %}{{ column.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    <a class="btn btn-secondary" href="{% url 'results:upload_template' klass.pk term.pk subject.pk %}">Download the template</a>
+    <label class="block">
+      <span class="field-label">Spreadsheet (.xlsx or .csv)</span>
+      <input class="field-input" type="file" name="file" accept=".xlsx,.csv" required>
+    </label>
+    <button class="btn {% if photos_on %}btn-secondary{% else %}btn-primary{% endif %} btn-full" type="submit">Upload the spreadsheet</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% comment %}
+Results: every class for the term, how far marking has got, and which are
+published. Each row opens the class (results/class.html). Figures come from
+apps.results.cards.overview. Green is done, amber is under way; nothing here is
+owed, so nothing is red.
+{% endcomment %}
+
+{# A teacher's home: no back arrow, as on every home screen. #}
+{% block header_back %}{% if not is_teacher %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block page_actions %}
+  {% if can_set_up %}
+    <a href="{% url 'results:settings' %}" class="btn btn-secondary text-sm max-lg:hidden">How results look</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if not has_term %}
+    <div class="card card-pad text-sm text-ink-700">
+      No current term is set, so there are no results to enter yet.
+      {% if "manage_fees" in capabilities %}<a href="{% url 'fees:term_list' %}" class="font-semibold text-brand-700 underline">Set a term</a>{% endif %}
+    </div>
+  {% else %}
+    <section class="page-hero" aria-label="Marks entered">
+      <p class="page-hero-label">{% if chosen %}{{ chosen.name }}{% else %}This term{% endif %} &middot; results</p>
+      <p class="mt-1 flex items-baseline gap-2">
+        <span class="page-hero-figure">{{ percent }}%</span>
+        <span class="text-sm text-panel-muted">of marks entered</span>
+      </p>
+      <span class="progress" role="img" aria-label="{{ percent }}% of marks entered">
+        <i style="width: {{ percent }}%"></i>
+      </span>
+      <p class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-panel-muted">
+        <span><b class="text-white">{{ ready }}</b> ready</span>
+        <span><b class="text-white">{{ started }}</b> to finish</span>
+        <span><b class="text-white">{{ published }}</b> published</span>
+      </p>
+    </section>
+
+    {% if terms|length > 1 %}
+      <form method="get" class="flex items-end gap-2">
+        <label class="min-w-0 flex-1">
+          <span class="field-label">Term</span>
+          <select name="term" class="field-input">
+            <option value="">This term</option>
+            {% for term in terms %}
+              <option value="{{ term.pk }}"{% if chosen and chosen.pk == term.pk %} selected{% endif %}>{{ term.name }}{% if many_campuses %} &middot; {{ term.branch.name }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-secondary" type="submit">Show</button>
+      </form>
+    {% endif %}
+
+    {% if rows %}
+      <div class="list-card">
+        {% for row in rows %}
+          <a href="{% url 'results:class' row.klass.pk row.term.pk %}" class="list-row block">
+            <span class="block w-full">
+              <span class="flex items-center justify-between gap-3">
+                <span class="row-title text-[15px]">{{ row.klass.display_name }}{% if many_campuses %} <span class="font-medium text-ink-600">&middot; {{ row.klass.branch.name }}</span>{% endif %}</span>
+                <span class="status-pill {{ row.pill }} shrink-0">{{ row.label }}</span>
+              </span>
+              <span class="bar-track"><i{% if row.tone %} class="tone-bg-{{ row.tone }}"{% endif %} style="width: {{ row.percent }}%"></i></span>
+              <span class="row-meta mt-1.5">{{ row.percent }}% of marks in &middot; {{ row.subjects }} subject{{ row.subjects|pluralize }} &middot; {{ row.students }} student{{ row.students|pluralize }}</span>
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% if is_teacher %}
+        <p class="card card-pad text-sm text-ink-600">You haven't been given a class yet. Ask your principal to add you under Results &rsaquo; Teachers.</p>
+      {% else %}
+        <p class="card card-pad text-sm text-ink-600">No active classes yet. Add classes and subjects first.</p>
+      {% endif %}
+    {% endif %}
+
+    {% if not is_teacher %}
+      <div class="list-card">
+        <a href="{% url 'results:teachers' %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block">Teachers</span>
+            <span class="row-meta block">Who marks which class and subject</span>
+          </span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      </div>
+    {% endif %}
+
+    {% if can_set_up %}
+      <div class="list-card lg:hidden">
+        <a href="{% url 'results:settings' %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block">How your results look</span>
+            <span class="row-meta block">Score columns, remarks, what the card shows, holding results for fees</span>
+          </span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

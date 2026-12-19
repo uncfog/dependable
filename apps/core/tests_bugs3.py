@@ -195,7 +195,7 @@ class StaffInviteTests(BatchTestCase):
         offered = {value for value, _ in self.form().fields["role"].choices}
         self.assertNotIn(Role.SCHOOL_OWNER, offered)
         self.assertNotIn(Role.PLATFORM_OWNER, offered)
-        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR})
+        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR, Role.TEACHER})
 
     def test_nor_is_it_accepted_from_a_hand_made_post(self):
         """A `<select>` is a suggestion; a POST is not."""
@@ -351,7 +351,7 @@ class PlatformDashboardTests(BatchTestCase):
         by_name = {c["school"].name: c for c in response.context["cards"]}
         self.assertEqual(set(by_name), {"Fulfilled Academy", "Rival College"})
         keys = {m["key"] for m in by_name["Fulfilled Academy"]["modules"]}
-        self.assertEqual(keys, {"messaging", "admissions", "families", "onboarding", "parents"})
+        self.assertEqual(keys, {"messaging", "admissions", "families", "onboarding", "parents", "results"})
 
     def test_no_school_role_can_reach_either(self):
         for who in (self.owner, self.principal, self.bursar):

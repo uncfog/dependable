@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% comment %}
+Results › Teachers: each teacher account and the classes it marks. A class
+teacher marks every subject of the class and fills in the reports; a subject
+teacher marks one subject. Teacher accounts are invited from Staff.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:index' %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  <p class="text-sm text-ink-700">Teachers sign in and enter marks for the classes you give them. A class teacher marks every subject in the class and fills in each child's report. A subject teacher marks one subject. Only you publish.</p>
+
+  {% if rows %}
+    <div class="list-card">
+      {% for row in rows %}
+        <a href="{% url 'results:teacher' row.person.pk %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block truncate">{{ row.person.get_full_name|default:row.person.username }}</span>
+            <span class="row-meta block">
+              {% for a in row.given %}{{ a.school_class.display_name }}{% if a.subject %} {{ a.subject.name }}{% else %} (class teacher){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}No classes yet{% endfor %}
+            </span>
+          </span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="card card-pad text-sm text-ink-600">No teacher accounts yet.{% if not can_invite %} Ask the school owner to invite your teachers from Staff.{% endif %}</p>
+  {% endif %}
+
+  {% if can_invite %}
+    <a href="{% url 'staff:create' %}" class="btn btn-secondary btn-full">Invite a teacher</a>
+    <p class="text-center text-sm text-ink-600">Choose the Teacher role. They get an email to set their password.</p>
+  {% endif %}
+</div>
+{% endblock %}

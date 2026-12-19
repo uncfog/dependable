@@ -1,0 +1,129 @@
+{% load money %}
+{% comment %}
+A report card as it reads on a screen, for staff (report.html) and parents
+(parent_result.html). Every figure is worked out on the Card
+(apps.results.cards); this only lays it out. The parts shown follow the school's
+result settings. `owed` is what the child still owes, shown only where the school
+prints fees on its cards.
+{% endcomment %}
+<section class="result-card" aria-label="Report card for {{ card.student.full_name }}">
+  <div class="result-hero">
+    <p class="result-hero-name">{{ card.student.full_name }}</p>
+    <p class="result-hero-meta">{{ sheet.klass.display_name }} &middot; {{ sheet.term.name }}{% if settings.show_attendance and card.report.days_present is not None %} &middot; Attendance {{ card.report.days_present }}{% if sheet.result.days_opened %} of {{ sheet.result.days_opened }}{% endif %}{% endif %}</p>
+    <dl class="result-stats">
+      {% if settings.show_marks_obtained %}
+        <div><dt>Marks obtained</dt><dd>{{ card.obtained|floatformat:"-1" }}<small>/{{ card.possible }}</small></dd></div>
+        <div><dt>Average</dt><dd>{{ card.average }}</dd></div>
+      {% endif %}
+      {% if settings.show_position %}
+        <div><dt>Position</dt><dd class="result-mint">{{ card.position_label }}<small> of {{ card.class_size }}</small></dd></div>
+      {% endif %}
+    </dl>
+  </div>
+
+  {% for table in card.tables %}
+    <div class="result-table-wrap">
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th scope="col" class="text-left">Subject</th>
+            {% for column in table.columns %}<th scope="col">{{ column.label }}<span>/{{ column.max }}</span></th>{% endfor %}
+            <th scope="col">Total<span>/{{ table.group.maximum }}</span></th>
+            <th scope="col" class="text-right">Remark</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in table.lines %}
+            <tr>
+              <th scope="row" class="text-left">{{ line.subject.name }}</th>
+              {% for mark in line.shown_marks %}<td>{{ mark }}</td>{% endfor %}
+              <td class="font-bold">{{ line.shown_total }}</td>
+              <td class="text-right font-semibold">{{ line.remark|default:"–" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endfor %}
+
+  {% if card.year and card.year.subjects %}
+    <div class="result-table-wrap">
+      <p class="result-box-title px-4 pt-3" id="session-{{ card.student.pk }}">The session{% if sheet.term.academic_year %} &middot; {{ sheet.term.academic_year }}{% endif %} (marks out of 100)</p>
+      <table class="result-table" aria-labelledby="session-{{ card.student.pk }}">
+        <thead>
+          <tr>
+            <th scope="col" class="text-left">Subject</th>
+            {% for t in card.year.terms %}<th scope="col">{{ t.get_sequence_display }}</th>{% endfor %}
+            <th scope="col">Average</th>
+            <th scope="col" class="text-right">Remark</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in card.year.subjects %}
+            <tr>
+              <th scope="row" class="text-left">{{ row.subject.name }}</th>
+              {% for value in row.shown %}<td>{{ value }}</td>{% endfor %}
+              <td class="font-bold">{{ row.average }}</td>
+              <td class="text-right font-semibold">{{ row.remark|default:"–" }}</td>
+            </tr>
+          {% endfor %}
+          <tr>
+            <th scope="row" class="text-left">Term average</th>
+            {% for value in card.year.shown_term_averages %}<td>{{ value }}</td>{% endfor %}
+            <td class="font-bold">{{ card.year.average|default:"–" }}</td>
+            <td class="text-right font-semibold">{{ card.year.remark|default:"–" }}</td>
+          </tr>
+        </tbody>
+      </table>
+      {% if settings.show_position %}
+        <p class="px-4 pb-3 pt-1 text-sm text-ink-700">Position for the session: <b>{{ card.year.position_label }}</b> of {{ card.year.class_size }}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if settings.trait_list or settings.skill_list %}
+    <div class="grid gap-3 sm:grid-cols-2">
+      {% if settings.trait_list %}
+        <div class="result-box">
+          <p class="result-box-title">Behaviour</p>
+          <ul class="result-ratings">
+            {% for name, value in card.traits %}<li><span>{{ name }}</span><b>{{ value|default:"–" }}</b></li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+      {% if settings.skill_list %}
+        <div class="result-box">
+          <p class="result-box-title">Skills</p>
+          <ul class="result-ratings">
+            {% for name, value in card.skills %}<li><span>{{ name }}</span><b>{{ value|default:"–" }}</b></li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if settings.show_class_teacher_comment or settings.show_head_comment or settings.show_counsellor_remark or settings.show_fees or settings.show_next_term %}
+    <div class="result-box space-y-3">
+      {% if settings.show_class_teacher_comment %}
+        <div><p class="result-box-title">Class teacher's comment</p><p>{{ card.report.class_teacher_comment|default:"–" }}</p></div>
+      {% endif %}
+      {% if settings.show_head_comment %}
+        <div><p class="result-box-title">{{ settings.head_title }}'s comment</p><p>{{ card.report.head_comment|default:"–" }}</p></div>
+      {% endif %}
+      {% if settings.show_counsellor_remark %}
+        <div><p class="result-box-title">Guidance counsellor's remark</p><p>{{ card.report.counsellor_remark|default:"–" }}</p></div>
+      {% endif %}
+      <dl class="result-facts">
+        {% if settings.show_fees and owed is not None %}<div><dt>Outstanding fees</dt><dd>{{ owed|naira }}</dd></div>{% endif %}
+        {% if settings.show_next_term %}<div><dt>Next term begins</dt><dd>{{ sheet.result.next_term_begins|date:"j M Y"|default:"–" }}</dd></div>{% endif %}
+      </dl>
+    </div>
+  {% endif %}
+
+  <details class="result-box">
+    <summary class="result-box-title cursor-pointer">How remarks are given</summary>
+    <ul class="result-ratings mt-2">
+      {% for band in sheet.marking.bands %}<li><span>{{ band.minimum }} and above</span><b>{{ band.remark }}{% if band.letter %} ({{ band.letter }}){% endif %}</b></li>{% endfor %}
+    </ul>
+  </details>
+</section>

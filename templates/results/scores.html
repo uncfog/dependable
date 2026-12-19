@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% comment %}
+The score sheet: one subject, the whole class, a box per column. The columns are
+the school's own (results settings), so the header is drawn from them. Totals and
+remarks are worked out by the server after saving; nothing is computed here.
+A box that failed is outlined and its message read out beside it.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:class' klass.pk term.pk %}{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{{ term.name }}{% if group %} &middot; out of {{ group.maximum }}{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if group %}
+    <p class="note-banner">
+      <span><b>{% for column in columns %}{{ column.label }} /{{ column.max }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</b>.
+      Leave a box empty if there is no mark yet. Totals and remarks fill in when you save.</span>
+    </p>
+  {% endif %}
+  {% if published %}
+    <p class="note-banner">These results are published. Parents see any change as soon as you save.</p>
+  {% endif %}
+  {% if upload %}
+    <div class="card card-pad space-y-2" role="status">
+      <p class="font-bold">Marks read from your {% if upload.kind == "photo" %}photo{% else %}spreadsheet{% endif %}: check them, then save</p>
+      <p class="text-sm text-ink-700">{{ read_count }} student{{ read_count|pluralize }} filled in. Boxes with a read mark are shaded{% if upload.kind == "photo" %}; a dashed box was hard to read{% endif %}. Nothing is saved until you press Save marks.</p>
+      {% if unmatched %}
+        <p class="text-sm text-ink-700">Not matched to anyone in {{ klass.display_name }}, so not filled in:
+          {% for row in unmatched %}<b>{{ row.name|default:"(no name)" }}</b>{% if row.marks %} ({% for m in row.marks %}{{ m|default:"–" }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.
+        </p>
+      {% endif %}
+    </div>
+  {% elif can_manage and group %}
+    <a class="btn btn-secondary btn-full" href="{% url 'results:upload' klass.pk term.pk subject.pk %}">Upload marks from a photo or spreadsheet</a>
+  {% endif %}
+
+  {% if rows %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if upload %}<input type="hidden" name="upload" value="{{ upload.pk }}">{% endif %}
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="score-sheet">
+            <thead>
+              <tr>
+                <th scope="col" class="text-left">Student</th>
+                {% for column in columns %}<th scope="col">{{ column.label }}<span class="block font-medium text-ink-600">/{{ column.max }}</span></th>{% endfor %}
+                <th scope="col">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <th scope="row" class="text-left">
+                    <span class="block max-w-[11rem] truncate font-bold">{{ row.card.student.full_name }}</span>
+                    {% if row.line.remark %}<span class="block text-xs font-medium text-ink-600">{{ row.line.remark }}</span>{% endif %}
+                  </th>
+                  {% for value in row.values %}
+                    <td>
+                      <input class="score-input{% if value.error %} is-invalid{% endif %}{% if value.read %} is-read{% endif %}{% if value.unsure %} is-unsure{% endif %}" name="{{ value.name }}" value="{{ value.value }}"
+                             inputmode="decimal" autocomplete="off" maxlength="5"
+                             aria-label="{{ value.label }} for {{ row.card.student.full_name }}, out of {{ value.max }}{% if value.unsure %}, hard to read{% endif %}"
+                             {% if value.error %}aria-invalid="true" title="{{ value.error }}"{% endif %}{% if not can_manage %} disabled{% endif %}>
+                      {% if value.error %}<span class="field-error block text-[11px]">{{ value.error }}</span>{% endif %}
+                    </td>
+                  {% endfor %}
+                  <td class="numeric font-bold">{% if row.line and row.line.entered %}{{ row.line.shown_total }}{% else %}&ndash;{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="border-t border-ink-200 px-4 py-3 text-sm text-ink-600">{{ rows|length }} student{{ rows|length|pluralize }}{% if missing %} &middot; {{ missing }} still missing a mark{% endif %}</p>
+      </div>
+      {% if can_manage %}
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+          <button class="btn btn-primary btn-full sm:flex-1" type="submit">Save marks</button>
+          <button class="btn btn-secondary btn-full sm:flex-1" type="submit" name="next" value="class">Save and go back</button>
+        </div>
+      {% endif %}
+    </form>
+  {% else %}
+    <p class="card card-pad text-sm text-ink-600">No students in {{ klass.display_name }} for this term.</p>
+  {% endif %}
+</div>
+{% endblock %}
