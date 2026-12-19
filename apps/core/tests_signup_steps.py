@@ -216,14 +216,12 @@ class PaymentAccountTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.post(reverse("core:school_settings"), {
             "name": "Bright", "contact_email": "", "contact_phone": "",
-            "town": "Warri", "bank_name": "Access",
-            "bank_account_number": "0123456789", "bank_account_name": "BRIGHT",
+            "town": "Warri",
         })
 
         self.assertEqual(response.status_code, 302)
         self.school.refresh_from_db()
         self.assertEqual(self.school.town, "Warri")
-        self.assertEqual(self.school.bank_name, "Access")
 
     def test_the_receipt_shows_the_town(self):
         self.school.town = "Warri, Delta State"

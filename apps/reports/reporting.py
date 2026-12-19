@@ -273,6 +273,8 @@ def build(scope: ReportScope, *, prepared_for: str = "") -> Report:
     by_class = _class_groups(scope, students, positions, ledger)
 
     states = tally_states(students, schedule)
+    extras = _overview(summary, expected_total, ledger, students)
+    extras["briefing"] = _briefing(scope, by_class, summary, expected_total, extras["outstanding"])
 
     return Report(
         key="collections",
@@ -287,8 +289,64 @@ def build(scope: ReportScope, *, prepared_for: str = "") -> Report:
         charts=(_collection_chart(summary, expected_total), _states_chart(states)),
         tables=_tables(scope, by_school, by_branch, by_class, terms, ledger, students),
         notes=_notes(scope, terms, students, positions, summary, expected_total),
-        extras=_overview(summary, expected_total, ledger, students),
+        extras=extras,
     )
+
+
+def _naira(amount) -> str:
+    return f"\u20a6{amount:,.0f}"
+
+
+def _briefing(scope, by_class, summary, expected_total, outstanding) -> list[str]:
+    """The report as a bursar would say it: a few plain sentences, today first.
+
+    Every figure is one the page already shows or one counted here the same way
+    (confirmed money only; pending money is "waiting to be checked")."""
+    lines: list[str] = []
+    if not django_apps.is_installed("apps.payments"):
+        return lines
+    from apps.payments.models import Payment, PaymentStatus
+
+    payments = Payment.objects.filter(branch_id__in=scope.branch_ids)
+    today = payments.filter(
+        status=PaymentStatus.CONFIRMED, date_paid=timezone.localdate()
+    ).aggregate(n=Count("id"), total=Sum("amount"))
+    if today["n"]:
+        lines.append(
+            f"Today, {_plural(today['n'], 'payment')} came in: {_naira(today['total'])}."
+        )
+    else:
+        lines.append("No payments recorded today yet.")
+
+    collected = summary["collected_total"]
+    if expected_total:
+        percent = min(int(collected * 100 / expected_total), 100)
+        lines.append(
+            f"This term, {_naira(collected)} of {_naira(expected_total)} is in ({percent}%). "
+            f"{_naira(outstanding)} is still owed."
+        )
+
+    behind = [
+        group for group in by_class.values()
+        if group.expected and group.collected < group.expected
+    ]
+    if behind:
+        worst = min(behind, key=lambda g: g.collected / g.expected)
+        owing = worst.priced - worst.counts.get("paid", 0)
+        lines.append(
+            f"{worst.label} is furthest behind: "
+            f"{int(worst.collected * 100 / worst.expected)}% paid, "
+            f"{_plural(owing, 'child', 'ren')} still owing."
+        )
+
+    waiting = payments.filter(status=PaymentStatus.PENDING).aggregate(
+        n=Count("id"), total=Sum("amount"))
+    if waiting["n"]:
+        lines.append(
+            f"{_plural(waiting['n'], 'payment')} ({_naira(waiting['total'])}) "
+            f"{'is' if waiting['n'] == 1 else 'are'} waiting to be checked."
+        )
+    return lines
 
 
 def _prepare(scope: ReportScope) -> dict:

@@ -4898,6 +4898,9 @@ h2.auth-title {
 .choice-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .choice-grid-3, .choice-grid-4 { display: grid; }
 .choice-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Where parents pay: "Bank name" only once Other is picked from the list. */
+form:has(select[name="bank_choice"]) [data-other-bank] { display: none; }
+form:has(select[name="bank_choice"] option[value="Other"]:checked) [data-other-bank] { display: block; }
 .choice-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .choice-chip { position: relative; cursor: pointer; }
 .choice-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -5862,6 +5865,12 @@ a.sc-row, button.sc-row { cursor: pointer; }
 
 /* On a navy plane the primary turns light green with navy text, and the
    outline turns cream. */
+/* Record a payment is always the brand mint, in light and dark, on any
+   surface (the owner's decision, 19 Dec). */
+.btn.btn-record, .app-header .btn.btn-record, .hero-card .btn.btn-record {
+  background-color: var(--color-mint); color: var(--color-on-mint); border-color: transparent;
+}
+.btn.btn-record:hover:not(:disabled) { background-color: color-mix(in srgb, var(--color-mint) 86%, #000); }
 .hero-card .btn-lime, .page-hero .btn-lime {
   background-color: var(--color-mint); color: var(--color-on-mint);
 }

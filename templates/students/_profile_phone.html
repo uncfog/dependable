@@ -39,7 +39,7 @@ Uses the StudentDetailView context: student, position, payments, pending_total.
         <p class="hero-sub">No current term is set.</p>
       {% endif %}
       {% if can_record_payments %}
-        <a href="{% url 'payments:record' %}?student={{ student.pk }}" class="btn btn-full mt-4 bg-mint text-on-mint hover:bg-mint" data-noprint>Record Payment</a>
+        <a href="{% url 'payments:record' %}?student={{ student.pk }}" class="btn btn-record btn-full mt-4" data-noprint>Record Payment</a>
       {% endif %}
     </div>
   </section>

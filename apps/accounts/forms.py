@@ -57,10 +57,7 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
         self.fields["first_name"].label = "First name"
         self.fields["last_name"].label = "Surname"
         self.fields["job_title"].label = "Job title"
-        self.fields["job_title"].help_text = (
-            "What you do here, in your school's own words. It appears beside "
-            "your name and never affects what you can see."
-        )
+        self.fields["job_title"].help_text = ""
         # A blank display name leaves the shell falling back to the username,
         # which is derived from an email address and reads like one.
         self.fields["first_name"].required = True
@@ -88,12 +85,12 @@ class EmailChangeForm(StyledFormMixin, forms.Form):
 
     email = forms.EmailField(
         label="New email address",
-        help_text="You can sign in with it, and password-reset emails are sent to it.",
+
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
     current_password = forms.CharField(
         label="Current password",
-        help_text="To confirm it is you.",
+
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
 
@@ -127,7 +124,14 @@ class AccountPasswordForm(StyledFormMixin, PasswordChangeForm):
 
     The old password, then the new one twice, checked against
     AUTH_PASSWORD_VALIDATORS -- the same policy signup and the reset flow apply.
+    The rules show only when one is broken, as the error (the owner's review,
+    19 Dec): no list of them under the field.
     """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.help_text = ""
 
 class StaffAccountForm(StyledFormMixin, forms.Form):
     """Create a login for somebody who works at this school.

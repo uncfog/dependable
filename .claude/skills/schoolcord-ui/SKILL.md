@@ -43,12 +43,12 @@ This repo is server-rendered Django with Tailwind CSS v4. There is no React, no 
 
 ## 3. Shell
 
-- **Phone header** (below `lg`, in `templates/base.html`): a 64px white bar holding, in order, the back arrow (`{% block header_back %}`, linking to `{% block back_href %}` which defaults to `home_href`), the title, the bell, and a single sun/moon button (the theme switch shows only the theme you would switch to). There is no side menu or drawer on a phone (the owner's decision): the bottom bar's Me leads to All services, which lists every sidebar page. From `lg` up the header is the navy band beside the sidebar.
+- **Phone header** (below `lg`, in `templates/base.html`): a 64px white bar holding, in order, the back arrow (`{% block header_back %}`, linking to `{% block back_href %}` which defaults to `home_href`), the title, the bell, and a single sun/moon button (the theme switch shows only the theme you would switch to). There is no side menu or drawer on a phone (the owner's decision): the bottom bar's Me leads to the Menu, which lists every sidebar page. From `lg` up the header is the navy band beside the sidebar.
 - **Home screens** override `header_back` with nothing and `header_greeting` with `core/_greeting.html`, add `has-greeting` to `shell_class`, and set `title_class` to `max-lg:sr-only`.
 - **Bottom bar** (`templates/partials/_bottom_nav.html`, `lg:hidden`): docked to the bottom edge, full width and solid like a native tab bar (the owner's decision: nothing may show around or below it), with safe-area padding. The phone header is sticky with `z-index: 30` so content always scrolls under it, never over it. The current item is a filled `accent` pill. Entries come from `navigation.BOTTOM_NAV` through `bottom_nav_for(role, sections, path)`:
   - Owner, principal, bursar: Home, Students, Fees (Fees by class, `reports:by_class`, riding on the Reports entry; the `FEES` sentinel), Reports, Me. Fee structures is on Me, with no buttons across its top (the owner's decision, 18 Dec).
   - Platform owner: Home, Schools, Users, Students, Me.
-  - Me (`core:me`) is the `ME` sentinel. Every role gets it, and it is lit on `core:me` and `core:services`. Short labels live in `BOTTOM_LABELS`.
+  - Me (`core:me`) is the `ME` sentinel. Every role gets it, and it is lit on `core:me` and `core:services` (the Menu). Short labels live in `BOTTOM_LABELS`.
   - There is no "+" in the bar. Record Payment is the action on the home hero card.
 - `.form-cta` pages (`no-bottom-nav` in `shell_class`) hide the bar and pin a full-width `btn-full` pill button at the bottom.
 
@@ -73,7 +73,11 @@ The platform owner gets the greeting and the restyled cards, but no hero card.
   - Step 2 is rendered by the server: what will be saved, any duplicate, then "Yes, it's in the bank. Record it" (cash: "Yes, I received it") or "Save for checking later".
   - The rules are in `apps/payments/record.py`; the script only previews them.
 - **Fees by class** (`reports:by_class`): a `.page-hero`, a `.pill-tabs` sort (lowest first, or class order) and `.list-card` rows with a `.bar-track`. Tone is paid from 80%, partial from 65%, overdue below that. Figures come from `reporting.collection_by_class`, which shares its grouping with the collections report.
-- **Me** (`core:me`) and **All services** (`core:services`), in `apps/core/account_views.py`, are built from the resolved sidebar only.
+- **Me** (`core:me`) and the **Menu** (`core:services`, once "All services"), in `apps/core/account_views.py`, are built from the resolved sidebar only.
+  - Me's School group: School settings (name, logo, contacts), School account, Campuses only when there are two or more, Session, terms & fees (a bursar gets Fee structures instead), Staff & roles. Account: Account settings (with the plan), Two-step sign-in.
+  - The Menu groups pages by purpose (`MENU_GROUPS`): Money, People, School, Reports, Parents, Settings; any other sidebar page follows under its sidebar section. No Dashboard tile, no page twice.
+- **Record a payment is always mint** (`.btn-record`): every link to `payments:record` uses it, in light and dark, on white or navy. Don't give it `btn-primary`.
+- **School settings** is one column: details, logo, Save, and "Add a campus". Bank details live only on School account (a bank dropdown). **Staff** shows name, role, status and one Invite staff button; job title and campus are on each person's page.
 - **Reusable pieces:** `.list-card` + `.list-row` (with `.row-title` and `.row-meta`), `.method-row`, `.tile-icon`, `.section-label`, `.pill-btn`, `.pill-tabs` / `.pill-tab[aria-current]`, `.page-hero`, `.profile-head`, `.note-banner`, `.filter-chip`, `.seg`, `.money-field`, `.btn-full`.
 - **Older patterns that still apply:** `.card`, `.btn` / `.btn-primary` / `.btn-secondary` / `.btn-ghost`, `.field-label` / `.field-input` / `.field-error`, `.status-pill`, `.table-cards` (tables become cards below `sm`), `data-filter-sheet` for phone filter panels, and `datepicker.js` for dates.
 - **Create sheet** (a bottom sheet with a segmented control): show only the records the account may create. Today that is Record a payment. Add a segment only when its flow exists.
@@ -111,9 +115,9 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
   - No status chips (All / Pending check / Voided) and no Family payment links on this page — the owner's decision.
   - Download (`payments:ledger_pdf`) builds the ledger from the same filtered list.
 - **Reports:**
-  - The top of the page shows Collected / Outstanding, Collected by month, How parents paid, and the downloads. Their figures come from `Report.extras`.
+  - The top of the page is a written **Briefing** (`reporting._briefing`: today's payments, the term so far, the class furthest behind, what waits to be checked), then Collected / Outstanding, Collected by month, How parents paid, and the downloads. Their figures come from `Report.extras`. No Fee collection by class row (Fees by class is in the bar).
   - The full report sits in a `<details>` below: open at a desk, folded on a phone.
-  - The PDFs: `reports:pdf`, `debtors_pdf`, `ledger_pdf` and `classes_pdf`, all built with `pdf.render(Report)`. The filename uses the report key.
+  - The PDFs offered: `reports:pdf` and `ledger_pdf`, built with `pdf.render(Report)` (`debtors_pdf` and `classes_pdf` still exist by URL). The filename uses the report key.
 - **Notifications are on for everyone, with no settings page** (the owner's decision):
   - A new notice drops down as a banner from the top of the app (`liveBanner` in `js/ui.js`, `.live-banner` in app.css). Tap it to open, × or swipe up to dismiss, or leave it and it goes after 6 s. It needs no permission. It is found by the 10-second `notifications:live` poll or by a service-worker nudge.
   - Phone tray push: `js/push.js` loads on every signed-in page when VAPID keys are set (`<meta name="schoolcord-push">`).
@@ -126,7 +130,7 @@ Phones follow the canvas's screen-to-screen flow; desktop keeps the full tables.
 
 ## 6. What exists and what does not
 
-**Built** (link where the role gets them): Parent app (module `parents`, on by default, listed to parents once the bank account is verified: the parents' own screens at `/parents/` in `templates/parents/`, one phone-width column with no staff shell, from the "SCHOOLCORD Parent App" canvas; the school's side at `parent_app:index` (share links, WhatsApp, `parent_app:poster`) and `parent_app:pay_codes`; see docs/TECHNICAL.md), Students, Payments, Record a payment, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, All services. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
+**Built** (link where the role gets them): Parent app (module `parents`, on by default, listed to parents once the bank account is verified: the parents' own screens at `/parents/` in `templates/parents/`, one phone-width column with no staff shell, from the "SCHOOLCORD Parent App" canvas; the school's side at `parent_app:index` (share links, WhatsApp, `parent_app:poster`) and `parent_app:pay_codes`; see docs/TECHNICAL.md), Students, Payments, Record a payment, Pending receipts, Daily payments, Family payments, Fees by class, Fee structures, Terms, Classes, Subjects, Staff, Families, Reports, Branches, School settings, Account settings, School account (where parents pay), Two-step sign-in, Notifications (the bell, the list and its settings), Fee reminders (`messaging:fee_reminder`, messaging module), Me, Menu. Admissions (module `admissions`) and Parent messaging (module `messaging`) are off by default.
 
 **Drawn in the canvas but not built.** Leave these out, or show them as "soon" with no link and no made-up numbers:
 - Bank-alert confirmation and matching. This needs automatic reconciliation and payments flowing through SchoolCord; the owner dropped it for now.
@@ -177,8 +181,8 @@ Keep the sidebar (navy, with a mint active row) and the current content width. T
 
 1. `npm run build:css` and `npm run check:contrast`.
 2. `DB_ENGINE=sqlite python manage.py test apps.core apps.payments apps.reports`, plus the app you touched. Use Python 3.11 (`runtime.txt`); 3.13 cannot build `http-ece`. The parallel runner hides tracebacks, so run serially to see a failure. CI runs `coverage run --source=apps --omit='*/migrations/*,*/tests*' manage.py test apps` and requires 90%.
-3. `python manage.py test e2e` (Playwright). It checks `.bottom-nav`, that Me leads to All services, the header colours, the font and page overflow at 375px.
-4. Look at it. Run `DB_ENGINE=sqlite python manage.py runserver`, then check the home screens, the hub, Fees by class, Me, All services and the screens you changed at 390×844 and 1280×800, in light and dark. Take screenshots and compare them with the canvas artboards.
+3. `python manage.py test e2e` (Playwright). It checks `.bottom-nav`, that Me leads to the Menu, the header colours, the font and page overflow at 375px.
+4. Look at it. Run `DB_ENGINE=sqlite python manage.py runserver`, then check the home screens, the hub, Fees by class, Me, the Menu and the screens you changed at 390×844 and 1280×800, in light and dark. Take screenshots and compare them with the canvas artboards.
 5. A new signed-in URL prefix goes into `seo.PRIVATE_PATHS`, or `tests_seo` fails.
 6. Report what changed, include the screenshots, and say what you did not check.
 

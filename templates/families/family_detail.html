@@ -11,7 +11,7 @@
 
 {% block page_actions %}
   {% if "record_payments" in capabilities %}
-    <a href="{% url 'payments:record' %}?family={{ family.pk }}" class="btn btn-primary text-sm max-lg:hidden">Record family payment</a>
+    <a href="{% url 'payments:record' %}?family={{ family.pk }}" class="btn btn-record text-sm max-lg:hidden">Record family payment</a>
   {% endif %}
   {% if "manage_families" in capabilities %}
     <a href="{% url 'families:update' family.pk %}" class="btn btn-secondary text-sm max-lg:hidden">Edit</a>

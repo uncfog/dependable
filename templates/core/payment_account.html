@@ -32,15 +32,7 @@ Saved as typed; nothing looks the account up.
     <input type="hidden" name="next" value="{{ next_url }}">
     {% if welcome %}<input type="hidden" name="welcome" value="1">{% endif %}
 
-    <div role="radiogroup" aria-labelledby="bank-label">
-      <p id="bank-label" class="field-label">{{ form.bank_choice.label }}</p>
-      <div class="choice-row choice-grid-3">
-        {% for radio in form.bank_choice %}
-          <label class="choice-chip">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
-        {% endfor %}
-      </div>
-      {% for error in form.bank_choice.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-    </div>
+    {% include "partials/_field.html" with field=form.bank_choice %}
 
     <div data-other-bank>
       {% include "partials/_field.html" with field=form.other_bank %}
@@ -51,10 +43,6 @@ Saved as typed; nothing looks the account up.
     </div>
     {% include "partials/_field.html" with field=form.bank_account_name %}
 
-    <p class="text-xs leading-relaxed text-ink-600">
-      Use the school&rsquo;s own account, not a personal one, so parents see the
-      school&rsquo;s name when they transfer. You can change it later in Me &rsaquo; School account.
-    </p>
 
     <div class="form-cta">
       <button type="submit" class="btn btn-primary btn-full">Save account</button>

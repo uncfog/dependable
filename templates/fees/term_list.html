@@ -2,7 +2,7 @@
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ terms|length }} term{{ terms|length|pluralize }} — the current one drives every balance
+    Set each term, then what each class pays in it
   </p>
 {% endblock %}
 
@@ -29,7 +29,7 @@
               <th scope="col" class="px-5 py-2.5 font-semibold">Campus</th>
               <th scope="col" class="px-5 py-2.5 font-semibold">Year</th>
               <th scope="col" class="px-5 py-2.5 font-semibold">Fees due by</th>
-              <th scope="col" class="px-5 py-2.5 font-semibold">Structures</th>
+              <th scope="col" class="px-5 py-2.5 font-semibold">Fees</th>
               <th scope="col" class="px-5 py-2.5 font-semibold">Status</th>
               {% if "manage_fees" in capabilities %}
                 <th scope="col" class="px-5 py-2.5 text-right font-semibold">Actions</th>
@@ -46,7 +46,12 @@
                   {% if term.due_date %}{{ term.due_date }}
                   {% else %}<span class="text-ink-400">Not set</span>{% endif %}
                 </td>
-                <td class="numeric px-5 py-3 text-ink-700">{{ term.structure_count }}</td>
+                <td class="px-5 py-3">
+                  {% url 'fees:structure_list' as fees_url %}
+                  {% if fees_url in nav_hrefs %}
+                    <a class="font-medium text-brand-700 hover:underline" href="{{ fees_url }}?term={{ term.pk }}">{% if term.structure_count %}{{ term.structure_count }} set &middot; View{% else %}Set fees{% endif %}</a>
+                  {% else %}<span class="numeric text-ink-700">{{ term.structure_count }}</span>{% endif %}
+                </td>
                 <td class="px-5 py-3">
                   {% if term.is_current %}
                     <span class="status-pill status-paid">Current</span>

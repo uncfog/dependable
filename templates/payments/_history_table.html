@@ -70,7 +70,7 @@ Expects: payments (a list), and optionally can_record.
     </p>
     {% if can_record %}
       <a href="{% url 'payments:record' %}?student={{ student.pk }}"
-         class="btn btn-secondary mt-5 text-sm">Record a payment</a>
+         class="btn btn-record mt-5 text-sm">Record a payment</a>
     {% endif %}
   </div>
 {% endif %}

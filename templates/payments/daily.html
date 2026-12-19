@@ -17,7 +17,7 @@ See payments.views.DailyPaymentsView.
 {% block page_actions %}
   <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm">All payments</a>
   {% if can_record %}
-    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>
+    <a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 

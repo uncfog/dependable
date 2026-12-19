@@ -118,6 +118,22 @@ class MeAndServicesTests(PaymentsTestCase):
         self.assertIn(reverse("reports:by_class"), hrefs)
         self.assertNotIn(reverse("core:school_settings"), hrefs)
 
+    def test_the_menu_is_grouped_by_what_it_is_for(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("core:services"))
+
+        self.assertEqual(response.context["page_title"], "Menu")
+        groups = {g["name"]: [t["href"] for t in g["tiles"]] for g in response.context["groups"]}
+        names = list(groups)
+        self.assertEqual(names[:4], ["Money", "People", "School", "Reports"])
+        self.assertIn(reverse("payments:record"), groups["Money"])
+        self.assertIn(reverse("students:student_list"), groups["People"])
+        self.assertIn(reverse("fees:term_list"), groups["School"])
+        self.assertIn(reverse("accounts:settings"), groups["Settings"])
+        every = [href for hrefs in groups.values() for href in hrefs]
+        self.assertEqual(len(every), len(set(every)), "no page twice")
+        self.assertNotIn("Overview", names)
+
     def test_both_need_a_signed_in_account(self):
         for name in ("core:me", "core:services"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 302)

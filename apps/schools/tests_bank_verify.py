@@ -197,10 +197,10 @@ class FormCheckTests(SchoolTestCase):
             bank_name="Wema", bank_account_number="0123456789",
             bank_account_name="GRACE HERITAGE ACADEMY", bank_verified_at=timezone.now())
         self.school.refresh_from_db()
-        data = {"name": self.school.name, "bank_name": "Wema", "bank_account_number": "0987654321",
-                "bank_account_name": "GRACE HERITAGE ACADEMY"}
+        # Bank details are changed on School account only now.
         with unavailable():
-            form = SchoolProfileForm(data=data, instance=self.school, can_manage_logo=False)
+            form = self.payment_form(bank_account_number="0987654321",
+                                     bank_account_name="GRACE HERITAGE ACADEMY")
             self.assertTrue(form.is_valid(), form.errors)
             form.save()
         self.school.refresh_from_db()

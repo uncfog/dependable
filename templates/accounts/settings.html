@@ -1,10 +1,5 @@
 {% extends "base.html" %}
 
-{% block page_subtitle %}
-  <p class="truncate text-sm text-ink-600">
-    How you are named here, and how you sign in
-  </p>
-{% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-5">
@@ -12,10 +7,7 @@
     <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm
                 text-overdue-strong" role="alert">
       <p class="font-semibold">You are signed in with a temporary password.</p>
-      <p class="mt-0.5">
-        Choose your own below to carry on. If the email address on your account
-        is not yours, correct it here too.
-      </p>
+      <p class="mt-0.5">Choose your own below to carry on.</p>
     </div>
   {% endif %}
 
@@ -36,12 +28,7 @@
 
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">You</h2>
-      <p class="field-hint mt-0.5">
-        Your name appears in the sidebar, on the staff list, and on any report
-        you generate. Your role is
-        <span class="font-medium text-ink-900">{{ current_role_label }}</span>,
-        which only whoever manages staff can change.
-      </p>
+      <p class="field-hint mt-0.5">{{ current_role_label }}</p>
     </div>
 
     {% if profile_form.non_field_errors %}
@@ -74,9 +61,6 @@
 
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">Password</h2>
-      <p class="field-hint mt-0.5">
-        You will stay signed in on this device afterwards.
-      </p>
     </div>
 
     {% if password_form.non_field_errors %}
@@ -103,11 +87,7 @@
 
     <div class="border-b border-ink-200 px-5 py-4">
       <h2 class="text-sm font-semibold text-ink-900">Email address</h2>
-      <p class="field-hint mt-0.5">
-        Currently <span class="font-medium text-ink-900">{{ user.email|default:"not set" }}</span>.
-        You sign in with your email address or your username,
-        <span class="font-medium text-ink-900">{{ user.username }}</span>.
-      </p>
+      <p class="field-hint mt-0.5">{{ user.email|default:"Not set" }}</p>
     </div>
 
     {% if email_form.non_field_errors %}
@@ -134,7 +114,7 @@
   <section class="card overflow-hidden" aria-labelledby="help-heading" id="help">
     <div class="px-5 py-4">
       <h2 id="help-heading" class="text-sm font-semibold text-ink-900">Help and support</h2>
-      <p class="field-hint mt-0.5">Always open. Pick whichever suits you.</p>
+      <p class="field-hint mt-0.5">Always open.</p>
     </div>
     <ul class="border-t border-ink-200">
       {% if support.chat_url %}
@@ -187,9 +167,11 @@
             {% if plan.price %}{{ plan.price }}{% if plan.per_term %} per term{% endif %} &middot; {% endif %}{{ plan.status }}
           </p>
         </div>
-        <a href="{% url 'billing:checkout' %}" class="btn btn-lime text-sm">
-          {% if plan.open_order %}See your transfer{% else %}Subscribe or change plan{% endif %}
-        </a>
+        {% if not plan.founding %}
+          <a href="{% url 'billing:checkout' %}" class="btn btn-lime text-sm">
+            {% if plan.open_order %}See your transfer{% else %}Change plan{% endif %}
+          </a>
+        {% endif %}
       </div>
 
       {% if plan.max_students %}
@@ -239,8 +221,7 @@
         </form>
       {% else %}
         <p class="mt-1 text-sm text-ink-700">
-          You own {{ ownership.school.name }}. To hand it to someone else, we email them a
-          link; when they accept, they become the owner and your account changes as you choose.
+          You own {{ ownership.school.name }}.
         </p>
         <a href="{% url 'accounts:ownership_start' %}" class="btn btn-secondary btn-sm mt-3">Transfer ownership</a>
       {% endif %}
@@ -272,9 +253,7 @@
         </form>
       {% else %}
         <p class="mt-1 text-sm text-ink-700">
-          Leaving, or changing jobs? Hand your role as {{ user.get_role_display }} to your
-          successor by email. The school owner approves it first; when your successor accepts,
-          they take over and your account is switched off.
+          Leaving? Hand your role to the person taking over.
         </p>
         <a href="{% url 'accounts:handover_start' %}" class="btn btn-secondary btn-sm mt-3">Hand over my role</a>
       {% endif %}

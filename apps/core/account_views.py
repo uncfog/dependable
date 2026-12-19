@@ -1,4 +1,4 @@
-"""Me and All services: the two phone pages the bottom bar's last item opens.
+"""Me and the Menu: the two phone pages the bottom bar's last item opens.
 
 Neither page decides anything about access itself. Both are built from the
 sidebar that :func:`apps.core.navigation.nav_for` already resolved for this
@@ -123,19 +123,27 @@ class MeView(LoginRequiredMixin, TemplateView):
             )
             bank_row = _extra("School account", "core:payment_account", "bank", sub)
 
+        many_campuses = False
+        if school is not None:
+            from apps.schools.models import Branch
+
+            many_campuses = Branch.all_objects.filter(school=school).count() > 1
+
         groups = [
             (
                 "School",
                 [
-                    _from_sidebar(allowed, "core:school_settings",
-                                  "Name, logo and office contacts"),
+                    _from_sidebar(allowed, "core:school_settings", "Name, logo and contacts"),
                     bank_row,
-                    _from_sidebar(allowed, "schools:branch_list", "Campuses"),
-                    _from_sidebar(allowed, "fees:term_list", "Sessions and terms",
-                                  label="Session & terms"),
-                    _from_sidebar(allowed, "fees:structure_list",
-                                  "What each class pays each term"),
-                    _from_sidebar(allowed, "staff:list", "Who can sign in, and as what",
+                    # Campuses only once a school runs more than one; a
+                    # single-campus school adds one from School settings.
+                    _from_sidebar(allowed, "schools:branch_list", "Your campuses")
+                    if many_campuses else None,
+                    _from_sidebar(allowed, "fees:term_list", "Set the session, terms and fees",
+                                  label="Session, terms & fees")
+                    # A bursar has no Terms page; give them the fees themselves.
+                    or _from_sidebar(allowed, "fees:structure_list", "What each class pays"),
+                    _from_sidebar(allowed, "staff:list", "Invite and manage staff",
                                   label="Staff & roles"),
                 ],
             ),
@@ -143,7 +151,7 @@ class MeView(LoginRequiredMixin, TemplateView):
                 "Account",
                 [
                     _from_sidebar(allowed, "accounts:settings",
-                                  "Name, email and password"),
+                                  "Name, email, password and plan"),
                     _extra("Two-step sign-in", "accounts:mfa_setup", "shield",
                            "A code from your phone at sign-in"),
                     _from_sidebar(allowed, "core:platform_billing", "Plans and prices"),
@@ -152,7 +160,7 @@ class MeView(LoginRequiredMixin, TemplateView):
             (
                 "More",
                 [
-                    _extra("All services", "core:services", "apps",
+                    _extra("Menu", "core:services", "apps",
                            "Everything you can open, in one place"),
                 ],
             ),
@@ -170,8 +178,32 @@ class MeView(LoginRequiredMixin, TemplateView):
         return context
 
 
+#: The Menu's groups, in order, and which sidebar pages go in each (the owner's
+#: review, 19 Dec). A page the sidebar offers that is not named here keeps its
+#: sidebar section (Platform, Admissions, Communication) after these, so nothing
+#: the account may open goes missing. Dashboard and the separate Terms row are
+#: left out: Home is in the bar, and terms are set with the fees.
+MENU_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Money", ("payments:record", "payments:index", "payments:shared_list",
+               "reports:by_class", "fees:structure_list")),
+    ("People", ("students:student_list", "families:list", "onboarding:index",
+                "staff:list")),
+    ("School", ("academics:class_list", "academics:subject_list",
+                "fees:term_list", "schools:branch_list")),
+    ("Reports", ("reports:index",)),
+    ("Parents", ("parent_app:index",)),
+    ("Settings", ("core:school_settings", "core:payment_account",
+                  "accounts:settings")),
+)
+MENU_LEAVE_OUT = ("Dashboard",)
+MENU_LABELS = {
+    "fees:term_list": "Session, terms & fees",
+    "schools:branch_list": "Campuses",
+}
+
+
 class ServicesView(LoginRequiredMixin, TemplateView):
-    """Every page this account may open, as a grid: the sidebar, drawn as tiles."""
+    """The Menu: every page this account may open, grouped by what it is for."""
 
     template_name = "core/services.html"
 
@@ -179,21 +211,71 @@ class ServicesView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         sections = _sidebar(self.request)
         allowed = _available_by_href(sections)
-        groups = []
+
+        def tile(item):
+            return {
+                "label": item.label,
+                "href": item.href,
+                "icon_paths": item.icon_paths,
+                "available": item.available,
+            }
+
+        def key(item):
+            # Pages not built yet all have href "#": tell them apart by label.
+            return item.href if item.available else f"#{item.label}"
+
+        # Every sidebar page, by href, plus the pages the sidebar has no row for.
+        by_name: dict[str, dict] = {}
         for section in sections:
-            tiles = [
-                {
-                    "label": item.label,
-                    "href": item.href,
-                    "icon_paths": item.icon_paths,
-                    "available": item.available,
-                }
-                for item in section.items
-            ]
-            if section.label == "Finance":
-                extras = [record_hub_tile(self.request), class_collection_tile(allowed)]
-                tiles = [tile for tile in extras if tile] + tiles
-            groups.append({"name": section.label or "Overview", "tiles": tiles})
+            for item in section.items:
+                if item.label not in MENU_LEAVE_OUT:
+                    by_name.setdefault(key(item), tile(item))
+        extras = {
+            "payments:record": record_hub_tile(self.request),
+            "reports:by_class": class_collection_tile(allowed),
+        }
+        school = getattr(self.request.user, "school", None)
+        if school is not None and _href("core:school_settings") in allowed:
+            extras["core:payment_account"] = _extra(
+                "School account", "core:payment_account", "bank")
+
+        many_campuses = False
+        if school is not None:
+            from apps.schools.models import Branch
+
+            many_campuses = Branch.all_objects.filter(school=school).count() > 1
+
+        used: set[str] = set()
+        groups = []
+        for name, url_names in MENU_GROUPS:
+            tiles = []
+            for url_name in url_names:
+                if url_name == "schools:branch_list" and school is not None and not many_campuses:
+                    used.add(_href(url_name) or "")
+                    continue
+                href = _href(url_name)
+                found = extras.get(url_name) or (by_name.get(href) if href else None)
+                if not found or href in used:
+                    continue
+                used.add(href)
+                found = dict(found)
+                if url_name in MENU_LABELS:
+                    found["label"] = MENU_LABELS[url_name]
+                tiles.append(found)
+            if tiles:
+                groups.append({"name": name, "tiles": tiles})
+
+        # Anything else the sidebar offers, under its own section's name.
+        for section in sections:
+            rest = []
+            for item in section.items:
+                if item.label in MENU_LEAVE_OUT or key(item) in used:
+                    continue
+                used.add(key(item))
+                rest.append(by_name[key(item)])
+            if rest:
+                groups.append({"name": section.label or "More", "tiles": rest})
+
         context["groups"] = groups
-        context["page_title"] = "All services"
+        context["page_title"] = "Menu"
         return context

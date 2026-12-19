@@ -33,7 +33,7 @@ history, can_record_payments.
         {% if summary.unallocated %}<br>{{ summary.unallocated|naira }} received, not yet shared between children{% endif %}
       </p>
       {% if can_record_payments and summary.children %}
-        <a href="{% url 'payments:record' %}?family={{ family.pk }}" class="btn btn-full mt-4 bg-mint text-on-mint hover:bg-mint">Record family payment</a>
+        <a href="{% url 'payments:record' %}?family={{ family.pk }}" class="btn btn-record btn-full mt-4">Record family payment</a>
       {% endif %}
     </div>
   </section>

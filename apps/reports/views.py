@@ -69,8 +69,6 @@ class ReportsIndexView(ReportAccessMixin, TemplateView):
              "href": reverse("reports:debtors_pdf") + query},
             {"title": "Payments ledger", "sub": "PDF · every payment",
              "href": reverse("reports:ledger_pdf") + query},
-            {"title": "Class-by-class report", "sub": "PDF",
-             "href": reverse("reports:classes_pdf") + query},
         ]
         context["page_title"] = "Reports"
         return context

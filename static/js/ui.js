@@ -1864,8 +1864,9 @@
       function bank() {
         var typed = form.querySelector('[name="bank_name"]');
         if (typed) return typed.value.trim();
-        var picked = form.querySelector('[name="bank_choice"]:checked');
-        if (!picked) return '';
+        var picked = form.querySelector('select[name="bank_choice"]') ||
+          form.querySelector('[name="bank_choice"]:checked');
+        if (!picked || !picked.value) return '';
         if (picked.value === 'Other') {
           var other = form.querySelector('[name="other_bank"]');
           return other ? other.value.trim() : '';

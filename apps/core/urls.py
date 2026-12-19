@@ -64,7 +64,7 @@ urlpatterns = [
     path("welcome/", views.OnboardingView.as_view(), name="onboarding"),
     # Where parents pay: sign-up's step 4, and the school account under Me after.
     path("welcome/bank/", views.PaymentAccountView.as_view(), name="payment_account"),
-    # The bottom bar's Me, and the All services grid it and the home screen open.
+    # The bottom bar's Me, and the Menu grid it and the home screen open.
     path("me/", account_views.MeView.as_view(), name="me"),
     path("services/", account_views.ServicesView.as_view(), name="services"),
     # The school's own profile -- name, logo, office contacts. What the

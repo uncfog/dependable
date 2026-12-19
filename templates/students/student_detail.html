@@ -190,7 +190,7 @@
           {% endif %}
           {% if "record_payments" in capabilities %}
             <a href="{% url 'payments:record' %}?student={{ student.pk }}"
-               class="btn btn-secondary text-xs">Record payment</a>
+               class="btn btn-record text-xs">Record payment</a>
           {% endif %}
         </div>
       </div>
@@ -295,7 +295,7 @@
           </div>
           {% if "record_payments" in capabilities %}
             <a href="{% url 'payments:record' %}?student={{ student.pk }}"
-               class="btn btn-primary mt-4 w-full text-sm">Record a payment</a>
+               class="btn btn-record mt-4 w-full text-sm">Record a payment</a>
           {% endif %}
         </div>
 
@@ -315,7 +315,7 @@
           </p>
           {% if "record_payments" in capabilities %}
             <a href="{% url 'payments:record' %}?student={{ student.pk }}"
-               class="btn btn-primary mt-4 w-full text-sm">Record a payment</a>
+               class="btn btn-record mt-4 w-full text-sm">Record a payment</a>
           {% endif %}
         </div>
 

@@ -18,7 +18,7 @@ parent's receipt then shows) and Details. Nothing here counts toward a balance.
 {% block page_actions %}
   <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm">All payments</a>
   {% if can_record %}
-    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>
+    <a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 
@@ -113,7 +113,7 @@ parent's receipt then shows) and Details. Nothing here counts toward a balance.
         When a parent reports a transfer, or someone saves a payment for checking later, it waits here until it is found in the bank.
       </p>
       <div class="mt-5 flex flex-wrap justify-center gap-2">
-        {% if can_record %}<a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>{% endif %}
+        {% if can_record %}<a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>{% endif %}
         <a href="{% url 'payments:index' %}" class="btn btn-secondary text-sm">All payments</a>
       </div>
     </div>

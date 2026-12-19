@@ -134,7 +134,7 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/finance/",
     "/welcome/",
     "/settings/",
-    # The signed-in phone pages: the account's own, and All services.
+    # The signed-in phone pages: the account's own, and the Menu.
     "/me/",
     "/services/",
     "/academics/",

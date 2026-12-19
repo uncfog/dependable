@@ -187,7 +187,7 @@ class OwnerCreatesStaffTests(StaffProvisioningTestCase):
         self.client.post(CREATE_URL, form_data(branch=self.branch.id))
         response = self.client.get(LIST_URL)
         self.assertContains(response, "Chidinma Eze")
-        self.assertContains(response, "Finance Officer")
+        # The job title lives on the person's own page, not the list.
 
     def test_the_invite_can_be_sent_again(self):
         self.client.post(CREATE_URL, form_data(branch=self.branch.id))

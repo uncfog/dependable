@@ -39,7 +39,7 @@ switched payments off, or a role that cannot record, never sees it.
           Check {{ receipts_waiting }} receipt{{ receipts_waiting|pluralize }}
         </a>
       {% endif %}
-      <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">
+      <a href="{% url 'payments:record' %}" class="btn btn-record text-sm">
         Record a payment
       </a>
     </div>

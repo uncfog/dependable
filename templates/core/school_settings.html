@@ -1,206 +1,58 @@
 {% extends "base.html" %}
 
-{% block page_subtitle %}
-  <p class="truncate text-sm text-ink-600">
-    How your school appears to staff, to parents, and on receipts
-  </p>
-{% endblock %}
-
-{% block page_actions %}
-  {% if not setup.is_complete %}
-    <a href="{{ setup.url }}" class="btn btn-ghost text-sm">
-      <span class="hidden sm:inline">Setup</span>
-      <span class="status-pill status-partial">
-        {{ setup.done_count }}/{{ setup.total }}
-      </span>
-    </a>
-  {% endif %}
-{% endblock %}
+{% comment %}
+School settings: the details and the logo, one column, one Save. Where parents
+pay lives on its own page (Me > School account), and the plan on Plans and
+billing, so neither is repeated here (the owner's review, 19 Dec).
+{% endcomment %}
 
 {% block content %}
-<form method="post" enctype="multipart/form-data"
-      class="mx-auto grid max-w-4xl gap-5 lg:grid-cols-3" data-bank-lookup="{% url 'core:bank_resolve' %}">
+<form method="post" enctype="multipart/form-data" class="mx-auto max-w-xl space-y-5">
   {% csrf_token %}
 
-  {% if not can_edit %}
-    <p class="card px-4 py-3 text-sm text-ink-600 lg:col-span-3">
-      You can see how the school is set up here. Only the school owner can
-      change its name, contact details or logo.
-    </p>
-  {% endif %}
-
   {% if form.non_field_errors %}
-    <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm
-                text-overdue-strong lg:col-span-3">
+    <div class="card border-overdue/30 bg-overdue-soft px-4 py-3 text-sm text-overdue-strong">
       {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
     </div>
   {% endif %}
 
-  <div class="space-y-5 lg:col-span-2">
-    <section class="card overflow-hidden">
-      <div class="border-b border-ink-200 px-5 py-3">
-        <h2 class="text-sm font-semibold text-ink-900">School details</h2>
-      </div>
-      {% if can_edit %}
-        <div class="grid gap-4 px-5 py-5">
-          {% include "partials/_field.html" with field=form.name %}
-          <div class="grid gap-4 sm:grid-cols-2">
-            {% include "partials/_field.html" with field=form.contact_email %}
-            {% include "partials/_field.html" with field=form.contact_phone %}
-          </div>
-          {% include "partials/_field.html" with field=form.town %}
-          <p class="section-label px-0 pt-2">Where parents pay</p>
-          <div class="grid gap-4 sm:grid-cols-3">
-            {% include "partials/_field.html" with field=form.bank_name %}
-            {% include "partials/_field.html" with field=form.bank_account_number %}
-            {% include "partials/_field.html" with field=form.bank_account_name %}
-          </div>
-        </div>
-      {% else %}
-        {% comment %}
-        Read-only: the values as text, not disabled inputs. A greyed-out box
-        still reads as "something to fill in"; plain text says "this is how it
-        is set".
-        {% endcomment %}
-        <dl class="grid gap-4 px-5 py-5 sm:grid-cols-2">
-          <div class="sm:col-span-2">
-            <dt class="text-xs font-semibold text-ink-500">School name</dt>
-            <dd class="mt-0.5 text-sm text-ink-900">{{ object.name }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-semibold text-ink-500">Contact email</dt>
-            <dd class="mt-0.5 break-all text-sm text-ink-900">{{ object.contact_email|default:"—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-semibold text-ink-500">Contact phone</dt>
-            <dd class="numeric mt-0.5 text-sm text-ink-900">{{ object.contact_phone|default:"—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-semibold text-ink-500">Town and state</dt>
-            <dd class="mt-0.5 text-sm text-ink-900">{{ object.town|default:"—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-semibold text-ink-500">Where parents pay</dt>
-            <dd class="mt-0.5 text-sm text-ink-900">{% if object.has_bank_account %}{{ object.bank_name }} &middot; <span class="numeric">{{ object.bank_account_number }}</span> &middot; {{ object.bank_account_name }}{% else %}—{% endif %}</dd>
-          </div>
-        </dl>
-      {% endif %}
-    </section>
-
-    {% comment %}
-    The logo, given a section of its own with the image in it rather than a bare
-    file input. This was the reported gap: people could not find where to add
-    one, because the control looked like a form field rather than like a place to
-    put a picture.
-
-    `id="logo"` so the prompt on the school dashboard can link straight to it.
-    {% endcomment %}
-    <section class="card overflow-hidden" id="logo">
-      <div class="border-b border-ink-200 px-5 py-3">
-        <h2 class="text-sm font-semibold text-ink-900">School logo</h2>
-        <p class="mt-0.5 text-xs text-ink-500">
-          Optional, and it is what parents see on the receipts you print.
-        </p>
-      </div>
-      <div class="px-5 py-5">
-        {% if can_edit %}
-          {% include "core/_logo_field.html" with school=object field=form.logo remove_field=form.remove_logo %}
-        {% else %}
-          <div class="flex items-center gap-3">
-            {% include "partials/_school_logo.html" with school=object size="size-12" %}
-            <p class="text-sm text-ink-600">
-              {% if object.logo %}This is the logo on your receipts.{% else %}No logo yet — your school's initial is shown instead.{% endif %}
-            </p>
-          </div>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-
-  {% comment %}
-  A live-ish preview, rendered from the saved logo. Not a JS file-preview: the
-  point is to show the two places this actually lands, and a school that has
-  never uploaded one needs to see that the fallback is deliberate rather than
-  broken.
-  {% endcomment %}
-  <div class="space-y-5">
-    <section class="card overflow-hidden lg:sticky lg:top-20">
-      <div class="border-b border-ink-200 px-5 py-3">
-        <h2 class="text-sm font-semibold text-ink-900">How it looks</h2>
-      </div>
-
-      <div class="border-b border-ink-200 px-5 py-4">
-        <p class="text-xs font-semibold text-ink-500">
-          In the sidebar
-        </p>
-        <div class="mt-2 flex items-center gap-2.5 rounded-md bg-panel px-3 py-2.5">
-          {% include "partials/_school_logo.html" with school=object size="size-8" tone="light" %}
-          <div class="min-w-0">
-            <div class="truncate text-sm font-semibold text-panel-fg">
-              {{ object.name }}
-            </div>
-            <div class="mt-0.5 truncate text-xs text-panel-muted">
-              All branches &middot; {{ object.get_plan_display }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="px-5 py-4">
-        <p class="text-xs font-semibold text-ink-500">
-          On a receipt
-        </p>
-        <div class="mt-2 flex items-center gap-3 rounded-md border border-ink-200
-                    px-3 py-3">
-          {% include "partials/_school_logo.html" with school=object size="size-10" %}
-          <div class="min-w-0">
-            <div class="truncate text-sm font-semibold text-brand-900">
-              {{ object.name }}
-            </div>
-            <div class="text-xs text-ink-500">Payment receipt</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="border-t border-ink-200 px-5 py-4">
-        {% if can_edit %}
-          <button type="submit" class="btn btn-primary w-full text-sm">
-            Save changes
-          </button>
-          <p class="mt-2 text-center text-xs text-ink-500">
-            Saves the details{% if can_manage_logo %} and the logo{% endif %}
-            on the left.
-          </p>
-        {% else %}
-          <p class="text-center text-xs text-ink-500">
-            View only. The school owner changes these settings.
-          </p>
-        {% endif %}
-      </div>
-    </section>
-
+  <section class="card p-5" aria-labelledby="details-heading">
+    <h2 id="details-heading" class="card-heading">School details</h2>
+    {% if not can_edit %}<p class="field-hint -mt-1 mb-3"><span class="chip">View only</span> Only the school owner can change these.</p>{% endif %}
     {% if can_edit %}
-    <section class="card p-5">
-      <h2 class="text-sm font-semibold text-ink-900">Plan</h2>
-      <p class="mt-2 text-sm text-ink-600">
-        You are on the <strong class="text-ink-900">{{ object.get_plan_display }}</strong> plan.
-      </p>
-      <a href="{% url 'billing:checkout' %}" class="btn btn-ghost mt-3 w-full text-sm">
-        Change plan
-      </a>
-    </section>
+      <div class="grid gap-4">
+        {% include "partials/_field.html" with field=form.name %}
+        {% include "partials/_field.html" with field=form.contact_phone %}
+        {% include "partials/_field.html" with field=form.contact_email %}
+        {% include "partials/_field.html" with field=form.town %}
+      </div>
+    {% else %}
+      <dl class="grid gap-4">
+        <div><dt class="text-xs font-semibold text-ink-500">School name</dt><dd class="mt-0.5 text-sm text-ink-900">{{ object.name }}</dd></div>
+        <div><dt class="text-xs font-semibold text-ink-500">Office phone</dt><dd class="numeric mt-0.5 text-sm text-ink-900">{{ object.contact_phone|default:"—" }}</dd></div>
+        <div><dt class="text-xs font-semibold text-ink-500">Office email</dt><dd class="mt-0.5 break-all text-sm text-ink-900">{{ object.contact_email|default:"—" }}</dd></div>
+        <div><dt class="text-xs font-semibold text-ink-500">Town and state</dt><dd class="mt-0.5 text-sm text-ink-900">{{ object.town|default:"—" }}</dd></div>
+      </dl>
     {% endif %}
+  </section>
 
-    <section class="card p-5">
-      <h2 class="text-sm font-semibold text-ink-900">Who sees this</h2>
-      <ul class="mt-2 space-y-1.5 text-xs text-ink-600">
-        <li>Your staff, in the sidebar on every screen.</li>
-        <li>Parents, on receipts your bursar prints for them.</li>
-        <li>
-          Nobody at another school — your logo and details are yours alone.
-        </li>
-      </ul>
-    </section>
-  </div>
+  {# id="logo": the dashboard's "Add your school logo" links here. #}
+  <section class="card p-5" id="logo" aria-labelledby="logo-heading">
+    <h2 id="logo-heading" class="card-heading">School logo</h2>
+    {% if can_edit and can_manage_logo %}
+      {% include "core/_logo_field.html" with school=object field=form.logo remove_field=form.remove_logo %}
+    {% else %}
+      {% include "partials/_school_logo.html" with school=object size="size-12" %}
+      {% if can_edit %}<p class="field-hint mt-2">Only the school owner can change the logo.</p>{% endif %}
+    {% endif %}
+  </section>
+
+  {% if can_edit %}
+    <button type="submit" class="btn btn-primary btn-full">Save changes</button>
+    {% url 'schools:branch_create' as campus_url %}{% url 'schools:branch_list' as campuses_url %}
+    {% if campuses_url in nav_hrefs %}
+      <p class="text-center text-sm text-ink-600">Run more than one campus? <a class="auth-link" href="{{ campus_url }}">Add a campus</a></p>
+    {% endif %}
+  {% endif %}
 </form>
 {% endblock %}

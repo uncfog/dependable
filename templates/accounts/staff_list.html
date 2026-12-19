@@ -17,15 +17,11 @@ they recorded still carry their name.
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
     {{ staff|length }} {{ noun }}{{ staff|length|pluralize }}
-    {% if is_platform %}across every school{% else %}that can sign in{% endif %}
   </p>
 {% endblock %}
 
 {% block page_actions %}
   {% if "manage_staff" in capabilities %}
-    <a href="{% url 'staff:create' %}" class="btn btn-secondary text-sm">
-      One account
-    </a>
     <a href="{% url 'staff:bulk_create' %}" class="btn btn-primary text-sm">
       <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
            stroke="currentColor" aria-hidden="true">
@@ -47,11 +43,9 @@ they recorded still carry their name.
         <thead class="table-head">
           <tr>
             <th scope="col" class="px-5 py-2.5 font-semibold">Name</th>
-            <th scope="col" class="px-5 py-2.5 font-semibold">Job title</th>
             {% if is_platform %}
               <th scope="col" class="px-5 py-2.5 font-semibold">School</th>
             {% endif %}
-            <th scope="col" class="px-5 py-2.5 font-semibold">Campus</th>
             <th scope="col" class="px-5 py-2.5 font-semibold">Role</th>
             <th scope="col" class="px-5 py-2.5 font-semibold">Status</th>
             {% if "manage_staff" in capabilities or can_deactivate %}
@@ -76,10 +70,6 @@ they recorded still carry their name.
                   {{ person.email|default:person.username }}
                 </span>
               </td>
-              <td class="px-5 py-3 text-ink-700">
-                {% if person.job_title %}{{ person.job_title }}
-                {% else %}<span class="text-ink-400">&mdash;</span>{% endif %}
-              </td>
               {% if is_platform %}
                 <td class="px-5 py-3">
                   {% if person.school %}
@@ -89,11 +79,6 @@ they recorded still carry their name.
                   {% endif %}
                 </td>
               {% endif %}
-              <td class="px-5 py-3 text-ink-700">
-                {% if person.branch %}{{ person.branch.name }}
-                {% elif person.school %}<span class="text-ink-400">All campuses</span>
-                {% else %}<span class="text-ink-400">&mdash;</span>{% endif %}
-              </td>
               <td class="px-5 py-3 text-ink-700">{{ person.get_role_display }}</td>
               <td class="px-5 py-3">
                 {% if person.is_active %}
@@ -176,26 +161,4 @@ they recorded still carry their name.
     </div>
   </section>
 
-  {% comment %}
-  Staff are added by invitation rather than from a form here: the invite
-  command emails a reset link so a new account's password is never typed by
-  somebody else. See README, "Creating real accounts".
-  {% endcomment %}
-  {% if "manage_staff" in capabilities %}
-    <p class="mt-4 text-sm text-ink-600">
-      New accounts set their own password from the emailed link, so nobody else
-      ever knows it. Everyone changes their own name, email and password under
-      <a href="{% url 'accounts:settings' %}"
-         class="font-medium text-brand-700 hover:underline">Account settings</a>.
-    </p>
-  {% endif %}
-  {% if can_deactivate %}
-    <p class="mt-2 text-sm text-ink-600">
-      Deactivating an account stops it signing in and deletes nothing — the
-      payments it recorded and the messages it sent keep its name, and
-      reactivating restores access with the same password. One account is marked
-      <span class="chip">protected</span> and cannot be deactivated at all, so
-      the platform can never be locked out of itself.
-    </p>
-  {% endif %}
 {% endblock %}

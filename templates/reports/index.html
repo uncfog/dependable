@@ -22,31 +22,9 @@ report is a thing you open on purpose.
   </p>
 {% endblock %}
 
-{% block page_actions %}
-  <a href="{% url 'reports:pdf' %}{% if pdf_query %}?{{ pdf_query }}{% endif %}"
-     class="btn btn-primary text-sm">
-    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-         stroke="currentColor" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round"
-            d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21
-               18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-    </svg>
-    Download as PDF
-  </a>
-{% endblock %}
 
 {% block content %}
 <div class="space-y-5">
-  <a href="{% url 'reports:by_class' %}" class="method-row">
-    <span class="tile-icon">
-      <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 10h18M9 10v10"/></svg>
-    </span>
-    <span class="min-w-0 flex-1">
-      <span class="row-title">Fee collection by class</span>
-      <span class="row-meta">Each class's share collected, lowest first</span>
-    </span>
-    {% include "partials/_chevron.html" %}
-  </a>
 
   {% comment %}
   The scope picker, and only where there is a choice to make. A principal has one
@@ -81,6 +59,20 @@ report is a thing you open on purpose.
     </div>
   {% else %}
     {% with o=report.extras %}
+      {% if o.briefing %}
+        {# The report in a few sentences, as a bursar would say it. #}
+        <section class="card p-4 sm:p-5" aria-labelledby="briefing-heading">
+          <h2 id="briefing-heading" class="card-heading">Briefing</h2>
+          <ul class="mt-1 space-y-2">
+            {% for line in o.briefing %}
+              <li class="flex gap-2.5 text-[15px] leading-relaxed text-ink-900">
+                <span class="mt-2 size-1.5 shrink-0 rounded-full bg-ink-300" aria-hidden="true"></span>
+                <span>{{ line }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
       {# The redesign's summary: the two figures, money by month, and how parents paid. #}
       <div class="grid grid-cols-2 gap-3">
         <div class="card p-4">

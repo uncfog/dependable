@@ -41,9 +41,24 @@ class ReportPageTests(PaymentsTestCase):
         self.client.force_login(self.owner)
         response = self.client.get(self.url, {"branch": self.north.pk})
 
-        for name in ("reports:pdf", "reports:debtors_pdf", "reports:ledger_pdf",
-                     "reports:classes_pdf"):
+        for name in ("reports:pdf", "reports:debtors_pdf", "reports:ledger_pdf"):
             self.assertContains(response, reverse(name) + f"?branch={self.north.pk}")
+        # Fees by class lives under Fees now; Reports neither links to it nor
+        # offers its class-by-class download.
+        self.assertNotContains(response, reverse("reports:classes_pdf"))
+        self.assertNotContains(response, "Fee collection by class")
+
+    def test_the_briefing_says_it_in_sentences(self):
+        self.pay(self.ada, "20000")
+        self.pay(self.bola, "5000", status=PaymentStatus.PENDING)
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        lines = response.context["report"].extras["briefing"]
+        self.assertTrue(lines[0].startswith("Today, 1 payment came in"), lines)
+        self.assertTrue(any("still owed" in line for line in lines), lines)
+        self.assertTrue(any("furthest behind" in line for line in lines), lines)
+        self.assertTrue(any("1 payment (₦5,000) is waiting to be checked." == line for line in lines), lines)
+        self.assertContains(response, "Briefing")
 
 
 class ReportDownloadTests(PaymentsTestCase):

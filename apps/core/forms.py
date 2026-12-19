@@ -438,10 +438,8 @@ class SchoolProfileForm(BankCheckMixin, StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = School
-        fields = [
-            "name", "logo", "contact_email", "contact_phone", "town",
-            "bank_name", "bank_account_number", "bank_account_name",
-        ]
+        # Where parents pay has one home, Me > School account (PaymentAccountForm).
+        fields = ["name", "logo", "contact_email", "contact_phone", "town"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Bright Future Academy"}),
             "logo": forms.FileInput(
@@ -523,8 +521,8 @@ class PaymentAccountForm(BankCheckMixin, StyledFormMixin, forms.ModelForm):
 
     bank_choice = forms.ChoiceField(
         label="Bank",
-        choices=[(name, name) for name in COMMON_BANKS] + [(OTHER, OTHER)],
-        widget=forms.RadioSelect,
+        choices=[("", "Choose your bank")] + [(name, name) for name in COMMON_BANKS] + [(OTHER, OTHER)],
+        widget=forms.Select,
     )
     other_bank = forms.CharField(
         label="Bank name", max_length=60, required=False,

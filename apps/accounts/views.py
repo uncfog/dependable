@@ -80,6 +80,20 @@ def plan_summary(user) -> dict | None:
         # Start setup: the school pays to go live on the Go live screen, at its
         # founding price, not through the plans.
         return None
+    # A Founding School Cohort school pays its founding price per term, worked
+    # out on the Go live screen; the old plans don't apply to it.
+    from apps.founding.models import GoLive, GoLiveStatus
+
+    founding = GoLive.objects.filter(school=school, status=GoLiveStatus.LIVE).first()
+    if founding is not None and founding.term_price:
+        held = f" · price held for {founding.price_hold_terms} terms" if founding.price_hold_terms else ""
+        return {
+            "name": "Founding School Cohort",
+            "price": f"\u20a6{founding.term_price:,}",
+            "per_term": True,
+            "status": f"Tier {founding.tier}{held}" if founding.tier else "Live",
+            "founding": True,
+        }
     offer = offer_for(school.plan)
     students = Student.all_objects.filter(
         branch__school=school, status=StudentStatus.ACTIVE

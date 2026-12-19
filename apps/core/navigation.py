@@ -474,13 +474,13 @@ ME = "__me__"
 #: sidebar entry. Fee structures moved to Me.
 FEES = "__fees_by_class__"
 
-#: URL names that light up "Me" in the bar: the page itself and All services,
+#: URL names that light up "Me" in the bar: the page itself and the Menu,
 #: which is reached from it and from the home grid's More tile.
 ME_URL_NAMES = ("core:me", "core:services")
 
 #: What goes in the bar at the bottom of a phone screen, per role, in order: the
 #: screens that role opens every day, and Me last. Everything else is a tile in
-#: All services and a row in the sidebar.
+#: the Menu and a row in the sidebar.
 #:
 #: Record a payment is not in the bar: it is the one action on the home screen's
 #: hero card, as the redesign draws it.

@@ -582,8 +582,8 @@ class UsersScreenTests(UITestCase):
     def test_the_columns_asked_for_are_all_there(self):
         self.client.force_login(self.platform)
         headings = self.table_headings(self.client.get(reverse("staff:list")))
-        for heading in ("Name", "Job title", "School", "Campus", "Role",
-                        "Status", "Actions"):
+        # Job title and campus live on each person's own page now.
+        for heading in ("Name", "School", "Role", "Status", "Actions"):
             with self.subTest(column=heading):
                 self.assertIn(heading, headings)
 
@@ -602,7 +602,7 @@ class UsersScreenTests(UITestCase):
             with self.subTest(user=who.username):
                 self.client.force_login(who)
                 response = self.client.get(reverse("staff:list"))
-                self.assertContains(response, reverse("staff:create"))
+                # One button; the invite screen links to "one account".
                 self.assertContains(response, reverse("staff:bulk_create"))
 
 

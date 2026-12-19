@@ -15,7 +15,7 @@
     <a href="{% url 'payments:shared_list' %}?show=all" class="btn btn-ghost text-sm">Show all</a>
   {% endif %}
   {% if "record_payments" in capabilities %}
-    <a href="{% url 'payments:record' %}" class="btn btn-primary text-sm">Record a payment</a>
+    <a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 

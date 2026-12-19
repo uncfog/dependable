@@ -118,7 +118,7 @@ class BottomNavTests(ResponsiveTestCase):
         response = self.client.get(reverse("core:bursar_dashboard"))
 
         self.assertContains(response, 'class="bottom-nav')
-        # No side menu on a phone: Me leads to All services.
+        # No side menu on a phone: Me leads to the Menu.
         self.assertNotContains(response, 'id="mobile-nav')
         self.assertContains(response, f'href="{reverse("core:me")}"')
 
@@ -137,7 +137,13 @@ class BottomNavTests(ResponsiveTestCase):
                 active = [i.label for i in response.context["bottom_nav"] if i.active]
                 self.assertEqual(active, ["Me"])
 
-    def test_fee_structures_are_on_me(self):
+    def test_fee_structures_are_reached_from_me(self):
+        # Me has one "Session, terms & fees" row; fees are set from the terms.
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("core:me"))
+        self.assertContains(response, f'href="{reverse("fees:term_list")}"')
+        self.assertContains(response, "Session, terms &amp; fees")
+        # A bursar has no Terms page, so Me gives them the fees directly.
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("core:me"))
         self.assertContains(response, f'href="{reverse("fees:structure_list")}"')
