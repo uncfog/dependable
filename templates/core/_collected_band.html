@@ -1,12 +1,24 @@
 {% load money %}
 {% comment %}
-The band's lead: collected against what the term asks for. Takes collected_total,
-expected_total and collected_percent. A bar's width is the true ratio.
+The band's lead, from lg up (a phone has the navy term card instead): which term,
+collected against what it asks for, and what is still owed, in naira. Takes
+term_title, term_session, collected_total, expected_total, outstanding_total and
+collected_percent. A bar's width is the true ratio.
 {% endcomment %}
-<div class="band-hero" role="group" aria-label="Collected this term">
-  <a href="{% url 'payments:index' %}?status=confirmed" class="band-hero-label hover:underline">Collected this term</a>
-  <p class="band-hero-figure">{{ collected_total|naira }}</p>
-  <p class="band-hero-sub numeric">of {{ expected_total|naira }} expected &middot; {{ collected_percent|floatformat:"-1" }}%</p>
+<div class="band-hero" role="group" aria-label="This term's fees">
+  {% if term_title %}<p class="band-hero-label">{{ term_title }}{% if term_session %} &middot; {{ term_session }} session{% endif %}</p>{% endif %}
+  <div class="band-hero-figures">
+    <div>
+      <a href="{% url 'payments:index' %}?status=confirmed" class="band-hero-label hover:underline">Collected this term</a>
+      <p class="band-hero-figure">{{ collected_total|naira }}</p>
+    </div>
+    <div>
+      {% url 'students:student_list' as students_url %}
+      {% if students_url in nav_hrefs %}<a href="{{ students_url }}?status=active&amp;balance=owes" class="band-hero-label hover:underline">Still owed</a>{% else %}<span class="band-hero-label">Still owed</span>{% endif %}
+      <p class="band-hero-figure band-hero-figure-2">{{ outstanding_total|naira }}</p>
+    </div>
+  </div>
+  <p class="band-hero-sub numeric">{{ collected_percent|floatformat:"-1" }}% of {{ expected_total|naira }} expected</p>
   <span class="progress" role="img" aria-label="{{ collected_percent|floatformat:"-1" }}% of expected fees collected">
     <i style="width: {{ collected_percent|stringformat:"s" }}%"></i>
   </span>

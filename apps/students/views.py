@@ -110,6 +110,14 @@ class StudentListView(ReadStudentsMixin, ListView):
             # A balance is derived, not stored, so this chip has to work each child out.
             students = list(queryset)
             schedule = fees.load(students)
+            if filters["balance"] in ("partial", "unpaid", "overdue"):
+                # The same test as the home's count tiles (finance.tally_states).
+                return [
+                    student
+                    for student in students
+                    if (position := schedule.position_for(student)).is_priced
+                    and position.state == filters["balance"]
+                ]
             owes = filters["balance"] == "owes"
             return [
                 student

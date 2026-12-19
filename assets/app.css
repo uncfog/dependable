@@ -3281,9 +3281,15 @@
   color: var(--color-panel-fg);
 }
 
+/* Collected and Still owed side by side; the second figure a step smaller. */
+.band-hero-figures { display: flex; flex-wrap: wrap; align-items: flex-end; align-items: last baseline; column-gap: 3rem; row-gap: 0.5rem; margin-top: 0.375rem; }
+.band-hero-figure-2 { font-size: 1.5rem; color: var(--color-panel-copy); }
+.band-hero-figures + .band-hero-sub { margin-top: 0.25rem; }
+
 @media (min-width: 640px) {
   .band-hero { margin-top: 1.25rem; }
   .band-hero-figure { font-size: 2.625rem; }
+  .band-hero-figure-2 { font-size: 1.75rem; }
 }
 
 /* --- Bars: the true ratio, and a zero has no stub ------------------------- */

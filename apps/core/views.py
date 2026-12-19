@@ -1130,8 +1130,8 @@ def who_owes(request, capabilities) -> dict:
         "who_counts": counts,
         "who_tabs": [
             {"key": key, "label": label, "count": counts[key],
-             "href": "?" + urlencode({"who": key, **({"who_q": query} if query else {})})
-             + "#who-owes"}
+             # The template adds the card's own #anchor: there is one per screen size.
+             "href": "?" + urlencode({"who": key, **({"who_q": query} if query else {})})}
             for key, label, _flt in WHO_TABS
         ],
         "who_see_all": see_all,

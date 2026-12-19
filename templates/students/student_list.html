@@ -66,6 +66,7 @@
          class="filter-chip {% if filter_form.balance.value == 'owes' %}filter-chip-blue{% endif %}">Owes</a>
       <a href="{% querystring balance='paid' page=None %}"
          class="filter-chip {% if filter_form.balance.value == 'paid' %}filter-chip-blue{% endif %}">Paid in full</a>
+      {% if filter_form.balance.value == 'partial' %}<span class="filter-chip filter-chip-blue">Part paid</span>{% elif filter_form.balance.value == 'unpaid' %}<span class="filter-chip filter-chip-blue">Unpaid</span>{% elif filter_form.balance.value == 'overdue' %}<span class="filter-chip filter-chip-blue">Overdue</span>{% endif %}
     </div>
   </div>
 

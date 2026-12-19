@@ -1,0 +1,20 @@
+{% load money %}
+{% comment %}
+The owner's "Recent activity" (core.views.owner_overview), read from the audit log
+so it says who. On the phone home and on the laptop home; `anchor` names this copy,
+and `wide` gives it the laptop's card heading.
+{% endcomment %}
+{% if activity %}
+  <section class="card {% if wide %}card-pad{% else %}p-4{% endif %}" aria-labelledby="{{ anchor }}-heading">
+    <h2 id="{{ anchor }}-heading" class="{% if wide %}card-heading{% else %}section-label{% endif %}">Recent activity</h2>
+    <div class="mt-1 divide-y divide-ink-200">
+      {% for item in activity %}
+        <div class="list-row">
+          <span class="status-dot status-dot-still {% if item.tone == 'paid' %}status-dot-paid{% endif %}" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1"><span class="row-title block {% if item.tone == 'void' %}line-through{% endif %}">{{ item.title }}</span><span class="row-meta">{{ item.who }} &middot; {{ item.when|timesince }} ago</span></span>
+          {% if item.amount %}<span class="numeric font-extrabold text-ink-900">{{ item.amount|naira }}</span>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
