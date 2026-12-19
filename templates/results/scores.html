@@ -24,10 +24,24 @@ A box that failed is outlined and its message read out beside it.
   {% if published %}
     <p class="note-banner">These results are published. Parents see any change as soon as you save.</p>
   {% endif %}
+  {% if upload %}
+    <div class="card card-pad space-y-2" role="status">
+      <p class="font-bold">Marks read from your {% if upload.kind == "photo" %}photo{% else %}spreadsheet{% endif %}: check them, then save</p>
+      <p class="text-sm text-ink-700">{{ read_count }} student{{ read_count|pluralize }} filled in. Boxes with a read mark are shaded{% if upload.kind == "photo" %}; a dashed box was hard to read{% endif %}. Nothing is saved until you press Save marks.</p>
+      {% if unmatched %}
+        <p class="text-sm text-ink-700">Not matched to anyone in {{ klass.display_name }}, so not filled in:
+          {% for row in unmatched %}<b>{{ row.name|default:"(no name)" }}</b>{% if row.marks %} ({% for m in row.marks %}{{ m|default:"–" }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.
+        </p>
+      {% endif %}
+    </div>
+  {% elif can_manage and group %}
+    <a class="btn btn-secondary btn-full" href="{% url 'results:upload' klass.pk term.pk subject.pk %}">Upload marks from a photo or spreadsheet</a>
+  {% endif %}
 
   {% if rows %}
     <form method="post" novalidate>
       {% csrf_token %}
+      {% if upload %}<input type="hidden" name="upload" value="{{ upload.pk }}">{% endif %}
       <div class="card overflow-hidden">
         <div class="overflow-x-auto">
           <table class="score-sheet">
@@ -47,9 +61,9 @@ A box that failed is outlined and its message read out beside it.
                   </th>
                   {% for value in row.values %}
                     <td>
-                      <input class="score-input{% if value.error %} is-invalid{% endif %}" name="{{ value.name }}" value="{{ value.value }}"
+                      <input class="score-input{% if value.error %} is-invalid{% endif %}{% if value.read %} is-read{% endif %}{% if value.unsure %} is-unsure{% endif %}" name="{{ value.name }}" value="{{ value.value }}"
                              inputmode="decimal" autocomplete="off" maxlength="5"
-                             aria-label="{{ value.label }} for {{ row.card.student.full_name }}, out of {{ value.max }}"
+                             aria-label="{{ value.label }} for {{ row.card.student.full_name }}, out of {{ value.max }}{% if value.unsure %}, hard to read{% endif %}"
                              {% if value.error %}aria-invalid="true" title="{{ value.error }}"{% endif %}{% if not can_manage %} disabled{% endif %}>
                       {% if value.error %}<span class="field-error block text-[11px]">{{ value.error }}</span>{% endif %}
                     </td>

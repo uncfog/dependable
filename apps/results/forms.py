@@ -42,6 +42,8 @@ class ResultSettingsForm(StyledFormMixin, forms.ModelForm):
             "show_next_term",
             "hold_for_fees",
             "hold_allowance",
+            "show_year_summary",
+            "promotion_mark",
         ]
         widgets = {
             "affective_traits": forms.Textarea(attrs={"rows": 5}),
@@ -53,6 +55,12 @@ class ResultSettingsForm(StyledFormMixin, forms.ModelForm):
         allowance = self.initial.get("hold_allowance")
         if allowance is not None and allowance == int(allowance):
             self.initial["hold_allowance"] = int(allowance)
+
+    def clean_promotion_mark(self):
+        value = self.cleaned_data.get("promotion_mark")
+        if value is not None and not (0 <= value <= 100):
+            raise ValidationError("Enter a percentage from 0 to 100, or leave it blank.")
+        return value
 
     def clean_hold_allowance(self):
         value = self.cleaned_data.get("hold_allowance") or Decimal("0")

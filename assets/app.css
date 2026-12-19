@@ -6201,6 +6201,9 @@ fieldset.sc-section > legend.sc-section-head + * { clear: both; }
 }
 .score-input:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .score-input.is-invalid { border-color: var(--color-overdue); }
+/* Read from an upload, waiting to be checked and saved. */
+.score-input.is-read { background-color: var(--color-mint-soft); }
+.score-input.is-unsure { border: 2px dashed var(--color-ink-600); }
 
 .result-card { display: flex; flex-direction: column; gap: 0.75rem; }
 .result-hero { padding: 1rem 1.125rem; border-radius: 20px; background-color: var(--color-panel); color: var(--c-white); }

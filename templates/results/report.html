@@ -84,13 +84,13 @@ Previous and Next walk the class in name order.
           <input class="field-input" name="class_teacher_comment" list="comment-ideas" maxlength="600" value="{{ report.class_teacher_comment|default:'' }}" placeholder="Type, or pick a suggestion">
         </label>
       {% endif %}
-      {% if settings.show_head_comment %}
+      {% if settings.show_head_comment and can_head %}
         <label class="block">
           <span class="field-label">{{ settings.head_title }}'s comment</span>
           <input class="field-input" name="head_comment" list="comment-ideas" maxlength="600" value="{{ report.head_comment|default:'' }}" placeholder="Type, or pick a suggestion">
         </label>
       {% endif %}
-      {% if settings.show_counsellor_remark %}
+      {% if settings.show_counsellor_remark and can_head %}
         <label class="block">
           <span class="field-label">Guidance counsellor's remark</span>
           <input class="field-input" name="counsellor_remark" maxlength="600" value="{{ report.counsellor_remark|default:'' }}">

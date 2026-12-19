@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -391,3 +391,407 @@ class ParentTests(ResultsTestCase):
         self.publish()
         response = self.find()
         self.assertEqual(response.status_code, 409)
+
+
+class TeacherTests(ResultsTestCase):
+    """A teacher marks the classes and subjects they are given, and nothing else."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.teacher = User.objects.create_user(
+            "teacher", password="pw", role=Role.TEACHER, school=cls.school, branch=cls.branch)
+        cls.other_klass = Class.all_objects.create(
+            branch=cls.branch, name="Primary 2", level=Level.PRIMARY, year_in_level=2)
+        cls.english.classes.add(cls.other_klass)
+
+    def give(self, klass, subject=None):
+        from .models import TeachingAssignment
+
+        return TeachingAssignment.all_objects.create(
+            branch=self.branch, teacher=self.teacher, school_class=klass, subject=subject)
+
+    def test_role_basics(self):
+        caps = capabilities_for(Role.TEACHER)
+        self.assertIn(Capability.ENTER_SCORES, caps)
+        self.assertNotIn(Capability.MANAGE_RESULTS, caps)
+        self.assertNotIn(Capability.VIEW_FEES, caps)
+        self.assertNotIn(Capability.VIEW_PAYMENTS, caps)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(reverse("payments:index")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("results:settings")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("results:teachers")).status_code, 403)
+
+    def test_menu_holds_only_their_work(self):
+        from apps.core.navigation import bottom_nav_for
+
+        caps = {c.value for c in capabilities_for(Role.TEACHER)}
+        sections = nav_for(Role.TEACHER, "", caps, modules.ALL_KEYS)
+        labels = {i.label for s in sections for i in s.items}
+        for office in ("Students", "Payments", "Fee Structures", "Classes", "Reports", "Staff"):
+            self.assertNotIn(office, labels)
+        self.assertEqual([i.label for i in bottom_nav_for(Role.TEACHER, sections)], ["Home", "Me"])
+
+    def test_lands_on_their_classes_and_sees_only_those(self):
+        from apps.core.navigation import home_url_for
+
+        self.assertEqual(home_url_for(self.teacher), reverse("results:index"))
+        self.client.force_login(self.teacher)
+        page = self.client.get(reverse("results:index"))
+        self.assertContains(page, "You haven't been given a class yet")
+        self.give(self.klass, self.english)
+        page = self.client.get(reverse("results:index"))
+        self.assertContains(page, "Primary 1")
+        self.assertNotContains(page, "Primary 2")
+        self.assertEqual(self.client.get(
+            reverse("results:class", args=[self.other_klass.pk, self.term.pk])).status_code, 404)
+
+    def test_subject_teacher_marks_only_their_subject(self):
+        self.give(self.klass, self.english)
+        self.client.force_login(self.teacher)
+        english = reverse("results:scores", args=[self.klass.pk, self.term.pk, self.english.pk])
+        maths = reverse("results:scores", args=[self.klass.pk, self.term.pk, self.maths.pk])
+        self.assertEqual(self.client.post(english, {f"m-{self.ada.pk}-0": "12"}).status_code, 302)
+        self.assertEqual(Score.all_objects.get(student=self.ada, subject=self.english).entered_by,
+                         self.teacher)
+        self.assertEqual(self.client.post(maths, {f"m-{self.ada.pk}-0": "12"}).status_code, 404)
+        self.assertContains(self.client.get(maths), "disabled")
+        # Reads the report, cannot fill it in.
+        report = reverse("results:report", args=[self.klass.pk, self.term.pk, self.ada.pk])
+        self.assertEqual(self.client.get(report).status_code, 200)
+        self.assertEqual(self.client.post(report, {"class_teacher_comment": "x"}).status_code, 404)
+
+    def test_class_teacher_marks_everything_but_not_the_heads_comment(self):
+        self.give(self.klass)
+        self.client.force_login(self.teacher)
+        maths = reverse("results:scores", args=[self.klass.pk, self.term.pk, self.maths.pk])
+        self.assertEqual(self.client.post(maths, {f"m-{self.ada.pk}-0": "12"}).status_code, 302)
+        StudentReport.all_objects.create(branch=self.branch, student=self.ada, term=self.term,
+                                         head_comment="From the head")
+        report = reverse("results:report", args=[self.klass.pk, self.term.pk, self.ada.pk])
+        page = self.client.get(report)
+        self.assertNotContains(page, 'name="head_comment"')
+        self.client.post(report, {"class_teacher_comment": "Good girl", "head_comment": "Hijack"})
+        saved = StudentReport.all_objects.get(student=self.ada, term=self.term)
+        self.assertEqual(saved.class_teacher_comment, "Good girl")
+        self.assertEqual(saved.head_comment, "From the head")
+
+    def test_cannot_publish_or_see_fees(self):
+        self.give(self.klass)
+        self.client.force_login(self.teacher)
+        url = reverse("results:class", args=[self.klass.pk, self.term.pk])
+        page = self.client.get(url)
+        self.assertNotContains(page, "owes")
+        self.assertNotContains(page, 'value="publish"')
+        self.assertEqual(self.client.post(url, {"action": "publish"}).status_code, 404)
+        self.assertFalse(ClassResult.all_objects.filter(status=ResultStatus.PUBLISHED).exists())
+        pdf_url = reverse("results:class_pdf", args=[self.klass.pk, self.term.pk])
+        self.assertEqual(self.client.get(pdf_url).status_code, 200)
+
+    def test_principal_gives_classes(self):
+        from .models import TeachingAssignment
+
+        self.client.force_login(self.principal)
+        self.assertContains(self.client.get(reverse("results:teachers")), "teacher")
+        url = reverse("results:teacher", args=[self.teacher.pk])
+        self.assertContains(self.client.get(url), "Primary 2")
+        self.client.post(url, {f"ct-{self.klass.pk}": "1",
+                               f"sub-{self.other_klass.pk}": [str(self.english.pk), str(self.maths.pk)]})
+        given = set(TeachingAssignment.all_objects.filter(teacher=self.teacher)
+                    .values_list("school_class_id", "subject_id"))
+        # Maths is not taught in Primary 2, so it is not given there.
+        self.assertEqual(given, {(self.klass.pk, None), (self.other_klass.pk, self.english.pk)})
+        self.client.post(url, {})
+        self.assertFalse(TeachingAssignment.all_objects.filter(teacher=self.teacher).exists())
+
+    def test_another_campus_teacher_is_not_found(self):
+        elsewhere = Branch.all_objects.create(school=self.school, name="Annex")
+        stranger = User.objects.create_user(
+            "t2", password="pw", role=Role.TEACHER, school=self.school, branch=elsewhere)
+        self.client.force_login(self.principal)
+        self.assertEqual(self.client.get(reverse("results:teacher", args=[stranger.pk])).status_code, 404)
+
+    def test_owner_can_invite_a_teacher(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("staff:create"))
+        self.assertContains(page, 'value="teacher"')
+
+
+class SessionTests(ResultsTestCase):
+    """The third term card's year summary, and Promote a class reading last session."""
+
+    def make_session(self):
+        """First, second and third term of 2026/2027; the third is current."""
+        self.term.is_current = False
+        self.term.save()
+        second = Term.all_objects.create(branch=self.branch, name="Second Term 2026/2027",
+                                         academic_year="2026/2027", sequence=TermSequence.SECOND)
+        third = Term.all_objects.create(branch=self.branch, name="Third Term 2026/2027",
+                                        academic_year="2026/2027", sequence=TermSequence.THIRD,
+                                        is_current=True)
+        return second, third
+
+    def mark_in(self, term, student, subject, *marks):
+        Score.all_objects.create(branch=self.branch, student=student, term=term, subject=subject,
+                                 marks=[str(m) for m in marks])
+
+    def test_third_term_card_carries_the_session(self):
+        second, third = self.make_session()
+        self.mark_in(self.term, self.ada, self.english, 20, 20, 40)   # 80
+        self.mark_in(second, self.ada, self.english, 15, 15, 30)      # 60
+        self.mark_in(third, self.ada, self.english, 20, 20, 60)       # 100
+        self.mark_in(third, self.bola, self.english, 10, 10, 30)      # 50
+        sheet = cards.class_cards(self.klass, third)
+        year = sheet.card_for(self.ada.pk).year
+        self.assertEqual([t.pk for t in year.terms], [self.term.pk, second.pk, third.pk])
+        english = year.subjects[0]
+        self.assertEqual(english.shown, ["80", "60", "100"])
+        self.assertEqual(english.average, Decimal("80.00"))
+        self.assertEqual(year.average, Decimal("80.00"))
+        self.assertEqual(year.position, 1)
+        self.assertEqual(sheet.card_for(self.bola.pk).year.position, 2)
+        self.assertIsNone(cards.class_cards(self.klass, second, students=[self.ada]).card_for(self.ada.pk).year)
+
+        self.client.force_login(self.principal)
+        page = self.client.get(reverse("results:report", args=[self.klass.pk, third.pk, self.ada.pk]))
+        self.assertContains(page, "Position for the session")
+        pdf = self.client.get(reverse("results:report_pdf", args=[self.klass.pk, third.pk, self.ada.pk]))
+        self.assertEqual(pdf.status_code, 200)
+
+    def test_the_school_can_leave_it_off(self):
+        second, third = self.make_session()
+        settings = cards.settings_for(self.school.pk)
+        settings.show_year_summary = False
+        settings.save()
+        self.mark_in(third, self.ada, self.english, 20, 20, 60)
+        self.assertIsNone(cards.class_cards(self.klass, third).card_for(self.ada.pk).year)
+
+    def test_promote_unticks_those_below_the_mark(self):
+        second, third = self.make_session()
+        self.mark_in(self.term, self.ada, self.english, 20, 20, 50)   # 90
+        self.mark_in(self.term, self.bola, self.english, 5, 5, 20)    # 30
+        next_year = Term.all_objects.create(branch=self.branch, name="First Term 2027/2028",
+                                            academic_year="2027/2028", sequence=TermSequence.FIRST)
+        third.is_current = False
+        third.save()
+        next_year.is_current = True
+        next_year.save()
+        Class.all_objects.create(branch=self.branch, name="Primary 2", level=Level.PRIMARY, year_in_level=2)
+        settings = cards.settings_for(self.school.pk)
+        settings.promotion_mark = Decimal("40")
+        settings.save()
+
+        session, averages = cards.last_session_averages(self.klass, next_year, [self.ada, self.bola, self.chidi])
+        self.assertEqual(session, "2026/2027")
+        self.assertEqual(averages, {self.ada.pk: Decimal("90.00"), self.bola.pk: Decimal("30.00")})
+
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("students:promote") + f"?from={self.klass.pk}")
+        rows = {r["candidate"].student.pk: r for r in page.context["rows"]}
+        self.assertTrue(rows[self.bola.pk]["below"])
+        self.assertFalse(rows[self.ada.pk]["below"])
+        self.assertFalse(rows[self.chidi.pk]["below"])  # no marks: left to the person
+        self.assertContains(page, "below 40%, left unticked")
+
+    def test_promotion_mark_must_be_a_percentage(self):
+        from .forms import ResultSettingsForm
+
+        settings = cards.settings_for(self.school.pk)
+        data = {f: getattr(settings, f) for f in ResultSettingsForm.Meta.fields}
+        data.update({k: "on" for k, v in data.items() if v is True})
+        data = {k: v for k, v in data.items() if v is not False}
+        data["promotion_mark"] = "140"
+        form = ResultSettingsForm(data, instance=settings)
+        self.assertFalse(form.is_valid())
+        self.assertIn("promotion_mark", form.errors)
+
+
+class UploadTests(ResultsTestCase):
+    """Marks from a spreadsheet or a photo fill the score sheet; nothing saves until checked."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+
+        from apps.onboarding import reader
+
+        patcher = mock.patch.object(reader, "_run", lambda function, *args: function(*args))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client.force_login(self.principal)
+        self.upload_url = reverse("results:upload", args=[self.klass.pk, self.term.pk, self.english.pk])
+        self.sheet_url = reverse("results:scores", args=[self.klass.pk, self.term.pk, self.english.pk])
+
+    def xlsx(self, rows, head=("Admission no.", "Name", "1st Test (20)", "2nd Test (20)", "Exam (60)")):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from openpyxl import Workbook
+
+        book = Workbook()
+        book.active.append(list(head))
+        for row in rows:
+            book.active.append(list(row))
+        out = BytesIO()
+        book.save(out)
+        return SimpleUploadedFile("marks.xlsx", out.getvalue())
+
+    def test_matching(self):
+        from .uploads import match
+
+        kids = [self.ada, self.bola, self.chidi]
+        self.assertEqual(match("OBI Ada", "", kids), self.ada.pk)
+        self.assertEqual(match("Ada Chiamaka Obi", "", kids), self.ada.pk)
+        self.assertEqual(match("anything", "a/2", kids), self.bola.pk)
+        self.assertIsNone(match("Ada", "", kids))          # a first name alone is not enough
+        self.assertIsNone(match("Emeka Nwosu", "", kids))
+
+    def test_template_round_trip(self):
+        self.mark(self.ada, self.english, 10, 11, 40)
+        response = self.client.get(reverse("results:upload_template",
+                                           args=[self.klass.pk, self.term.pk, self.english.pk]))
+        self.assertEqual(response.status_code, 200)
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        rows = list(load_workbook(BytesIO(response.content)).active.iter_rows(values_only=True))
+        self.assertEqual(rows[0], ("Admission no.", "Name", "1st Test (20)", "2nd Test (20)", "Exam (60)"))
+        self.assertIn(("A/1", "Ada Obi", 10, 11, 40), rows)
+
+    def test_spreadsheet_fills_the_sheet_for_checking(self):
+        from .models import ScoreUpload
+
+        upload = self.xlsx([("A/1", "Ada Obi", 15, 16, 45), ("", "Bola Ade", 12, None, 30),
+                            ("", "Stranger Danger", 1, 2, 3)])
+        response = self.client.post(self.upload_url, {"kind": "spreadsheet", "file": upload})
+        record = ScoreUpload.all_objects.get()
+        self.assertRedirects(response, f"{self.sheet_url}?upload={record.pk}")
+        self.assertFalse(Score.all_objects.exists())  # nothing saved yet
+        page = self.client.get(f"{self.sheet_url}?upload={record.pk}")
+        self.assertContains(page, "check them, then save")
+        self.assertContains(page, "Stranger Danger")
+        self.assertContains(page, f'name="m-{self.ada.pk}-2" value="45"')
+        # Saving is the ordinary score sheet save.
+        data = {f"m-{self.ada.pk}-0": "15", f"m-{self.ada.pk}-1": "16", f"m-{self.ada.pk}-2": "45",
+                "upload": str(record.pk)}
+        self.assertEqual(self.client.post(self.sheet_url, data).status_code, 302)
+        self.assertEqual(Score.all_objects.get(student=self.ada).marks, ["15", "16", "45"])
+        record.refresh_from_db()
+        self.assertEqual(record.status, "saved")
+
+    def test_own_headings_and_csv(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .models import ScoreUpload
+
+        content = "Pupil name,CA1,CA2,Exam\nAda Obi,9,8,50\n".encode()
+        self.client.post(self.upload_url, {"kind": "spreadsheet",
+                                           "file": SimpleUploadedFile("m.csv", content)})
+        self.assertEqual(ScoreUpload.all_objects.get().matched(), {self.ada.pk: ["9", "8", "50"]})
+
+    def test_bad_files_are_refused(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        bad = SimpleUploadedFile("marks.docx", b"x")
+        self.assertContains(self.client.post(self.upload_url, {"kind": "spreadsheet", "file": bad}),
+                            "can&#x27;t be used", status_code=400)
+        broken = SimpleUploadedFile("marks.xlsx", b"not a workbook")
+        self.assertContains(self.client.post(self.upload_url, {"kind": "spreadsheet", "file": broken}),
+                            "could not be opened", status_code=400)
+        headless = SimpleUploadedFile("m.csv", b"1,2,3\n4,5,6\n")
+        self.assertContains(self.client.post(self.upload_url, {"kind": "spreadsheet", "file": headless}),
+                            "No heading row", status_code=400)
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_photos_are_not_offered_without_the_reader(self):
+        self.assertNotContains(self.client.get(self.upload_url), "Snap the score sheet")
+        self.assertEqual(self.client.post(self.upload_url, {"kind": "photo", "file": photo()}).status_code, 404)
+
+    @override_settings(ANTHROPIC_API_KEY="test-key")
+    def test_photo_is_read_into_the_sheet(self):
+        from unittest import mock
+
+        from . import uploads
+        from .models import ScoreUpload
+
+        self.assertContains(self.client.get(self.upload_url), "Snap the score sheet")
+        read = [{"name": "Ada Obi", "admission_number": "", "marks": ["14", "13", "41"], "unsure": True}]
+        with mock.patch.object(uploads, "_ask", return_value=(read, "")) as ask:
+            response = self.client.post(self.upload_url, {"kind": "photo", "file": photo()})
+        record = ScoreUpload.all_objects.get()
+        self.assertEqual(record.status, "ready")
+        self.assertIn(self.ada, ask.call_args.args[3])
+        wait = reverse("results:upload_wait", args=[self.klass.pk, self.term.pk, self.english.pk, record.pk])
+        self.assertRedirects(response, wait, target_status_code=302)
+        page = self.client.get(f"{self.sheet_url}?upload={record.pk}")
+        self.assertContains(page, "is-unsure")
+        self.assertContains(page, f'name="m-{self.ada.pk}-0" value="14"')
+
+    @override_settings(ANTHROPIC_API_KEY="test-key")
+    def test_a_photo_that_cannot_be_read(self):
+        from unittest import mock
+
+        from . import uploads
+        from .models import ScoreUpload
+
+        with mock.patch.object(uploads, "_ask", side_effect=uploads.UploadError("Too blurry.")):
+            self.client.post(self.upload_url, {"kind": "photo", "file": photo()})
+        record = ScoreUpload.all_objects.get()
+        self.assertEqual(record.status, "failed")
+        wait = reverse("results:upload_wait", args=[self.klass.pk, self.term.pk, self.english.pk, record.pk])
+        self.assertContains(self.client.get(wait), "Too blurry.")
+
+    def test_a_subject_teacher_uploads_only_their_subject(self):
+        teacher = User.objects.create_user("t", password="pw", role=Role.TEACHER,
+                                           school=self.school, branch=self.branch)
+        from .models import TeachingAssignment
+
+        TeachingAssignment.all_objects.create(branch=self.branch, teacher=teacher,
+                                              school_class=self.klass, subject=self.maths)
+        self.client.force_login(teacher)
+        self.assertEqual(self.client.get(self.upload_url).status_code, 404)
+        maths = reverse("results:upload", args=[self.klass.pk, self.term.pk, self.maths.pk])
+        self.assertEqual(self.client.get(maths).status_code, 200)
+
+
+def photo():
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (40, 30), "white").save(buffer, format="JPEG")
+    return SimpleUploadedFile("sheet.jpg", buffer.getvalue(), content_type="image/jpeg")
+
+
+class ReaderCallTests(ResultsTestCase):
+    @override_settings(ANTHROPIC_API_KEY="test-key", NOTEBOOK_READER_MODEL="claude-opus-5-5")
+    def test_the_request_and_the_answer(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from . import uploads
+
+        answer = {"rows": [{"name": "Ada Obi", "admission_number": "", "marks": ["12", "", "40.5"],
+                            "hard_to_read": False},
+                           {"name": "", "admission_number": "", "marks": [], "hard_to_read": False}],
+                  "page_note": ""}
+        response = SimpleNamespace(stop_reason="end_turn",
+                                   content=[SimpleNamespace(type="text", text=json.dumps(answer))])
+        with mock.patch("anthropic.Anthropic") as client:
+            client.return_value.messages.create.return_value = response
+            rows, note = uploads._ask("image/jpeg", b"x", [{"label": "CA", "max": 20}], [self.ada])
+        sent = client.return_value.messages.create.call_args.kwargs
+        self.assertEqual(sent["model"], "claude-opus-5-5")
+        self.assertIn("Obi Ada (A/1)", sent["messages"][0]["content"][1]["text"])
+        self.assertEqual(rows, [{"name": "Ada Obi", "admission_number": "",
+                                 "marks": ["12", None, "40.5"], "unsure": False}])
+
+        response.stop_reason = "refusal"
+        with mock.patch("anthropic.Anthropic") as client:
+            client.return_value.messages.create.return_value = response
+            with self.assertRaises(uploads.UploadError):
+                uploads._ask("image/jpeg", b"x", [], [])

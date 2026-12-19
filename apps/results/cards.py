@@ -26,7 +26,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.academics.models import Subject
-from apps.fees.models import StudentTermEnrolment
+from apps.fees.models import StudentTermEnrolment, Term, TermSequence
 from apps.students.models import Student, StudentStatus
 
 from .models import (
@@ -229,6 +229,8 @@ class Card:
     #: ``[(trait, rating), ...]`` in the school's order, ``""`` where not rated.
     traits: list = field(default_factory=list)
     skills: list = field(default_factory=list)
+    #: On a third-term card, the whole session (:class:`YearSummary`).
+    year: "YearSummary | None" = None
 
     @property
     def average(self) -> Decimal:
@@ -286,7 +288,7 @@ class ClassCards:
         return int(done * 100 / size)
 
 
-def class_cards(klass, term, *, students=None) -> ClassCards:
+def class_cards(klass, term, *, students=None, year=True) -> ClassCards:
     """Every child's card for ``klass`` in ``term``."""
     marking = Marking(klass.school_id)
     students = students if students is not None else students_for(klass, term)
@@ -343,10 +345,140 @@ def class_cards(klass, term, *, students=None) -> ClassCards:
             card.position = index + 1
     for card in cards:
         card.class_size = len(cards)
-    return ClassCards(
+    sheet = ClassCards(
         klass=klass, term=term, result=result, marking=marking,
         subjects=subjects, cards=cards,
     )
+    if year and term.sequence == TermSequence.THIRD and marking.settings.show_year_summary:
+        attach_year(sheet)
+    return sheet
+
+
+# ===========================================================================
+# The session: the third term card's year summary, and promotion
+# ===========================================================================
+
+
+def _mean(values) -> Decimal | None:
+    values = [v for v in values if v is not None]
+    return _two_places(sum(values, ZERO) / len(values)) if values else None
+
+
+@dataclass
+class YearSubject:
+    subject: Subject
+    #: The subject's mark as a percentage in each term of the session, or None.
+    percents: list
+    remark: str = ""
+
+    @property
+    def average(self) -> Decimal | None:
+        return _mean(self.percents)
+
+    @property
+    def shown(self) -> list[str]:
+        return [show_number(p) if p is not None else "–" for p in self.percents]
+
+
+@dataclass
+class YearSummary:
+    terms: list
+    subjects: list[YearSubject]
+    #: The child's average in each term, or None where they had no marks.
+    term_averages: list
+    position: int | None = None
+    class_size: int = 0
+    remark: str = ""
+
+    @property
+    def average(self) -> Decimal | None:
+        return _mean(self.term_averages)
+
+    @property
+    def position_label(self) -> str:
+        return ordinal(self.position) if self.position else "–"
+
+    @property
+    def shown_term_averages(self) -> list[str]:
+        return [show_number(a) if a is not None else "–" for a in self.term_averages]
+
+
+def session_terms(term) -> list:
+    """The terms of ``term``'s session at its campus, 1st to 3rd."""
+    return list(
+        Term.all_objects.filter(branch_id=term.branch_id, academic_year=term.academic_year)
+        .order_by("sequence")
+    )
+
+
+def session_cards(klass, terms, students) -> list[ClassCards]:
+    """``klass``'s cards in each of ``terms``, for the same children."""
+    return [class_cards(klass, t, students=students, year=False) for t in terms]
+
+
+def attach_year(sheet: ClassCards) -> None:
+    """Give each third-term card the whole session: every subject in every term."""
+    students = [c.student for c in sheet.cards]
+    terms = session_terms(sheet.term)
+    earlier = [t for t in terms if t.pk != sheet.term.pk and t.sequence < sheet.term.sequence]
+    sheets = [*session_cards(sheet.klass, earlier, students), sheet]
+    terms = [s.term for s in sheets]
+    marking = sheet.marking
+    for card in sheet.cards:
+        per_term = [s.card_for(card.student.pk) for s in sheets]
+        rows = []
+        for subject in sheet.subjects:
+            percents = []
+            for term_card in per_term:
+                line = next((l for l in term_card.lines if l.subject.pk == subject.pk), None) \
+                    if term_card else None
+                percents.append(line.percent if line and line.entered else None)
+            row = YearSubject(subject=subject, percents=percents)
+            if row.average is not None:
+                row.remark = marking.remark_for(row.average)
+                rows.append(row)
+        card.year = YearSummary(
+            terms=terms, subjects=rows,
+            term_averages=[c.average if c and c.has_marks else None for c in per_term],
+            class_size=len(sheet.cards),
+        )
+        if card.year.average is not None:
+            card.year.remark = marking.remark_for(card.year.average)
+    ranked = sorted((c for c in sheet.cards if c.year.average is not None),
+                    key=lambda c: c.year.average, reverse=True)
+    for index, card in enumerate(ranked):
+        if index and card.year.average == ranked[index - 1].year.average:
+            card.year.position = ranked[index - 1].year.position
+        else:
+            card.year.position = index + 1
+
+
+def last_session_averages(klass, current_term, students) -> tuple[str, dict]:
+    """Each child's average for the session before ``current_term``, in ``klass``.
+
+    For Promote a class, which runs in a new session's 1st Term while the children
+    are still in last session's class. Returns the session's name and
+    ``{student pk: average}``, leaving out children with no marks that session.
+    """
+    if current_term is None:
+        return "", {}
+    before = (
+        Term.all_objects.filter(branch_id=klass.branch_id, academic_year__lt=current_term.academic_year)
+        .order_by("-academic_year").values_list("academic_year", flat=True).first()
+    )
+    if not before:
+        return "", {}
+    terms = list(Term.all_objects.filter(branch_id=klass.branch_id, academic_year=before)
+                 .order_by("sequence"))
+    sheets = session_cards(klass, terms, students)
+    found = {}
+    for student in students:
+        average = _mean(
+            c.average for c in (s.card_for(student.pk) for s in sheets) if c and c.has_marks
+        )
+        if average is not None:
+            found[student.pk] = average
+    return before, found
 
 
 # ===========================================================================

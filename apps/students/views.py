@@ -169,6 +169,28 @@ class StudentListView(ReadStudentsMixin, ListView):
         return context
 
 
+def last_session_results(plan):
+    """The children's averages last session, and the school's mark to move up.
+
+    Read from Results when the school has it switched on: ``("", {}, None)`` when it
+    does not, or the class has no marks from the session before this one. The
+    promotion rules themselves do not change; this only decides which boxes start
+    ticked.
+    """
+    from apps.core import modules
+
+    if plan.term is None or "results" not in modules.enabled_for_school(plan.from_class.school_id):
+        return "", {}, None
+    from apps.results import cards
+
+    session, averages = cards.last_session_averages(
+        plan.from_class, plan.term, [c.student for c in plan.candidates]
+    )
+    if not averages:
+        return "", {}, None
+    return session, averages, cards.settings_for(plan.from_class.school_id).promotion_mark
+
+
 class PromoteClassView(ManageStudentsMixin, TemplateView):
     """Promote a class: everyone in it, less anyone kept back, up to the next class.
 
@@ -205,14 +227,26 @@ class PromoteClassView(ManageStudentsMixin, TemplateView):
                 .select_related("from_class", "to_class", "promoted_by")[:10]
             )
         rows = []
+        session, averages, mark = "", {}, None
         if plan:
             schedule = fees.load([c.student for c in plan.candidates])
+            session, averages, mark = last_session_results(plan)
             rows = [
-                {"candidate": c, "carried": schedule.position_for(c.student).arrears_outstanding}
+                {
+                    "candidate": c,
+                    "carried": schedule.position_for(c.student).arrears_outstanding,
+                    "average": averages.get(c.student.pk),
+                    # Below the school's mark: left unticked for the person to check.
+                    "below": mark is not None and c.student.pk in averages
+                    and averages[c.student.pk] < mark,
+                }
                 for c in plan.candidates
             ]
         context.update({
             "rows": rows,
+            "session": session,
+            "promotion_mark": mark,
+            "below_count": sum(1 for row in rows if row["below"] and not row["candidate"].moved_already),
             "moving_count": sum(1 for row in rows if not row["candidate"].moved_already),
             "from_classes": with_students,
             "many_branches": len({k.branch_id for k in classes}) > 1,

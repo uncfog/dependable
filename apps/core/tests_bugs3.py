@@ -195,7 +195,7 @@ class StaffInviteTests(BatchTestCase):
         offered = {value for value, _ in self.form().fields["role"].choices}
         self.assertNotIn(Role.SCHOOL_OWNER, offered)
         self.assertNotIn(Role.PLATFORM_OWNER, offered)
-        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR})
+        self.assertEqual(offered, {Role.PRINCIPAL, Role.BURSAR, Role.TEACHER})
 
     def test_nor_is_it_accepted_from_a_hand_made_post(self):
         """A `<select>` is a suggestion; a POST is not."""

@@ -172,6 +172,23 @@ def _subjects(table, start: int):
     return _grid(data, widths, extra=extra)
 
 
+def _year(year):
+    """The third term card's session table: each subject in each term, out of 100."""
+    head = [_p("SUBJECTS", HEAD_L)]
+    head += [_p(t.get_sequence_display().upper(), HEAD) for t in year.terms]
+    head += [_p("AVERAGE", HEAD), _p("REMARK", HEAD)]
+    data = [head]
+    for row in year.subjects:
+        data.append([_p(row.subject.name.upper())] + [_p(v, CELL_C) for v in row.shown]
+                    + [_p(show_number(row.average), CELL_B), _p(row.remark.upper(), CELL_C)])
+    data.append([_p("TERM AVERAGE", CELL_B)] + [_p(v, CELL_C) for v in year.shown_term_averages]
+                + [_p(show_number(year.average) if year.average is not None else "–", CELL_B),
+                   _p(year.remark.upper(), CELL_C)])
+    mark_w = 22 * mm
+    widths = [WIDTH - mark_w * (len(year.terms) + 1) - 26 * mm] + [mark_w] * (len(year.terms) + 1) + [26 * mm]
+    return _grid(data, widths, extra=[("ALIGN", (1, 1), (-1, -1), "CENTER")])
+
+
 def _ratings(title, names, ratings):
     data = [[_p(title, HEAD_L), _p("RATING", HEAD)]]
     for name in names:
@@ -215,6 +232,14 @@ def _card(sheet, card, owed):
             f"&nbsp;&nbsp;&nbsp;&nbsp;<b>AVERAGE:</b> {card.average}",
             CELL,
         )
+        yield Spacer(1, 2 * mm)
+    if card.year and card.year.subjects:
+        yield Paragraph(f"<b>THE SESSION {escape(sheet.term.academic_year or '')} (MARKS OUT OF 100)</b>", CELL)
+        yield Spacer(1, 1 * mm)
+        yield _year(card.year)
+        if settings.show_position:
+            yield Spacer(1, 1 * mm)
+            yield Paragraph(f"<b>POSITION FOR THE SESSION:</b> {card.year.position_label} OUT OF {card.year.class_size}", CELL)
         yield Spacer(1, 2 * mm)
     report = card.report
     if settings.show_class_teacher_comment:

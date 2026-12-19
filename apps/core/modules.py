@@ -201,7 +201,7 @@ MODULES += (
         # The staff side only. Parents read published results at /parents/results/,
         # which checks the module for the school the child is at.
         paths=("/results/",),
-        capabilities=("view_results", "manage_results"),
+        capabilities=("view_results", "enter_scores", "manage_results"),
         default_on=True,
     ),
 )

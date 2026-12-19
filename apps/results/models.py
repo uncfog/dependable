@@ -15,6 +15,9 @@ one per school, and nothing about it is hard-coded in a template.
     Score          --  one child, one subject, one term: a mark per column
     StudentReport  --  one child, one term: attendance, ratings, comments
 
+    TeachingAssignment -- a teacher's class (class teacher) or class and subject
+    ScoreUpload        -- marks read from a spreadsheet or a photo, to check
+
 Totals, averages, remarks and positions are worked out when the card is drawn
 (:mod:`apps.results.cards`), never stored, so changing a grade band or a column
 re-marks every card at once and no figure can drift from the marks it came from.
@@ -99,6 +102,16 @@ class ResultSettings(TenantScopedModel):
     hold_allowance = models.DecimalField(
         "still open if owing up to", max_digits=12, decimal_places=2, default=Decimal("0"),
         help_text="₦0 means fully paid. A child owing this much or less still gets the result.",
+    )
+    show_year_summary = models.BooleanField(
+        "year summary on the third term card", default=True,
+        help_text="Each subject's mark in all three terms, the year's average and "
+        "the position for the year.",
+    )
+    promotion_mark = models.DecimalField(
+        "average needed to move up", max_digits=5, decimal_places=2, null=True, blank=True,
+        help_text="The year's average a child needs. Promote a class leaves anyone "
+        "below it unticked, for you to check. Leave blank to tick everyone.",
     )
 
     class Meta(TenantScopedModel.Meta):
@@ -281,3 +294,96 @@ class StudentReport(BranchScopedModel):
 
     def __str__(self) -> str:
         return f"Report for {self.student_id} in {self.term_id}"
+
+
+class TeachingAssignment(BranchScopedModel):
+    """What a teacher account may mark.
+
+    With no subject, the teacher is the class teacher: every subject of the class,
+    and each child's ratings, attendance and the class teacher's comment. With a
+    subject, only that subject's marks in that class.
+    """
+
+    branch = models.ForeignKey(
+        "schools.Branch", on_delete=models.CASCADE, related_name="teaching_assignments"
+    )
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="teaching_assignments"
+    )
+    school_class = models.ForeignKey(
+        "academics.Class", on_delete=models.CASCADE, related_name="teaching_assignments"
+    )
+    subject = models.ForeignKey(
+        "academics.Subject", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="teaching_assignments",
+    )
+
+    class Meta(BranchScopedModel.Meta):
+        abstract = False
+        constraints = [
+            models.UniqueConstraint(
+                fields=["teacher", "school_class", "subject"], name="one_assignment_per_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["teacher", "school_class"], condition=models.Q(subject__isnull=True),
+                name="one_class_teacher_assignment",
+            ),
+        ]
+
+    @property
+    def is_class_teacher(self) -> bool:
+        return self.subject_id is None
+
+
+class UploadStatus(models.TextChoices):
+    READING = "reading", "Reading"
+    READY = "ready", "Ready to check"
+    FAILED = "failed", "Could not be read"
+    SAVED = "saved", "Saved"
+
+
+class UploadKind(models.TextChoices):
+    SPREADSHEET = "spreadsheet", "Spreadsheet"
+    PHOTO = "photo", "Photo"
+
+
+class ScoreUpload(BranchScopedModel):
+    """One subject's marks for one class, from a spreadsheet or a photo of a score sheet.
+
+    Nothing is saved from here: ``rows`` prefill the score sheet, and the teacher
+    checks every mark and saves it there, like marks typed by hand.
+    """
+
+    branch = models.ForeignKey(
+        "schools.Branch", on_delete=models.CASCADE, related_name="score_uploads"
+    )
+    school_class = models.ForeignKey(
+        "academics.Class", on_delete=models.CASCADE, related_name="score_uploads"
+    )
+    term = models.ForeignKey("fees.Term", on_delete=models.CASCADE, related_name="score_uploads")
+    subject = models.ForeignKey(
+        "academics.Subject", on_delete=models.CASCADE, related_name="score_uploads"
+    )
+    kind = models.CharField(max_length=12, choices=UploadKind.choices)
+    status = models.CharField(max_length=10, choices=UploadStatus.choices, default=UploadStatus.READING)
+    file = models.FileField(upload_to="score-uploads/%Y/%m/", blank=True)
+    content_type = models.CharField(max_length=80, blank=True)
+    #: ``[{"student": pk or None, "name": "as written", "marks": ["12", null, ...],
+    #: "unsure": bool}]``, one per row read.
+    rows = models.JSONField(default=list, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    busy_until = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+
+    class Meta(BranchScopedModel.Meta):
+        abstract = False
+        ordering = ["-created_at"]
+
+    def matched(self) -> dict[int, list]:
+        return {row["student"]: row["marks"] for row in self.rows if row.get("student")}
+
+    def unmatched(self) -> list[dict]:
+        return [row for row in self.rows if not row.get("student")]

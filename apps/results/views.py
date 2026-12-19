@@ -25,6 +25,7 @@ from apps.fees.models import Term
 from apps.schools.models import School
 
 from . import cards, pdf
+from .access import Access
 from .forms import (
     ClassResultForm,
     ResultSettingsForm,
@@ -35,6 +36,7 @@ from .forms import (
 )
 from .models import (
     RATINGS,
+    UploadStatus,
     ClassResult,
     GradeBand,
     ResultStatus,
@@ -52,10 +54,23 @@ class ManageResultsMixin(CapabilityRequiredMixin):
     capability = Capability.MANAGE_RESULTS
 
 
-def class_and_term(class_pk, term_pk):
+def class_and_term(class_pk, term_pk, access: Access | None = None):
     klass = get_object_or_404(Class.objects.select_related("branch"), pk=class_pk)
     term = get_object_or_404(Term.objects, pk=term_pk, branch_id=klass.branch_id)
+    if access is not None and not access.can_open(klass):
+        # A teacher asking for a class they were not given: as if it did not exist.
+        raise Http404
     return klass, term
+
+
+class ClassMixin:
+    """Resolves the class and term from the URL, for an account that may open them."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            self.access = Access(request.user)
+            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"], self.access)
+        return super().dispatch(request, *args, **kwargs)
 
 
 def result_for(klass, term) -> ClassResult:
@@ -82,7 +97,8 @@ class ResultsIndexView(ReadResultsMixin, TemplateView):
         picked = self.request.GET.get("term", "")
         if picked.isdigit():
             chosen = next((t for t in terms if t.pk == int(picked)), None)
-        classes = Class.objects.filter(is_active=True).select_related("branch")
+        access = Access(self.request.user)
+        classes = access.classes(Class.objects.filter(is_active=True).select_related("branch"))
         if chosen is not None:
             pairs = [(k, chosen) for k in classes.filter(branch_id=chosen.branch_id)]
         else:
@@ -93,11 +109,12 @@ class ResultsIndexView(ReadResultsMixin, TemplateView):
         complete = sum(r.complete for r in rows)
         size = sum(r.students * r.subjects for r in rows)
         context.update({
-            "page_title": "Results",
+            "page_title": "My classes" if access.is_teacher else "Results",
+            "is_teacher": access.is_teacher,
             "rows": rows,
             "terms": terms,
             "chosen": chosen,
-            "has_term": bool(pairs) or chosen is not None,
+            "has_term": bool(pairs) or chosen is not None or any(t.is_current for t in terms),
             "many_campuses": many_campuses,
             "percent": int(complete * 100 / size) if size else 0,
             "ready": sum(1 for r in rows if r.state == "ready"),
@@ -113,20 +130,16 @@ class ResultsIndexView(ReadResultsMixin, TemplateView):
 # ===========================================================================
 
 
-class ClassResultView(ReadResultsMixin, TemplateView):
+class ClassResultView(ReadResultsMixin, ClassMixin, TemplateView):
     template_name = "results/class.html"
-
-    def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
-            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"])
-        return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, form=None, **kwargs):
         context = super().get_context_data(**kwargs)
         sheet = cards.class_cards(self.klass, self.term)
         result = sheet.result or result_for(self.klass, self.term)
         settings = sheet.marking.settings
-        owed = cards.owed_by_student([c.student for c in sheet.cards]) if settings.hold_for_fees else {}
+        owed = (cards.owed_by_student([c.student for c in sheet.cards])
+                if settings.hold_for_fees and self.access.sees_fees else {})
         students = [
             {
                 "card": card,
@@ -135,15 +148,19 @@ class ClassResultView(ReadResultsMixin, TemplateView):
             }
             for card in sorted(sheet.cards, key=lambda c: (c.position or 10**6, c.student.last_name))
         ]
-        missing = sum(1 for row in sheet.subject_progress() if not row["complete"])
+        progress = sheet.subject_progress()
+        for row in progress:
+            row["can_mark"] = self.access.can_mark(self.klass, row["subject"])
+        missing = sum(1 for row in progress if not row["complete"])
         context.update({
             "page_title": f"{self.klass.display_name} results",
             "klass": self.klass,
             "term": self.term,
             "result": result,
             "sheet": sheet,
-            "progress": sheet.subject_progress(),
+            "progress": progress,
             "students": students,
+            "sees_fees": self.access.sees_fees,
             "held_count": sum(1 for s in students if s["held"]),
             "missing": missing,
             "settings": settings,
@@ -197,14 +214,16 @@ class ScoreSheetView(ReadResultsMixin, TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"])
+            self.access = Access(request.user)
+            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"], self.access)
             self.subject = get_object_or_404(
                 Subject.objects, pk=kwargs["subject_pk"], classes=self.klass
             )
+            self.can_mark = self.access.can_mark(self.klass, self.subject)
         return super().dispatch(request, *args, **kwargs)
 
     def rows(self, typed=None, errors=None):
-        sheet = cards.class_cards(self.klass, self.term)
+        sheet = cards.class_cards(self.klass, self.term, year=False)
         group = sheet.marking.group_for(self.subject)
         columns = group.columns if group else []
         rows = []
@@ -226,9 +245,52 @@ class ScoreSheetView(ReadResultsMixin, TemplateView):
             rows.append({"card": card, "line": line, "values": values})
         return sheet, group, columns, rows
 
+    def upload(self):
+        """The upload these marks were read from (``?upload=`` or the posted field)."""
+        from .models import ScoreUpload
+
+        pk = self.request.GET.get("upload") or self.request.POST.get("upload") or ""
+        if not pk.isdigit() or not self.can_mark:
+            return None
+        return ScoreUpload.objects.filter(
+            pk=int(pk), school_class=self.klass, term=self.term, subject=self.subject,
+            status=UploadStatus.READY,
+        ).first()
+
+    def from_upload(self, upload, columns):
+        """The sheet's boxes, filled from ``upload`` over the marks already saved."""
+        sheet = cards.class_cards(self.klass, self.term, year=False)
+        typed, read, unsure = {}, set(), set()
+        found = upload.matched()
+        flagged = {row["student"] for row in upload.rows if row.get("student") and row.get("unsure")}
+        for card in sheet.cards:
+            line = next((l for l in card.lines if l.subject.pk == self.subject.pk), None)
+            marks = found.get(card.student.pk)
+            for index in range(len(columns)):
+                key = f"m-{card.student.pk}-{index}"
+                value = marks[index] if marks and index < len(marks) else None
+                if value not in (None, ""):
+                    typed[key] = str(value)
+                    read.add(key)
+                    if card.student.pk in flagged:
+                        unsure.add(key)
+                else:
+                    saved = line.marks[index] if line and index < len(line.marks) else None
+                    typed[key] = cards.show_number(saved) if saved is not None else ""
+        return typed, read, unsure
+
     def get_context_data(self, typed=None, errors=None, **kwargs):
         context = super().get_context_data(**kwargs)
+        upload = self.upload()
+        read, unsure = set(), set()
+        if upload is not None and typed is None:
+            group = cards.Marking(self.klass.school_id).group_for(self.subject)
+            typed, read, unsure = self.from_upload(upload, group.columns if group else [])
         sheet, group, columns, rows = self.rows(typed, errors)
+        for row in rows:
+            for value in row["values"]:
+                value["read"] = value["name"] in read
+                value["unsure"] = value["name"] in unsure
         context.update({
             "page_title": f"{self.subject.name} · {self.klass.display_name}",
             "klass": self.klass,
@@ -240,12 +302,15 @@ class ScoreSheetView(ReadResultsMixin, TemplateView):
             "errors": errors or {},
             "missing": sum(1 for r in rows if not (r["line"] and r["line"].complete)),
             "published": bool(sheet.result and sheet.result.is_published),
-            "can_manage": may_manage(self.request),
+            "can_manage": self.can_mark,
+            "upload": upload,
+            "unmatched": upload.unmatched() if upload else [],
+            "read_count": len({k.rsplit("-", 1)[0] for k in read}),
         })
         return context
 
     def post(self, request, *args, **kwargs):
-        if not may_manage(request):
+        if not self.can_mark:
             raise Http404
         sheet = cards.class_cards(self.klass, self.term)
         group = sheet.marking.group_for(self.subject)
@@ -292,6 +357,10 @@ class ScoreSheetView(ReadResultsMixin, TemplateView):
                     row.marks = stored
                     row.entered_by = request.user
                     row.save(update_fields=["marks", "entered_by", "updated_at"])
+        upload = self.upload()
+        if upload is not None:
+            upload.status = UploadStatus.SAVED
+            upload.save(update_fields=["status", "updated_at"])
         messages.success(request, f"{self.subject.name} marks saved.")
         if request.POST.get("next") == "class":
             return redirect(here(self.klass, self.term))
@@ -308,7 +377,8 @@ class ReportCardView(ReadResultsMixin, TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"])
+            self.access = Access(request.user)
+            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"], self.access)
             self.sheet = cards.class_cards(self.klass, self.term)
             self.card = self.sheet.card_for(kwargs["student_pk"])
             if self.card is None:
@@ -322,7 +392,8 @@ class ReportCardView(ReadResultsMixin, TemplateView):
         ratings = (report.ratings if report else {}) or {}
         ids = [c.student.pk for c in self.sheet.cards]
         index = ids.index(self.card.student.pk)
-        owed = cards.owed_by_student([self.card.student]).get(self.card.student.pk)
+        owed = (cards.owed_by_student([self.card.student]).get(self.card.student.pk)
+                if self.access.sees_fees else None)
         context.update({
             "page_title": self.card.student.full_name,
             "klass": self.klass,
@@ -345,12 +416,13 @@ class ReportCardView(ReadResultsMixin, TemplateView):
             "position_in_list": index + 1,
             "list_size": len(ids),
             "errors": errors or {},
-            "can_manage": may_manage(self.request),
+            "can_manage": self.access.can_edit_report(self.klass),
+            "can_head": self.access.manage,
         })
         return context
 
     def post(self, request, *args, **kwargs):
-        if not may_manage(request):
+        if not self.access.can_edit_report(self.klass):
             raise Http404
         settings = self.sheet.marking.settings
         errors = {}
@@ -380,7 +452,11 @@ class ReportCardView(ReadResultsMixin, TemplateView):
         # Ratings for traits the school no longer uses are kept, so turning a list
         # back on does not lose what was given.
         report.ratings = {**(report.ratings or {}), **ratings}
-        for field in ("class_teacher_comment", "head_comment", "counsellor_remark"):
+        # The head's comment and the counsellor's remark are the school's, not the
+        # class teacher's: a teacher's save leaves them as they were.
+        fields = ("class_teacher_comment", "head_comment", "counsellor_remark") if self.access.manage \
+            else ("class_teacher_comment",)
+        for field in fields:
             setattr(report, field, request.POST.get(field, "").strip()[:600])
         report.save()
         messages.success(request, f"{self.card.student.first_name}'s report saved.")
@@ -403,12 +479,13 @@ def pdf_response(content: bytes, filename: str) -> HttpResponse:
 
 class ReportPdfView(ReadResultsMixin, View):
     def get(self, request, class_pk, term_pk, student_pk):
-        klass, term = class_and_term(class_pk, term_pk)
+        access = Access(request.user)
+        klass, term = class_and_term(class_pk, term_pk, access)
         sheet = cards.class_cards(klass, term)
         card = sheet.card_for(student_pk)
         if card is None:
             raise Http404
-        owed = cards.owed_by_student([card.student])
+        owed = cards.owed_by_student([card.student]) if access.sees_fees else {}
         content = pdf.render(sheet, [card], owed=owed)
         name = slugify(f"{card.student.full_name} {term.name}") or "report"
         return pdf_response(content, f"{name}.pdf")
@@ -416,9 +493,10 @@ class ReportPdfView(ReadResultsMixin, View):
 
 class ClassPdfView(ReadResultsMixin, View):
     def get(self, request, class_pk, term_pk):
-        klass, term = class_and_term(class_pk, term_pk)
+        access = Access(request.user)
+        klass, term = class_and_term(class_pk, term_pk, access)
         sheet = cards.class_cards(klass, term)
-        owed = cards.owed_by_student([c.student for c in sheet.cards])
+        owed = cards.owed_by_student([c.student for c in sheet.cards]) if access.sees_fees else {}
         content = pdf.render(sheet, sheet.cards, owed=owed)
         name = slugify(f"{klass.display_name} {term.name} results") or "results"
         return pdf_response(content, f"{name}.pdf")
@@ -541,3 +619,245 @@ class ResultSettingsView(ManageResultsMixin, TemplateView):
             ])
         messages.success(request, "Saved. Every report card now follows these settings.")
         return redirect("results:settings")
+
+
+# ===========================================================================
+# Teachers: who marks which class
+# ===========================================================================
+
+
+def teachers_for(user):
+    """The teacher accounts this owner or principal may give classes to."""
+    from django.contrib.auth import get_user_model
+
+    from apps.core.roles import Role
+
+    if getattr(user, "school_id", None) is None:
+        return get_user_model().objects.none()
+    people = get_user_model().objects.filter(
+        school_id=user.school_id, role=Role.TEACHER, is_active=True,
+    ).select_related("branch")
+    if user.role == Role.PRINCIPAL and user.branch_id:
+        people = people.filter(branch_id=user.branch_id)
+    return people.order_by("first_name", "last_name", "username")
+
+
+class TeachersView(ManageResultsMixin, TemplateView):
+    template_name = "results/teachers.html"
+
+    def get_context_data(self, **kwargs):
+        from .models import TeachingAssignment
+
+        context = super().get_context_data(**kwargs)
+        people = list(teachers_for(self.request.user))
+        given: dict[int, list] = {}
+        for a in TeachingAssignment.objects.filter(teacher__in=people).select_related(
+            "school_class", "subject"
+        ).order_by("school_class__level", "school_class__year_in_level", "school_class__name"):
+            given.setdefault(a.teacher_id, []).append(a)
+        context.update({
+            "page_title": "Teachers",
+            "rows": [{"person": p, "given": given.get(p.pk, [])} for p in people],
+            "can_invite": has_capability(self.request.user, Capability.MANAGE_STAFF),
+        })
+        return context
+
+
+class TeacherView(ManageResultsMixin, TemplateView):
+    template_name = "results/teacher.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            self.person = get_object_or_404(teachers_for(request.user), pk=kwargs["user_pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def classes(self):
+        return list(
+            Class.objects.filter(is_active=True, branch_id=self.person.branch_id)
+            .prefetch_related("subjects")
+            .order_by("level", "year_in_level", "name")
+        )
+
+    def get_context_data(self, **kwargs):
+        from .models import TeachingAssignment
+
+        context = super().get_context_data(**kwargs)
+        mine = set(
+            TeachingAssignment.objects.filter(teacher=self.person)
+            .values_list("school_class_id", "subject_id")
+        )
+        rows = []
+        for klass in self.classes():
+            subjects = [
+                {"subject": s, "checked": (klass.pk, s.pk) in mine}
+                for s in klass.subjects.all() if s.is_active
+            ]
+            rows.append({
+                "klass": klass,
+                "class_teacher": (klass.pk, None) in mine,
+                "subjects": subjects,
+                "some_subjects": any(s["checked"] for s in subjects),
+            })
+        context.update({
+            "page_title": self.person.get_full_name() or self.person.username,
+            "person": self.person,
+            "rows": rows,
+        })
+        return context
+
+    def post(self, request, *args, **kwargs):
+        from .models import TeachingAssignment
+
+        wanted = set()
+        for klass in self.classes():
+            if request.POST.get(f"ct-{klass.pk}"):
+                wanted.add((klass.pk, None))
+            subject_ids = {s.pk for s in klass.subjects.all() if s.is_active}
+            for value in request.POST.getlist(f"sub-{klass.pk}"):
+                if value.isdigit() and int(value) in subject_ids:
+                    wanted.add((klass.pk, int(value)))
+        current = {
+            (a.school_class_id, a.subject_id): a
+            for a in TeachingAssignment.objects.filter(teacher=self.person)
+        }
+        with transaction.atomic():
+            for key, assignment in current.items():
+                if key not in wanted:
+                    assignment.delete()
+            for class_id, subject_id in wanted - set(current):
+                TeachingAssignment.all_objects.create(
+                    branch_id=self.person.branch_id, school_id=self.person.school_id,
+                    teacher=self.person, school_class_id=class_id, subject_id=subject_id,
+                )
+        messages.success(request, f"Saved {self.person.first_name or self.person.username}'s classes.")
+        return redirect(reverse("results:teachers"))
+
+
+# ===========================================================================
+# Marks from a spreadsheet or a photo
+# ===========================================================================
+
+
+class SubjectMixin:
+    """Class, term and subject from the URL, for an account that may mark it."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            access = Access(request.user)
+            self.klass, self.term = class_and_term(kwargs["class_pk"], kwargs["term_pk"], access)
+            self.subject = get_object_or_404(Subject.objects, pk=kwargs["subject_pk"], classes=self.klass)
+            if not access.can_mark(self.klass, self.subject):
+                raise Http404
+            self.group = cards.Marking(self.klass.school_id).group_for(self.subject)
+            if self.group is None:
+                raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def sheet_url(self, upload=None) -> str:
+        url = reverse("results:scores", args=[self.klass.pk, self.term.pk, self.subject.pk])
+        return f"{url}?upload={upload.pk}" if upload else url
+
+
+class ScoreUploadView(ReadResultsMixin, SubjectMixin, TemplateView):
+    template_name = "results/upload.html"
+
+    def get_context_data(self, error="", **kwargs):
+        from . import uploads
+
+        context = super().get_context_data(**kwargs)
+        context.update({
+            "page_title": f"Upload {self.subject.name} marks",
+            "klass": self.klass,
+            "term": self.term,
+            "subject": self.subject,
+            "columns": self.group.columns,
+            "photos_on": uploads.photos_on(),
+            "error": error,
+        })
+        return context
+
+    def post(self, request, *args, **kwargs):
+        import os
+
+        from . import uploads
+        from .models import ScoreUpload, UploadKind
+
+        kind = request.POST.get("kind")
+        upload_file = request.FILES.get("file")
+        allowed = uploads.SPREADSHEET_TYPES if kind == UploadKind.SPREADSHEET else uploads.PHOTO_TYPES
+        if kind not in UploadKind.values or upload_file is None:
+            return self.render_to_response(self.get_context_data(error="Choose a file first."), status=400)
+        if kind == UploadKind.PHOTO and not uploads.photos_on():
+            raise Http404
+        ext = os.path.splitext(upload_file.name or "")[1].lower()
+        if ext not in allowed:
+            names = ", ".join(sorted(e.lstrip(".") for e in allowed))
+            return self.render_to_response(self.get_context_data(
+                error=f"{upload_file.name} can't be used. These kinds can: {names}."), status=400)
+        if upload_file.size > uploads.MAX_BYTES:
+            return self.render_to_response(self.get_context_data(
+                error=f"That file is {upload_file.size / 1_048_576:.1f} MB. The limit is 15 MB."), status=400)
+        record = ScoreUpload(
+            branch=self.klass.branch, school_id=self.klass.school_id, school_class=self.klass,
+            term=self.term, subject=self.subject, kind=kind, content_type=allowed[ext],
+            created_by=request.user,
+        )
+        if kind == UploadKind.SPREADSHEET:
+            sheet = cards.class_cards(self.klass, self.term, year=False)
+            try:
+                read = uploads.read_spreadsheet(upload_file.read(), ext, self.group.columns)
+            except uploads.UploadError as problem:
+                return self.render_to_response(self.get_context_data(error=str(problem)), status=400)
+            record.rows = uploads.rows_from(read, [c.student for c in sheet.cards])
+            record.status = UploadStatus.READY
+            record.save()
+            return redirect(self.sheet_url(record))
+        record.file = upload_file
+        record.save()
+        uploads.start(record)
+        return redirect(reverse("results:upload_wait", args=[self.klass.pk, self.term.pk, self.subject.pk, record.pk]))
+
+
+class UploadTemplateView(ReadResultsMixin, SubjectMixin, View):
+    def get(self, request, *args, **kwargs):
+        from . import uploads
+
+        sheet = cards.class_cards(self.klass, self.term, year=False)
+        content = uploads.template_workbook(sheet, self.group, self.subject)
+        name = slugify(f"{self.klass.display_name} {self.subject.name} marks") or "marks"
+        response = HttpResponse(
+            content, content_type=uploads.SPREADSHEET_TYPES[".xlsx"],
+        )
+        response["Content-Disposition"] = f'attachment; filename="{name}.xlsx"'
+        return response
+
+
+class UploadWaitView(ReadResultsMixin, SubjectMixin, TemplateView):
+    """While a photo is read. The page reloads itself until it is ready."""
+
+    template_name = "results/upload_wait.html"
+
+    def get(self, request, *args, **kwargs):
+        from . import uploads
+        from .models import ScoreUpload
+
+        self.record = get_object_or_404(
+            ScoreUpload.objects, pk=kwargs["upload_pk"], school_class=self.klass,
+            term=self.term, subject=self.subject,
+        )
+        if self.record.status == UploadStatus.READY:
+            return redirect(self.sheet_url(self.record))
+        if self.record.status == UploadStatus.READING:
+            uploads.start(self.record)  # carries on after a restart; a no-op while held
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({
+            "page_title": f"Reading {self.subject.name} marks",
+            "record": self.record,
+            "klass": self.klass,
+            "term": self.term,
+            "subject": self.subject,
+        })
+        return context

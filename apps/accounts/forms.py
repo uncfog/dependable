@@ -163,7 +163,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
     #:
     #: Both are refused in ``clean_role`` as well, not just left out of the
     #: choices, because a ``<select>`` is a suggestion and a POST is not.
-    ASSIGNABLE_ROLES = (Role.PRINCIPAL, Role.BURSAR)
+    ASSIGNABLE_ROLES = (Role.PRINCIPAL, Role.BURSAR, Role.TEACHER)
 
     full_name = forms.CharField(
         label="Full name", max_length=150,
@@ -183,7 +183,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
         queryset=Branch.objects.none(),
         required=False,
         label="Campus",
-        help_text="Principals and bursars work at one campus. Leave blank for "
+        help_text="Principals, bursars and teachers work at one campus. Leave blank for "
                   "an account that covers the whole school.",
     )
     job_title = forms.CharField(
@@ -230,7 +230,7 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
                 "staff for one."
             )
         role, branch = cleaned.get("role"), cleaned.get("branch")
-        if role in {Role.PRINCIPAL, Role.BURSAR} and branch is None:
+        if role in {Role.PRINCIPAL, Role.BURSAR, Role.TEACHER} and branch is None:
             self.add_error(
                 "branch",
                 f"A {Role(role).label.lower()} works at one campus. Choose which.",

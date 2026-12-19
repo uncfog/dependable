@@ -30,6 +30,8 @@ ROLE_HOME: dict[str, str] = {
     Role.SCHOOL_OWNER: "core:school_dashboard",
     Role.PRINCIPAL: "core:branch_dashboard",
     Role.BURSAR: "core:bursar_dashboard",
+    # A teacher's day is their classes' marks, so Results is their home.
+    Role.TEACHER: "results:index",
 }
 
 #: An account whose role we do not recognise gets the narrowest dashboard, the
@@ -224,6 +226,9 @@ class ResolvedSection:
 
 
 ALL_ROLES = tuple(Role.values)
+#: Everyone but a teacher. A teacher's work is the marks of their own classes
+#: (Results); the roster, the classes list and the money are not theirs to open.
+_OFFICE_ROLES = tuple(r for r in Role.values if r != Role.TEACHER)
 _LEADERSHIP = (Role.PLATFORM_OWNER, Role.SCHOOL_OWNER, Role.PRINCIPAL)
 
 #: Everyone who works *at a school*, as opposed to on the platform. Used by the
@@ -303,7 +308,7 @@ NAVIGATION: tuple[NavSection, ...] = (
             # A bursar reads the roster to record payments against it;
             # owner/principal level enrols and edits (Capability.MANAGE_STUDENTS),
             # so every role gets the link.
-            NavItem("Students", "students:student_list", "students", ALL_ROLES,
+            NavItem("Students", "students:student_list", "students", _OFFICE_ROLES,
                     tour="nav-students"),
             NavItem("Families", "families:list", "users", _SCHOOL_SIDE,
                     capability="view_families", module="families"),
@@ -316,8 +321,8 @@ NAVIGATION: tuple[NavSection, ...] = (
         items=(
             # Every role may read the academic setup; only owner/principal
             # level roles get the edit controls (see Capability.MANAGE_ACADEMICS).
-            NavItem("Classes", "academics:class_list", "grid", ALL_ROLES),
-            NavItem("Subjects", "academics:subject_list", "book", ALL_ROLES),
+            NavItem("Classes", "academics:class_list", "grid", _OFFICE_ROLES),
+            NavItem("Subjects", "academics:subject_list", "book", _OFFICE_ROLES),
             # Report cards. The owner and the principal mark, comment and publish.
             NavItem("Results", "results:index", "clipboard", _LEADERSHIP,
                     capability="view_results", module="results"),
@@ -328,15 +333,15 @@ NAVIGATION: tuple[NavSection, ...] = (
         items=(
             # A bursar reads the fee structure; owner/principal level sets it
             # (see Capability.MANAGE_FEES), so every role gets the link.
-            NavItem("Fee Structures", "fees:structure_list", "money", ALL_ROLES,
+            NavItem("Fee Structures", "fees:structure_list", "money", _OFFICE_ROLES,
                     tour="nav-fees"),
             NavItem("Terms", "fees:term_list", "calendar", _LEADERSHIP),
             # A bursar records and confirms; owner and principal level also
             # view and void (see Capability.VOID_PAYMENTS), so every role gets
             # the link.
-            NavItem("Payments", "payments:index", "money", ALL_ROLES,
+            NavItem("Payments", "payments:index", "money", _OFFICE_ROLES,
                     tour="nav-payments"),
-            NavItem("Family payments", "payments:shared_list", "money", ALL_ROLES,
+            NavItem("Family payments", "payments:shared_list", "money", _OFFICE_ROLES,
                     capability="view_payments", module="families"),
             # Parents paying from their phones: pay codes for fee slips, and how a
             # part payment is shared. School-side only, like the module.
@@ -500,6 +505,7 @@ BOTTOM_NAV: dict[str, tuple[str, ...]] = {
     Role.BURSAR: (
         HOME, "students:student_list", FEES, "reports:index", ME,
     ),
+    Role.TEACHER: (HOME, ME),
 }
 
 #: The bar's short names, keyed by URL name. The sidebar's labels are written

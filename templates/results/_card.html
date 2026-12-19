@@ -46,6 +46,41 @@ prints fees on its cards.
     </div>
   {% endfor %}
 
+  {% if card.year and card.year.subjects %}
+    <div class="result-table-wrap">
+      <p class="result-box-title px-4 pt-3" id="session-{{ card.student.pk }}">The session{% if sheet.term.academic_year %} &middot; {{ sheet.term.academic_year }}{% endif %} (marks out of 100)</p>
+      <table class="result-table" aria-labelledby="session-{{ card.student.pk }}">
+        <thead>
+          <tr>
+            <th scope="col" class="text-left">Subject</th>
+            {% for t in card.year.terms %}<th scope="col">{{ t.get_sequence_display }}</th>{% endfor %}
+            <th scope="col">Average</th>
+            <th scope="col" class="text-right">Remark</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in card.year.subjects %}
+            <tr>
+              <th scope="row" class="text-left">{{ row.subject.name }}</th>
+              {% for value in row.shown %}<td>{{ value }}</td>{% endfor %}
+              <td class="font-bold">{{ row.average }}</td>
+              <td class="text-right font-semibold">{{ row.remark|default:"–" }}</td>
+            </tr>
+          {% endfor %}
+          <tr>
+            <th scope="row" class="text-left">Term average</th>
+            {% for value in card.year.shown_term_averages %}<td>{{ value }}</td>{% endfor %}
+            <td class="font-bold">{{ card.year.average|default:"–" }}</td>
+            <td class="text-right font-semibold">{{ card.year.remark|default:"–" }}</td>
+          </tr>
+        </tbody>
+      </table>
+      {% if settings.show_position %}
+        <p class="px-4 pb-3 pt-1 text-sm text-ink-700">Position for the session: <b>{{ card.year.position_label }}</b> of {{ card.year.class_size }}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
   {% if settings.trait_list or settings.skill_list %}
     <div class="grid gap-3 sm:grid-cols-2">
       {% if settings.trait_list %}

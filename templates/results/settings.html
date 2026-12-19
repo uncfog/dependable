@@ -74,7 +74,7 @@ removes it. Read and saved in apps.results.views.ResultSettingsView.
   <p class="section-label">3 &middot; What the report card shows</p>
   <div class="card card-pad space-y-1">
     {% for field in form %}
-      {% if field.name in "show_position show_marks_obtained show_attendance show_affective show_psychomotor show_class_teacher_comment show_head_comment show_counsellor_remark show_fees show_next_term" %}
+      {% if field.name in "show_position show_marks_obtained show_attendance show_affective show_psychomotor show_class_teacher_comment show_head_comment show_counsellor_remark show_fees show_next_term show_year_summary" %}
         <label class="flex min-h-touch items-center justify-between gap-3">
           <span class="min-w-0">
             <span class="block text-sm font-semibold">{{ field.label|capfirst }}</span>
@@ -108,6 +108,16 @@ removes it. Read and saved in apps.results.views.ResultSettingsView.
       {{ form.hold_allowance }}
       <span class="block text-xs text-panel-muted">{{ form.hold_allowance.help_text }}</span>
       {% for error in form.hold_allowance.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </label>
+  </div>
+
+  <p class="section-label">5 &middot; Moving up a class</p>
+  <div class="card card-pad">
+    <label class="block">
+      <span class="field-label">{{ form.promotion_mark.label|capfirst }} (%)</span>
+      {{ form.promotion_mark }}
+      <span class="block text-xs text-ink-600">{{ form.promotion_mark.help_text }}</span>
+      {% for error in form.promotion_mark.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
     </label>
   </div>
 

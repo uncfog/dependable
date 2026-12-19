@@ -2,7 +2,16 @@ from django.contrib import admin
 
 from apps.core.admin import TenantScopedAdminMixin
 
-from .models import ClassResult, GradeBand, ResultSettings, Score, ScoreGroup, StudentReport
+from .models import (
+    ClassResult,
+    GradeBand,
+    ResultSettings,
+    Score,
+    ScoreGroup,
+    ScoreUpload,
+    StudentReport,
+    TeachingAssignment,
+)
 
 
 @admin.register(ResultSettings)
@@ -38,3 +47,14 @@ class ScoreAdmin(TenantScopedAdminMixin):
 class StudentReportAdmin(TenantScopedAdminMixin):
     list_display = ("student", "term", "days_present")
     raw_id_fields = ("student", "term")
+
+
+@admin.register(TeachingAssignment)
+class TeachingAssignmentAdmin(TenantScopedAdminMixin):
+    list_display = ("teacher", "school_class", "subject")
+
+
+@admin.register(ScoreUpload)
+class ScoreUploadAdmin(TenantScopedAdminMixin):
+    list_display = ("school_class", "subject", "term", "kind", "status", "created_at")
+    list_filter = ("kind", "status")

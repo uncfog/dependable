@@ -7,6 +7,9 @@ apps.results.cards.overview. Green is done, amber is under way; nothing here is
 owed, so nothing is red.
 {% endcomment %}
 
+{# A teacher's home: no back arrow, as on every home screen. #}
+{% block header_back %}{% if not is_teacher %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block page_actions %}
   {% if can_set_up %}
     <a href="{% url 'results:settings' %}" class="btn btn-secondary text-sm max-lg:hidden">How results look</a>
@@ -68,7 +71,23 @@ owed, so nothing is red.
         {% endfor %}
       </div>
     {% else %}
-      <p class="card card-pad text-sm text-ink-600">No active classes yet. Add classes and subjects first.</p>
+      {% if is_teacher %}
+        <p class="card card-pad text-sm text-ink-600">You haven't been given a class yet. Ask your principal to add you under Results &rsaquo; Teachers.</p>
+      {% else %}
+        <p class="card card-pad text-sm text-ink-600">No active classes yet. Add classes and subjects first.</p>
+      {% endif %}
+    {% endif %}
+
+    {% if not is_teacher %}
+      <div class="list-card">
+        <a href="{% url 'results:teachers' %}" class="list-row">
+          <span class="min-w-0 flex-1">
+            <span class="row-title block">Teachers</span>
+            <span class="row-meta block">Who marks which class and subject</span>
+          </span>
+          {% include "partials/_chevron.html" %}
+        </a>
+      </div>
     {% endif %}
 
     {% if can_set_up %}

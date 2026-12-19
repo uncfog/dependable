@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% comment %}
+One teacher's classes. "Class teacher" covers every subject of the class and the
+children's reports; otherwise tick the subjects they mark there.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:teachers' %}{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">Teacher{% if person.branch %} &middot; {{ person.branch.name }}{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+<form method="post" class="mx-auto max-w-2xl space-y-4">
+  {% csrf_token %}
+  {% if rows %}
+    {% for row in rows %}
+      <fieldset class="card card-pad">
+        <legend class="sr-only">{{ row.klass.display_name }}</legend>
+        <p class="font-bold">{{ row.klass.display_name }}</p>
+        <label class="mt-2 flex min-h-touch items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" class="field-checkbox" name="ct-{{ row.klass.pk }}" value="1"{% if row.class_teacher %} checked{% endif %}>
+          <span>Class teacher <span class="font-normal text-ink-600">&middot; every subject and the reports</span></span>
+        </label>
+        {% if row.subjects %}
+          <details class="mt-1"{% if row.some_subjects %} open{% endif %}>
+            <summary class="cursor-pointer py-2 text-sm font-semibold">Or only these subjects</summary>
+            <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {% for s in row.subjects %}
+                <label class="flex min-h-touch items-center gap-2 text-sm">
+                  <input type="checkbox" class="field-checkbox" name="sub-{{ row.klass.pk }}" value="{{ s.subject.pk }}"{% if s.checked %} checked{% endif %}>
+                  <span>{{ s.subject.name }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      </fieldset>
+    {% endfor %}
+    <button class="btn btn-primary btn-full" type="submit">Save</button>
+  {% else %}
+    <p class="card card-pad text-sm text-ink-600">There are no classes at {{ person.branch.name|default:"this campus" }} yet.</p>
+  {% endif %}
+</form>
+{% endblock %}

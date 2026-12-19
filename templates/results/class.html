@@ -43,6 +43,7 @@ they are not overdue in this screen's sense, only waiting on fees.
               <span class="numeric text-sm font-bold {% if row.complete %}tone-text-paid{% elif row.done %}tone-text-partial{% else %}text-ink-600{% endif %}">{{ row.done }}/{{ row.size }}</span>
             </span>
             <span class="bar-track"><i{% if row.complete %} class="tone-bg-paid"{% elif row.done %} class="tone-bg-partial"{% endif %} style="width: {{ row.percent }}%"></i></span>
+            {% if not row.can_mark %}<span class="row-meta mt-1.5 block">View only</span>{% endif %}
           </span>
           {% include "partials/_chevron.html" %}
         </a>
