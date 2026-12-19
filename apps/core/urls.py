@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.schools import plan_views
 
+from .welcome_fees import WelcomeFeesView
 from . import account_views, views
 
 app_name = "core"
@@ -64,6 +65,7 @@ urlpatterns = [
     path("welcome/", views.OnboardingView.as_view(), name="onboarding"),
     # Where parents pay: sign-up's step 4, and the school account under Me after.
     path("welcome/bank/", views.PaymentAccountView.as_view(), name="payment_account"),
+    path("welcome/fees/", WelcomeFeesView.as_view(), name="welcome_fees"),
     # The bottom bar's Me, and the Menu grid it and the home screen open.
     path("me/", account_views.MeView.as_view(), name="me"),
     path("services/", account_views.ServicesView.as_view(), name="services"),

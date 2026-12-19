@@ -40,9 +40,11 @@ from apps.students.models import Sex, Student
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 try:
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from playwright.sync_api import sync_playwright
 except ImportError:  # pragma: no cover
     sync_playwright = None
+    PlaywrightTimeout = Exception
 
 PASSWORD = "e2e-only-not-a-real-password-41"
 DESKTOP = {"width": 1440, "height": 900}
@@ -73,6 +75,22 @@ class BrowserTestCase(StaticLiveServerTestCase):
         cls.playwright = sync_playwright().start()
         channel = os.environ.get("E2E_BROWSER_CHANNEL") or None
         cls.browser = cls.playwright.chromium.launch(channel=channel)
+
+    @staticmethod
+    def wait_for_service_worker(page):
+        """Wait until the service worker controls the page.
+
+        A page that loaded before the worker was active is taken over by its
+        clients.claim(); on a slow CI runner that can lag well behind `ready`.
+        Staff reach the next screen on a later page load, which the worker
+        always controls, so a reload here is that later load, not a way round it.
+        """
+        page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        try:
+            page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=5000)
+        except PlaywrightTimeout:
+            page.reload()
+            page.wait_for_function("navigator.serviceWorker.controller !== null")
 
     @classmethod
     def tearDownClass(cls):
@@ -207,8 +225,7 @@ class FamilyPaymentTests(BrowserTestCase):
 class InstalledAppTests(BrowserTestCase):
     def ready(self, page):
         """Wait until the service worker controls the page, then load through it."""
-        page.evaluate("navigator.serviceWorker.ready.then(() => true)")
-        page.wait_for_function("navigator.serviceWorker.controller !== null")
+        self.wait_for_service_worker(page)
 
     def test_a_private_page_is_never_stored_and_offline_shows_nothing_of_it(self):
         page = self.page_for(PHONE)
@@ -595,7 +612,7 @@ class SignupStepperTests(BrowserTestCase):
             give_back.check()
         page.locator('[data-signup-step="1"] [data-signup-next]').click()
 
-        self.assertIn("Step 2 of 4", page.locator("[data-signup-label]").inner_text())
+        self.assertIn("Step 2 of 5", page.locator("[data-signup-label]").inner_text())
         form.locator('[name="school_name"]').fill("Stepper Academy")
         form.locator('[name="full_name"]').fill("Ada Stepper")
         form.locator('[name="phone"]').fill("0803 123 4567")
@@ -618,7 +635,19 @@ class SignupStepperTests(BrowserTestCase):
         ), 0)
 
         page.get_by_role("link", name="Skip", exact=True).click()
+
+        # Step 5: the school fees for each class, then on to Go live.
+        page.wait_for_url("**/welcome/fees/**")
+        page.locator("input[data-money]").first.press_sequentially("45000", delay=10)
+        page.get_by_role("button", name="Same for all").click()
+        page.get_by_role("button", name="Save and continue").click()
         page.wait_for_url("**/founding/go-live/**")
+        self.assertEqual(
+            FeeComponent.all_objects.filter(
+                fee_structure__school_class__school__name="Stepper Academy", amount=45000,
+            ).count(),
+            Class.all_objects.filter(school__name="Stepper Academy").count(),
+        )
         self.assertEqual(page.script_errors, [])
 
 

@@ -6,7 +6,7 @@ payment, then "Who still owes" with a search and Owing / Paid / All. An owner ge
 what waits to be checked and recent activity instead of the task cards, unless
 they record payments themselves. No navigation tiles here (the owner's decision):
 the bottom bar and Me reach every page.
-Hidden from lg up, where the band, the status tiles and Quick access do this job.
+Hidden from lg up, where the band, the status tiles and core/_wide_home.html show the same.
 
 The lists read scoped managers: nobody else's school or campus appears.
 {% endcomment %}
@@ -66,55 +66,9 @@ The lists read scoped managers: nobody else's school or campus appears.
       </section>
     {% endif %}
 
-    {% if who_counts %}
-      <section class="card p-4" id="who-owes" aria-labelledby="who-heading">
-        <h2 id="who-heading" class="section-label">Who still owes</h2>
-        <form method="get" action="#who-owes" role="search" class="mt-2">
-          <input type="hidden" name="who" value="{{ who_tab }}">
-          <label class="sr-only" for="who-q">Find a child</label>
-          <input type="search" id="who-q" name="who_q" value="{{ who_query }}" class="field-input" placeholder="Name, class or admission number" autocomplete="off">
-        </form>
-        <nav class="pill-tabs mt-3" aria-label="Show">
-          {% for tab in who_tabs %}
-            <a class="pill-tab" href="{{ tab.href }}" {% if tab.key == who_tab %}aria-current="page"{% endif %}>{{ tab.label }}<span class="numeric ml-1.5 opacity-80">{{ tab.count }}</span></a>
-          {% endfor %}
-        </nav>
-        {% if owed_rows %}
-          <div class="mt-2 divide-y divide-ink-200">
-            {% for row in owed_rows %}
-              <a class="list-row" href="{{ row.student.get_absolute_url }}">
-                <span class="avatar avatar-sm bg-mint-soft" aria-hidden="true">{{ row.student.first_name|first|upper }}</span>
-                <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ row.student.full_name }}</span><span class="row-meta">{{ row.student.school_class.display_name }}</span></span>
-                <span class="numeric font-extrabold {% if row.owed %}text-ink-900{% else %}tone-text-paid{% endif %}">{% if row.owed %}<span class="amount-real">{{ row.owed|naira }}</span><span class="amount-mask" aria-hidden="true">₦ •••</span>{% else %}Paid{% endif %}</span>
-              </a>
-            {% endfor %}
-          </div>
-          {% url 'students:student_list' as students_url %}
-          {% if owed_more and students_url in nav_hrefs %}<a class="pill-btn mt-3" href="{{ who_see_all }}">See all {{ who_total }}</a>{% endif %}
-        {% elif who_query %}
-          <p class="mt-3 row-meta">Nobody here matches "{{ who_query }}".</p>
-        {% elif who_tab == "owing" %}
-          <p class="mt-3 row-meta">Nobody owes anything this term.</p>
-        {% else %}
-          <p class="mt-3 row-meta">Nobody to show yet.</p>
-        {% endif %}
-      </section>
-    {% endif %}
+    {% include "core/_who_owes.html" with anchor="who-owes" %}
 
-    {% if activity %}
-      <section class="card p-4" aria-labelledby="activity-heading">
-        <h2 id="activity-heading" class="section-label">Recent activity</h2>
-        <div class="mt-1 divide-y divide-ink-200">
-          {% for item in activity %}
-            <div class="list-row">
-              <span class="status-dot status-dot-still {% if item.tone == 'paid' %}status-dot-paid{% endif %}" aria-hidden="true"></span>
-              <span class="min-w-0 flex-1"><span class="row-title block {% if item.tone == 'void' %}line-through{% endif %}">{{ item.title }}</span><span class="row-meta">{{ item.who }} &middot; {{ item.when|timesince }} ago</span></span>
-              {% if item.amount %}<span class="numeric font-extrabold text-ink-900">{{ item.amount|naira }}</span>{% endif %}
-            </div>
-          {% endfor %}
-        </div>
-      </section>
-    {% endif %}
+    {% include "core/_activity.html" with anchor="activity" %}
   {% endif %}
 
 </div>

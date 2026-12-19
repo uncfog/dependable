@@ -201,7 +201,11 @@ class StudentFilterForm(forms.Form):
     # The chips above the roster. Worked out from each child's ledger, not stored.
     balance = forms.ChoiceField(
         required=False,
-        choices=[("", "All"), ("owes", "Owes"), ("paid", "Paid in full")],
+        choices=[
+            ("", "All"), ("owes", "Owes"), ("paid", "Paid in full"),
+            # The home's count tiles link to these; only those links show them.
+            ("partial", "Part paid"), ("unpaid", "Unpaid"), ("overdue", "Overdue"),
+        ],
     )
 
     def __init__(self, *args, **kwargs):

@@ -69,9 +69,15 @@ class RecentPaymentsTestCase(PaymentsTestCase):
 
 
 class RoleVisibilityTests(RecentPaymentsTestCase):
-    def test_every_money_role_gets_the_section(self):
+    def test_the_owner_gets_recent_activity_instead(self):
+        # The laptop home shows the owner what the phone does (19 Dec): the
+        # audit log's Recent activity, which says who did it.
+        response = self.feed_on(self.owner, "core:school_dashboard")
+        self.assertNotContains(response, "Recent payments")
+        self.assertContains(response, "Recent activity")
+
+    def test_every_other_money_role_gets_the_section(self):
         for user, url_name in (
-            (self.owner, "core:school_dashboard"),
             (self.principal, "core:branch_dashboard"),
             (self.bursar, "core:bursar_dashboard"),
         ):

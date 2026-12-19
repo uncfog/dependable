@@ -27,8 +27,7 @@ class OfflineWorkspaceTests(BrowserTestCase):
     def set_up_device(self, role="owner", viewport=PHONE, pin=PIN):
         page = self.page_for(viewport)
         self.sign_in(page, role)
-        page.evaluate("navigator.serviceWorker.ready.then(() => true)")
-        page.wait_for_function("navigator.serviceWorker.controller !== null")
+        self.wait_for_service_worker(page)
         page.add_init_script("window.print = () => { window.__printed = true; }")
         self.go(page, "/office/")
         page.wait_for_selector("text=Set a PIN for this device")

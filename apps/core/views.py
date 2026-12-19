@@ -446,9 +446,13 @@ class SignupView(FormView):
             self.request,
             f"{school.name} is set up. Import your students and fees, then go live.",
         )
-        return HttpResponseRedirect(
-            reverse("core:payment_account")
+        # Step 4 (where parents pay), then step 5 (each class's fees), then Go live.
+        fees = (
+            reverse("core:welcome_fees")
             + "?" + urlencode({"next": reverse("founding:go_live"), "welcome": "1"})
+        )
+        return HttpResponseRedirect(
+            reverse("core:payment_account") + "?" + urlencode({"next": fees, "welcome": "1"})
         )
 
 
@@ -1126,8 +1130,8 @@ def who_owes(request, capabilities) -> dict:
         "who_counts": counts,
         "who_tabs": [
             {"key": key, "label": label, "count": counts[key],
-             "href": "?" + urlencode({"who": key, **({"who_q": query} if query else {})})
-             + "#who-owes"}
+             # The template adds the card's own #anchor: there is one per screen size.
+             "href": "?" + urlencode({"who": key, **({"who_q": query} if query else {})})}
             for key, label, _flt in WHO_TABS
         ],
         "who_see_all": see_all,

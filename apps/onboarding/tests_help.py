@@ -162,6 +162,19 @@ class SnapWithTheReaderTests(HelpTestCase):
         self.assertContains(page, "Tobi Ade")
         self.assertContains(page, batch.get_absolute_url())
 
+    def test_an_iphone_heic_photo_is_read_like_a_jpeg(self):
+        from pillow_heif import from_pillow
+
+        buffer = BytesIO()
+        from_pillow(Image.new("RGB", (40, 30), "white")).save(buffer, format="HEIF")
+        upload = SimpleUploadedFile("IMG_0001.HEIC", buffer.getvalue(), content_type="image/heic")
+        with mock.patch.object(reader, "_ask", return_value=[read_child()]) as ask:
+            self.snap(upload)
+        help_request = MigrationRequest.all_objects.get()
+        self.assertEqual(help_request.status, HelpStatus.READY)
+        self.assertEqual(ask.call_args.args[0], "image/jpeg")
+        self.assertEqual(help_request.files.get().read_error, "")
+
     def test_a_page_that_cannot_be_read_goes_to_the_team(self):
         with mock.patch.object(reader, "_ask", side_effect=reader.ReadError("Too blurry.")):
             self.snap()

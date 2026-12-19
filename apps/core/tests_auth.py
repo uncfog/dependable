@@ -48,10 +48,11 @@ def signup_post(**overrides) -> dict:
 
 
 def after_signup(next_url: str) -> str:
-    """Where a new owner is sent: the bank step, which then goes on to ``next_url``."""
+    """Where a new owner is sent: the bank step, then the fees step, then ``next_url``."""
     from urllib.parse import urlencode
 
-    return reverse("core:payment_account") + "?" + urlencode({"next": next_url, "welcome": "1"})
+    fees = reverse("core:welcome_fees") + "?" + urlencode({"next": next_url, "welcome": "1"})
+    return reverse("core:payment_account") + "?" + urlencode({"next": fees, "welcome": "1"})
 
 
 class PublicPagesTests(TestCase):
@@ -133,9 +134,9 @@ class SignupTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["user"].is_authenticated)
         self.assertEqual(response.context["user"].role, Role.SCHOOL_OWNER)
-        # Step 4 first: where parents pay, then on to Go live.
+        # Step 4 first: where parents pay, then each class's fees, then Go live.
         self.assertContains(response, "Where parents pay")
-        self.assertContains(response, "Step 4 of 4")
+        self.assertContains(response, "Step 4 of 5")
 
     def test_a_one_word_name_does_not_crash(self):
         self.client.post(self.url, signup_post(full_name="Ngozi"))
@@ -565,7 +566,7 @@ class PlanBeforeOnboardingTests(TestCase):
         self.assertIn("sc-logo", body)
         self.assertIn("sc-pill sc-pill-mint", body)
         self.assertIn('class="sc-link"', body)
-        self.assertIn("Step 1 of 4", body)
+        self.assertIn("Step 1 of 5", body)
         self.assertIn("data-stepper-part", body)
         self.assertNotIn("data-theme-toggle", body)
         self.assertNotIn("auth-shell", body)

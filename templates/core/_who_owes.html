@@ -1,0 +1,42 @@
+{% load money %}
+{% comment %}
+"Who still owes" on the home (core.views.who_owes): a search, Owing / Paid / All
+with their counts, and the ten biggest debts. On the phone home and on the
+laptop home; `anchor` names this copy, so each has its own ids, and `wide`
+gives it the laptop's card heading.
+{% endcomment %}
+{% if who_counts %}
+  <section class="card {% if wide %}card-pad{% else %}p-4{% endif %}" id="{{ anchor }}" aria-labelledby="{{ anchor }}-heading">
+    <h2 id="{{ anchor }}-heading" class="{% if wide %}card-heading{% else %}section-label{% endif %}">Who still owes</h2>
+    <form method="get" action="#{{ anchor }}" role="search" class="mt-2">
+      <input type="hidden" name="who" value="{{ who_tab }}">
+      <label class="sr-only" for="{{ anchor }}-q">Find a child</label>
+      <input type="search" id="{{ anchor }}-q" name="who_q" value="{{ who_query }}" class="field-input" placeholder="Name, class or admission number" autocomplete="off">
+    </form>
+    <nav class="pill-tabs mt-3" aria-label="Show">
+      {% for tab in who_tabs %}
+        <a class="pill-tab" href="{{ tab.href }}#{{ anchor }}" {% if tab.key == who_tab %}aria-current="page"{% endif %}>{{ tab.label }}<span class="numeric ml-1.5 opacity-80">{{ tab.count }}</span></a>
+      {% endfor %}
+    </nav>
+    {% if owed_rows %}
+      <div class="mt-2 divide-y divide-ink-200">
+        {% for row in owed_rows %}
+          <a class="list-row" href="{{ row.student.get_absolute_url }}">
+            <span class="avatar avatar-sm bg-mint-soft" aria-hidden="true">{{ row.student.first_name|first|upper }}</span>
+            <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ row.student.full_name }}</span><span class="row-meta">{{ row.student.school_class.display_name }}</span></span>
+            <span class="numeric font-extrabold {% if row.owed %}text-ink-900{% else %}tone-text-paid{% endif %}">{% if row.owed %}<span class="amount-real">{{ row.owed|naira }}</span><span class="amount-mask" aria-hidden="true">₦ •••</span>{% else %}Paid{% endif %}</span>
+          </a>
+        {% endfor %}
+      </div>
+      {% url 'students:student_list' as students_url %}
+      {% if owed_more and students_url in nav_hrefs %}<a class="pill-btn mt-3" href="{{ who_see_all }}">See all {{ who_total }}</a>{% endif %}
+    {% elif who_query %}
+      <p class="mt-3 row-meta">Nobody here matches "{{ who_query }}".</p>
+    {% elif who_tab == "owing" %}
+      <p class="mt-3 row-meta">Nobody owes anything this term.</p>
+    {% else %}
+      <p class="mt-3 row-meta">Nobody to show yet.</p>
+    {% endif %}
+  </section>
+{% endif %}
+

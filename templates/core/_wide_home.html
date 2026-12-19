@@ -1,0 +1,29 @@
+{% comment %}
+The home from lg up, under the band and the count tiles: the same lists as the
+phone home (core/_phone_home.html), laid out in two columns.
+
+  Left:  Who still owes.
+  Right: Waiting for you (the receipts to check), then Recent activity for an
+         owner, or the recent payments for a principal or bursar, who have no
+         activity feed.
+
+No Quick access (the owner's decision, 19 Dec): the sidebar already lists every
+page. Hidden below lg, where the phone home shows these.
+{% endcomment %}
+<div class="grid gap-4 max-lg:hidden lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+  <div class="min-w-0">
+    {% if who_counts %}
+      {% include "core/_who_owes.html" with anchor="who-owes-wide" wide=True %}
+    {% else %}
+      {% include "core/_recent_payments.html" %}
+    {% endif %}
+  </div>
+  <div class="min-w-0 space-y-4">
+    {% include "core/_waiting_receipts.html" %}
+    {% if activity %}
+      {% include "core/_activity.html" with anchor="activity-wide" wide=True %}
+    {% elif who_counts %}
+      {% include "core/_recent_payments.html" %}
+    {% endif %}
+  </div>
+</div>

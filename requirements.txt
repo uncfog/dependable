@@ -29,3 +29,5 @@ whitenoise==6.12.0
 # Reads photos of a school's notebooks into rows ("Snap your notebook"). Off
 # until ANTHROPIC_API_KEY is set. See apps/onboarding/reader.py.
 anthropic==2.23.0
+# iPhone photos (HEIC/HEIF) for the same reader: Pillow cannot open them alone.
+pillow-heif==1.9.0
