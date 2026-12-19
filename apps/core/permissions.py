@@ -78,6 +78,12 @@ class Capability(str, Enum):
     # between children is the proprietor's, like the rest of the school's setup.
     VIEW_PARENT_APP = "view_parent_app"
     MANAGE_PARENT_APP = "manage_parent_app"
+    # Results (module "results"): reading the score sheets and report cards, and
+    # entering marks, comments and publishing them, with how the card looks.
+    # Academic work, so it sits with the owner and the principal and not with
+    # the bursar, who takes money rather than marks.
+    VIEW_RESULTS = "view_results"
+    MANAGE_RESULTS = "manage_results"
     # Which features a school has. The platform's decision and nobody else's:
     # a proprietor who could switch on their own paid add-ons would be writing
     # their own invoice. Granted only in _PLATFORM below, and it is the one
@@ -125,6 +131,8 @@ _LEADERSHIP = frozenset(
         Capability.VIEW_FAMILIES,
         Capability.MANAGE_FAMILIES,
         Capability.VIEW_PARENT_APP,
+        Capability.VIEW_RESULTS,
+        Capability.MANAGE_RESULTS,
     }
 )
 

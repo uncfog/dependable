@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+One child's report card: the card as parents will see it, then (for those who may
+manage results) attendance, ratings and comments. Comments offer suggestions by
+the child's average through a datalist; nothing is filled in for the teacher.
+Previous and Next walk the class in name order.
+{% endcomment %}
+
+{% block back_href %}{% url 'results:class' klass.pk term.pk %}{% endblock %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{{ klass.display_name }} &middot; {{ position_in_list }} of {{ list_size }}</p>
+{% endblock %}
+
+{% block page_actions %}
+  <a href="{% url 'results:report_pdf' klass.pk term.pk card.student.pk %}" class="btn btn-secondary hidden text-sm sm:inline-flex">Download PDF</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  <nav class="flex items-center justify-between gap-2" aria-label="Students in this class">
+    {% if previous %}<a class="btn btn-ghost text-sm" href="{% url 'results:report' klass.pk term.pk previous %}">&lsaquo; Previous</a>{% else %}<span></span>{% endif %}
+    {% if next %}<a class="btn btn-ghost text-sm" href="{% url 'results:report' klass.pk term.pk next %}">Next &rsaquo;</a>{% endif %}
+  </nav>
+
+  {% if held %}
+    <p class="note-banner">Owes {{ owed|naira }}. Parents will see this result as ready but held until the fees are paid.</p>
+  {% endif %}
+
+  {% include "results/_card.html" %}
+
+  {% if can_manage %}
+    <form method="post" class="card card-pad space-y-4" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next_pk" value="{{ next|default:'' }}">
+      <p class="font-bold">Fill in {{ card.student.first_name }}'s report</p>
+      {% if settings.show_attendance %}
+        <label class="block">
+          <span class="field-label">Days present{% if result.days_opened %} (of {{ result.days_opened }}){% endif %}</span>
+          <input class="field-input" name="days_present" inputmode="numeric" maxlength="3" value="{{ report.days_present|default_if_none:'' }}"{% if errors.days_present %} aria-invalid="true"{% endif %}>
+          {% if errors.days_present %}<span class="field-error">{{ errors.days_present }}</span>{% endif %}
+        </label>
+      {% endif %}
+
+      {% if traits %}
+        <fieldset>
+          <legend class="field-label">Behaviour</legend>
+          <div class="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+            {% for trait in traits %}
+              <label class="flex items-center justify-between gap-2 text-sm">
+                <span class="min-w-0 truncate">{{ trait.name }}</span>
+                <select name="trait-{{ trait.index }}" class="field-input w-[4.5rem] shrink-0">
+                  <option value="">–</option>
+                  {% for rating in ratings %}<option{% if rating == trait.value %} selected{% endif %}>{{ rating }}</option>{% endfor %}
+                </select>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endif %}
+      {% if skills %}
+        <fieldset>
+          <legend class="field-label">Skills</legend>
+          <div class="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+            {% for skill in skills %}
+              <label class="flex items-center justify-between gap-2 text-sm">
+                <span class="min-w-0 truncate">{{ skill.name }}</span>
+                <select name="skill-{{ skill.index }}" class="field-input w-[4.5rem] shrink-0">
+                  <option value="">–</option>
+                  {% for rating in ratings %}<option{% if rating == skill.value %} selected{% endif %}>{{ rating }}</option>{% endfor %}
+                </select>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endif %}
+
+      <datalist id="comment-ideas">{% for idea in suggestions %}<option value="{{ idea }}"></option>{% endfor %}</datalist>
+      {% if settings.show_class_teacher_comment %}
+        <label class="block">
+          <span class="field-label">Class teacher's comment</span>
+          <input class="field-input" name="class_teacher_comment" list="comment-ideas" maxlength="600" value="{{ report.class_teacher_comment|default:'' }}" placeholder="Type, or pick a suggestion">
+        </label>
+      {% endif %}
+      {% if settings.show_head_comment %}
+        <label class="block">
+          <span class="field-label">{{ settings.head_title }}'s comment</span>
+          <input class="field-input" name="head_comment" list="comment-ideas" maxlength="600" value="{{ report.head_comment|default:'' }}" placeholder="Type, or pick a suggestion">
+        </label>
+      {% endif %}
+      {% if settings.show_counsellor_remark %}
+        <label class="block">
+          <span class="field-label">Guidance counsellor's remark</span>
+          <input class="field-input" name="counsellor_remark" maxlength="600" value="{{ report.counsellor_remark|default:'' }}">
+        </label>
+      {% endif %}
+      <div class="flex flex-col gap-2 sm:flex-row">
+        {% if next %}<button class="btn btn-primary btn-full sm:flex-1" type="submit" name="go" value="next">Save and next student</button>{% endif %}
+        <button class="btn {% if next %}btn-secondary{% else %}btn-primary{% endif %} btn-full sm:flex-1" type="submit">Save</button>
+      </div>
+    </form>
+  {% endif %}
+
+  <a href="{% url 'results:report_pdf' klass.pk term.pk card.student.pk %}" class="btn btn-secondary btn-full sm:hidden">Download PDF</a>
+</div>
+{% endblock %}

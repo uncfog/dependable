@@ -74,6 +74,7 @@ urlpatterns = [
     path("payments/", include("apps.payments.urls")),
     path("admissions/", include("apps.admissions.urls")),
     path("reports/", include("apps.reports.urls")),
+    path("results/", include("apps.results.urls")),
     path("notifications/", include("apps.notifications.urls")),
     # The parent app: parents' own pages, and the school's side of it.
     # The landing page's chat and poll, and the platform owner's list of them.

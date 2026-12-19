@@ -188,7 +188,7 @@ MENU_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
                "reports:by_class", "fees:structure_list")),
     ("People", ("students:student_list", "families:list", "onboarding:index",
                 "staff:list")),
-    ("School", ("academics:class_list", "academics:subject_list",
+    ("School", ("results:index", "academics:class_list", "academics:subject_list",
                 "fees:term_list", "schools:branch_list")),
     ("Reports", ("reports:index",)),
     ("Parents", ("parent_app:index",)),

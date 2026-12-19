@@ -7,6 +7,8 @@ redirect to the pay-code flow, so links already sent to parents keep working.
 from django.urls import path
 from django.views.generic import RedirectView
 
+from apps.results import parent_views as results
+
 from . import views
 
 app_name = "parents"
@@ -18,6 +20,12 @@ urlpatterns = [
     path("code/", views.PayCodeView.as_view(), name="paycode"),
     path("pay/", views.PayView.as_view(), name="pay"),
     path("receipts/<str:reference>/", views.ReceiptView.as_view(), name="receipt"),
+    # Results: a child's published report cards, found by the same pay code.
+    path("results/", results.ParentResultsView.as_view(), name="results"),
+    path("results/<int:student_pk>/<int:term_pk>/", results.ParentResultView.as_view(),
+         name="result"),
+    path("results/<int:student_pk>/<int:term_pk>/report.pdf",
+         results.ParentResultPdfView.as_view(), name="result_pdf"),
 
     # Retired: redirect.
     path("sign-in/", views.RetiredView.as_view(), name="signin"),

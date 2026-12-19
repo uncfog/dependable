@@ -318,6 +318,9 @@ NAVIGATION: tuple[NavSection, ...] = (
             # level roles get the edit controls (see Capability.MANAGE_ACADEMICS).
             NavItem("Classes", "academics:class_list", "grid", ALL_ROLES),
             NavItem("Subjects", "academics:subject_list", "book", ALL_ROLES),
+            # Report cards. The owner and the principal mark, comment and publish.
+            NavItem("Results", "results:index", "clipboard", _LEADERSHIP,
+                    capability="view_results", module="results"),
         ),
     ),
     NavSection(

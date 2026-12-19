@@ -190,6 +190,22 @@ MODULES += (
     ),
 )
 
+MODULES += (
+    Module(
+        key="results",
+        label="Results",
+        description="Termly report cards: teachers' marks, each school's own columns, "
+                    "remarks and ratings, positions, comments and PDFs. Published "
+                    "results reach parents in the parent app, and can be held until "
+                    "fees are paid.",
+        # The staff side only. Parents read published results at /parents/results/,
+        # which checks the module for the school the child is at.
+        paths=("/results/",),
+        capabilities=("view_results", "manage_results"),
+        default_on=True,
+    ),
+)
+
 BY_KEY: dict[str, Module] = {module.key: module for module in MODULES}
 ALL_KEYS: frozenset[str] = frozenset(BY_KEY)
 #: The ones the platform owner is offered a switch for.
