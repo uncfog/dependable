@@ -5781,22 +5781,25 @@ a.sc-row, button.sc-row { cursor: pointer; }
     padding: 24px 40px 48px;
   }
 
-  /* The front page: the whole window. */
+  /* The front page: the whole window, the words and buttons centred in it.
+     The logo stays top left, like a site header. */
   .sc-stage:has(> .front) { grid-template-columns: minmax(0, 1fr); }
   .front .sc-screen {
     flex: 1 1 auto;
+    align-items: center;
     max-width: none;
     margin: 0;
     padding: 0 clamp(40px, 7vw, 128px) 40px;
   }
+  .front .sc-top { align-self: stretch; }
   .front-shade {
-    background: linear-gradient(90deg, rgb(18 32 58 / 0.94) 0%, rgb(18 32 58 / 0.8) 40%, rgb(18 32 58 / 0.4) 100%);
+    background: radial-gradient(ellipse 70% 75% at 50% 50%, rgb(18 32 58 / 0.9) 0%, rgb(18 32 58 / 0.78) 55%, rgb(18 32 58 / 0.6) 100%);
   }
-  .front-body, .front-stack { width: 100%; max-width: 520px; }
-  .front-body { margin-top: auto; margin-bottom: 0; }
+  .front-body { width: 100%; max-width: 760px; margin-top: auto; margin-bottom: 0; text-align: center; }
   .front-hero { font-size: clamp(48px, 5vw, 76px); }
-  .front-sub { max-width: 460px; font-size: 18px; }
-  .front-stack { margin-bottom: auto; }
+  .front-hero em { display: block; }   /* "made easy" on its own line, as on a phone */
+  .front-sub { max-width: 520px; margin-inline: auto; font-size: 18px; }
+  .front-stack { width: 100%; max-width: 440px; margin-bottom: auto; }
 }
 
 @media print {
