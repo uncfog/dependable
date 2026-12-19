@@ -233,8 +233,23 @@ class TourAnchorTests(GuidanceTestCase):
             seen |= self.markers(self.page(user))
         # The setup banner only shows while onboarding is unfinished, which it is
         # for this fixture school.
-        missing = self.declared_anchors() - seen
+        # Go live shows only while a school is setting up, which this one isn't;
+        # the phone home's Record a payment and Waiting to be checked need a
+        # current term (apps/payments/tests_redesign.py checks those).
+        missing = self.declared_anchors() - seen - {"go-live", "record-phone", "waiting"}
         self.assertEqual(missing, set(), f"no template carries: {missing}")
+
+    def test_the_go_live_anchor_is_on_a_setting_up_schools_pages(self):
+        from apps.schools.models import School, SchoolStatus
+
+        School.all_objects.filter(pk=self.owner.school_id).update(status=SchoolStatus.SETUP)
+        self.assertIn("go-live", self.markers(self.page(self.owner)))
+
+    def test_continue_setup_goes_straight_to_the_next_step(self):
+        body = self.page(self.owner)
+        self.assertIn("setup-continue", self.markers(body))
+        self.assertIn("data-tour-next=", body)
+        self.assertIn("data-tour-home", body)
 
     def test_the_anchors_are_declared_in_navigation_not_in_the_template(self):
         """`data-tour` on a nav row comes from NavItem.tour, so a row a role does

@@ -6,7 +6,7 @@ breakpoint up. There is no side menu on a phone: Me leads to All services.
 {% endcomment %}
 <nav class="bottom-nav lg:hidden" aria-label="Quick links" data-tour="bottom-nav">
   {% for item in bottom_nav %}
-    <a href="{{ item.href }}" class="bottom-nav-link{% if item.active %} bottom-nav-link-active{% endif %}"
+    <a href="{{ item.href }}" data-tour="tab-{{ item.label|slugify }}" class="bottom-nav-link{% if item.active %} bottom-nav-link-active{% endif %}"
        {% if item.active %}aria-current="page"{% endif %}>
       <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
            stroke="currentColor" aria-hidden="true">

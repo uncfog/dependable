@@ -4,7 +4,7 @@ still unfinished. Takes `setup` -- the dict from views.setup_progress, which
 has already worked out what is left.
 {% endcomment %}
 {% if not setup.is_complete %}
-  <div data-tour="setup-progress" class="card flex flex-col gap-3 border-brand-200 bg-brand-50 px-5 py-4
+  <div data-tour="setup-progress" {% if setup.next_step %}data-tour-next="{{ setup.next_step.label }}"{% endif %} class="card flex flex-col gap-3 border-brand-200 bg-brand-50 px-5 py-4
               sm:flex-row sm:items-center">
     <span class="icon-tile accent-brand hidden shrink-0 sm:grid">
       <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.7"
@@ -23,7 +23,7 @@ has already worked out what is left.
         </p>
       {% endif %}
     </div>
-    <a href="{{ setup.url }}" class="btn btn-primary shrink-0 text-sm">
+    <a href="{% if setup.next_step %}{{ setup.next_step.url }}{% else %}{{ setup.url }}{% endif %}" class="btn btn-primary shrink-0 text-sm" data-tour="setup-continue">
       Continue setup
     </a>
   </div>

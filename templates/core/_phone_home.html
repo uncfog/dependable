@@ -51,14 +51,14 @@ The lists read scoped managers: nobody else's school or campus appears.
 
     {% if quick_record_href or pos_charge_href %}
       <div class="grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
-        {% if quick_record_href %}<a class="btn btn-primary btn-full" href="{{ quick_record_href }}">Record a payment</a>{% endif %}
+        {% if quick_record_href %}<a class="btn btn-primary btn-full" href="{{ quick_record_href }}" data-tour="record-phone">Record a payment</a>{% endif %}
         {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}
       </div>
     {% endif %}
 
     {% if owner_home %}
       {% url 'payments:pending' as pending_url %}
-      <section class="card p-4" aria-label="Waiting to be checked">
+      <section class="card p-4" aria-label="Waiting to be checked" data-tour="waiting">
         <div class="flex items-center justify-between gap-3">
           <span class="min-w-0"><span class="row-title block">Waiting to be checked</span><span class="row-meta">{{ waiting_count }} payment{{ waiting_count|pluralize }}</span></span>
           {% if waiting_count and pending_url in nav_hrefs %}<a class="numeric font-extrabold text-ink-900 underline" href="{{ pending_url }}">{{ waiting_total|naira }}</a>{% else %}<b class="numeric text-ink-900">{{ waiting_total|naira }}</b>{% endif %}

@@ -468,7 +468,8 @@ class OnboardingTests(SeededRoleTestCase):
         self.client.post(reverse("core:signup"), signup_post())
         response = self.client.get(reverse("core:school_dashboard"))
         self.assertContains(response, "Finish setting up")
-        self.assertContains(response, reverse("core:onboarding"))
+        # Continue setup goes straight to the next step: classes, for a new school.
+        self.assertContains(response, reverse("academics:class_list"))
 
 
 class DashboardScopingTests(SeededRoleTestCase):

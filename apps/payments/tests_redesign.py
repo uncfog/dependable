@@ -133,12 +133,17 @@ class PhoneHomeTests(PaymentsTestCase):
         self.assertContains(response, 'class="sc-dhead sc-home-head"')
         self.assertContains(response, "You see the whole term")
         self.assertContains(response, "Who still owes")
-        self.assertContains(response, f'href="{reverse("payments:record")}">Record a payment')
+        self.assertContains(response, f'href="{reverse("payments:record")}" data-tour="record-phone">Record a payment')
         # No navigation tiles on the home: the bottom bar and Me reach every page.
         self.assertNotIn("phone_actions", response.context)
         self.assertNotContains(response, 'class="action-card"')
         self.assertNotContains(response, 'class="service-card"')
         self.assertContains(response, "Hi, ")
+
+    def test_the_owners_home_marks_what_waits_for_the_tour(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("core:school_dashboard"))
+        self.assertContains(response, 'data-tour="waiting"')
 
     def test_pending_receipts_become_a_to_do(self):
         self.pay(self.ada, "1000", status=PaymentStatus.PENDING)
@@ -156,5 +161,6 @@ class PhoneHomeTests(PaymentsTestCase):
                 self.client.force_login(user)
                 response = self.client.get(reverse(name))
                 self.assertContains(response, "Who still owes")
+                self.assertContains(response, 'data-tour="record-phone"')
                 self.assertNotContains(response, 'class="action-card"')
                 self.assertIn("owing_count", response.context)

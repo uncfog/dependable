@@ -214,7 +214,7 @@
         {# Start setup: not live yet. Payments, receipts and reminders start at go-live. #}
         <div class="note-banner mx-auto mb-5 max-w-3xl" role="status">
           <p class="text-sm font-semibold">Setting up &middot; parents can't pay yet</p>
-          <a class="btn btn-primary text-sm" href="{% url 'founding:go_live' %}">Go live</a>
+          <a class="btn btn-primary text-sm" href="{% url 'founding:go_live' %}" data-tour="go-live">Go live</a>
         </div>
       {% endif %}
       {% block content %}{% endblock %}

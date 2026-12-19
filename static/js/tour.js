@@ -1,4 +1,5 @@
-/* The guided tour: what this app is, in a handful of stops (three on a phone).
+/* The guided tour: where to click for the first things a school does, ending at
+ * its next setup step.
  *
  * Built on Driver.js (MIT, vendored at static/js/vendor/driver.js.iife.js), which
  * does the parts that are genuinely fiddly -- cutting a hole in an overlay around
@@ -66,152 +67,182 @@
   var ALL = ['platform_owner', 'school_owner', 'principal', 'bursar'];
   var SCHOOL = ['school_owner', 'principal', 'bursar'];
 
+  /* Every stop says what to TAP, not only what a thing is (the owner's review,
+   * 19 Dec: a tour that only names things doesn't help a first-time user). Text
+   * may be a function of `ctx`: `next` is the label of the school's next setup
+   * step and `nextHref` where it goes, both read from the setup card on the
+   * page, so the last stop can take the person straight there. */
   var STEPS = [
     {
       roles: ALL,
       title: 'Welcome to SchoolCord',
-      text:
-        'A quick tour of where things are. {stops} stops, and you can leave at ' +
-        'any point with Escape — the "Take a tour" button in the sidebar brings ' +
-        'it back whenever you want it.'
-    },
-    {
-      roles: ALL,
-      element: 'sidebar',
-      side: 'right',
-      title: 'Everything lives here',
-      text:
-        'Your sidebar only ever shows what your role can actually open, so there ' +
-        'is nothing here that will turn you away. The arrow at the top narrows it ' +
-        'to icons when you want the room.'
-    },
-    {
-      roles: ALL,
-      element: 'nav-home',
-      side: 'right',
-      title: 'Your dashboard',
-      text: {
-        platform_owner:
-          'Every school on the platform, as a card you open. Inside each one you ' +
-          'set its plan and switch its features on and off.',
-        school_owner:
-          'Your school at a glance — how many campuses, how many children, and ' +
-          'where the fees stand across all of them.',
-        principal:
-          'Your campus at a glance — who is enrolled, in what, and which classes ' +
-          'nobody has priced yet.',
-        bursar:
-          'Your term at a glance: what it is worth, how much has come in, and what ' +
-          'is still outstanding.'
+      text: function (ctx) {
+        return ctx.next
+          ? 'Let\u2019s get your school running. {stops} quick stops showing where to click, then we start on your next step.'
+          : '{stops} quick stops showing where to click for the things you\u2019ll do most.';
       }
+    },
+    {
+      roles: SCHOOL,
+      element: 'setup-continue',
+      side: 'bottom',
+      title: 'Start here',
+      text: function (ctx) {
+        return 'Your next step is ' + ctx.next + '. Click Continue setup to do it. ' +
+          'This card stays until every step is done.';
+      }
+    },
+    {
+      roles: ['school_owner'],
+      element: 'go-live',
+      side: 'bottom',
+      title: 'Go live when you\u2019re ready',
+      text: 'Once your students and fees are in, click Go live to see your price and pay. ' +
+        'Parents can pay you after that.'
+    },
+    {
+      roles: SCHOOL,
+      element: 'record-payment',
+      side: 'bottom',
+      title: 'When a parent pays',
+      text: 'Click Record a payment, pick the child and type the amount. Their balance updates at once.'
     },
     {
       roles: SCHOOL,
       element: 'nav-students',
       side: 'right',
-      title: 'The roster',
-      text:
-        'Every child on one list. You can add them one at a time, or bring your ' +
-        'existing register over from a spreadsheet — it tells you about every bad ' +
-        'row before it writes anything.'
+      title: 'Find or add a child',
+      text: 'Click Students to search by name, add a child, or import a whole class list.'
     },
     {
       roles: ['school_owner', 'principal'],
       element: 'nav-fees',
       side: 'right',
-      title: 'Fees, set once',
-      text:
-        'What each class owes, per term. Set it here and every balance, reminder ' +
-        'and receipt in the app comes from these figures — nothing is typed in ' +
-        'twice, so nothing can disagree.'
+      title: 'Set what each class pays',
+      text: 'Click here to set each class\u2019s fees for the term. Balances and receipts all come from these.'
     },
     {
       roles: ['bursar'],
       element: 'nav-payments',
       side: 'right',
-      title: 'Taking money',
-      text:
-        'Record a payment against a child and their balance moves immediately. ' +
-        'A receipt handed in but not yet checked sits in the pending queue and ' +
-        'counts toward nothing until you confirm it.'
+      title: 'Check what parents sent',
+      text: 'Click Payments to see what came in and check transfers parents have reported.'
     },
     {
       roles: ALL,
       element: 'nav-reports',
       side: 'right',
-      title: 'The numbers, in full',
-      text:
-        'Collections, outstanding balances and payment status — per campus, per ' +
-        'class, per method. Everything is derived when you open it, so it is never ' +
-        'stale, and the whole thing downloads as a PDF.'
+      title: 'See where you stand',
+      text: 'Click Reports for what\u2019s collected, who owes, and PDFs to print.'
     },
     {
       roles: ALL,
-      element: 'theme-toggle',
-      side: 'bottom',
-      title: 'Light or dark',
-      text: 'Whichever is easier on your eyes. It remembers.'
-    },
-    {
-      roles: SCHOOL,
-      element: 'setup-progress',
-      side: 'bottom',
-      title: 'Finish setting up',
-      text:
-        'Classes, then fees, then your students. Each step uses what the last one ' +
-        'set up, which is why they run in that order — and you can stop and come ' +
-        'back to any of them.'
-    },
-    {
-      roles: ALL,
-      title: 'That is the tour',
-      text:
-        'Nothing you do here can break anything a colleague has done — what your ' +
-        'role cannot change, it cannot reach. Press "Take a tour" in the sidebar ' +
-        'any time you want this again.'
+      title: 'You\u2019re ready',
+      done: true,
+      text: function (ctx) {
+        return ctx.next
+          ? 'Let\u2019s do your next step now: ' + ctx.next + '.'
+          : 'Your home shows what needs doing next. Take this tour again any time from the sidebar.';
+      }
     }
   ];
 
-  /* Below lg there is no sidebar to point at, and a desktop tour squeezed onto a
-   * phone covers the screen with popovers about things that are not there. A
-   * phone gets three stops instead (the 16 Dec review). */
+  /* A phone points at the bottom bar's tabs and the home's buttons instead of
+   * the sidebar, which isn't there. */
   var PHONE_STEPS = [
+    STEPS[0],
     {
-      roles: ALL,
-      title: 'Welcome to SchoolCord',
-      text: 'A quick look round: {stops} stops. Tap outside or press Done to leave.'
-    },
-    {
-      roles: ALL,
-      element: 'bottom-nav',
+      roles: SCHOOL,
+      element: 'setup-continue',
       side: 'top',
-      title: 'Everything is a tap away',
-      text:
-        'Home, Students, Fees and Reports are along the bottom. Me has your ' +
-        'account and every other page.'
+      title: 'Start here',
+      text: function (ctx) {
+        return 'Your next step is ' + ctx.next + '. Tap Continue setup to do it.';
+      }
+    },
+    {
+      roles: ['school_owner'],
+      element: 'go-live',
+      side: 'bottom',
+      title: 'Go live when you\u2019re ready',
+      text: 'Once your students and fees are in, tap Go live to see your price and pay.'
+    },
+    {
+      roles: SCHOOL,
+      element: 'record-phone',
+      side: 'top',
+      title: 'When a parent pays',
+      text: 'Tap Record a payment, pick the child and type the amount. Their balance updates at once.'
+    },
+    {
+      roles: ['school_owner'],
+      element: 'waiting',
+      side: 'top',
+      title: 'Payments to check',
+      text: 'Transfers that still need checking show here. Tap the amount to check them.'
+    },
+    {
+      roles: SCHOOL,
+      element: 'tab-students',
+      side: 'top',
+      title: 'Find or add a child',
+      text: 'Tap Students to search by name, add a child, or import a class list.'
+    },
+    {
+      roles: SCHOOL,
+      element: 'tab-fees',
+      side: 'top',
+      title: 'Who still owes',
+      text: 'Tap Fees to see every class and who still owes in it.'
     },
     {
       roles: ALL,
-      title: 'That is it',
-      text: 'Your home screen shows what needs doing next. You can take this tour again from Me.'
+      element: 'tab-me',
+      side: 'top',
+      title: 'Settings and help',
+      text: 'Tap Me for your school account, fee structures, help, and this tour again.'
+    },
+    {
+      roles: ALL,
+      title: 'You\u2019re ready',
+      done: true,
+      text: function (ctx) {
+        return ctx.next
+          ? 'Let\u2019s do your next step now: ' + ctx.next + '.'
+          : 'Your home shows what needs doing next.';
+      }
     }
   ];
+
+  /** What the page says about this person's setup: the next step and its link. */
+  function context() {
+    var card = document.querySelector('[data-tour="setup-progress"]');
+    var link = document.querySelector('[data-tour="setup-continue"]');
+    var next = card && card.getAttribute('data-tour-next');
+    return {
+      next: next || '',
+      nextHref: next && link ? link.getAttribute('href') : ''
+    };
+  }
 
   function isPhone() {
     return window.matchMedia('(max-width: 1023.98px)').matches;
   }
 
-  /** Resolve a step's text, which may vary by role. */
-  function textFor(step, role) {
-    if (typeof step.text === 'string') return step.text;
-    return step.text[role] || step.text[Object.keys(step.text)[0]] || '';
+  /** Resolve a step's text, which may be a function of the page's context. */
+  function textFor(step, ctx) {
+    if (typeof step.text === 'function') return step.text(ctx);
+    return step.text;
   }
 
   /** The steps this role gets, minus any whose target is not on the page. */
-  function stepsFor(role) {
+  function stepsFor(role, go) {
     var out = [];
+    var ctx = context();
     (isPhone() ? PHONE_STEPS : STEPS).forEach(function (step) {
       if (step.roles.indexOf(role) === -1) return;
+      // A stop about the next setup step needs one.
+      if (step.element === 'setup-continue' && !ctx.next) return;
       var selector = null;
       if (step.element) {
         selector = '[data-tour="' + step.element + '"]';
@@ -221,15 +252,19 @@
         var target = document.querySelector(selector);
         if (!target || !isVisible(target)) return;
       }
-      out.push({
-        element: selector || undefined,
-        popover: {
-          title: step.title,
-          description: textFor(step, role),
-          side: step.side || 'bottom',
-          align: 'start'
-        }
-      });
+      var popover = {
+        title: step.title,
+        description: textFor(step, ctx),
+        side: step.side || 'bottom',
+        align: 'start'
+      };
+      // The last stop takes them to their next setup step, rather than leaving
+      // them to find it.
+      if (step.done && ctx.nextHref) {
+        popover.doneBtnText = 'Start: ' + ctx.next;
+        popover.onNextClick = function () { go(ctx.nextHref); };
+      }
+      out.push({ element: selector || undefined, popover: popover });
     });
     // The count is the steps this person actually gets, never a number typed in.
     out.forEach(function (step) {
@@ -251,11 +286,15 @@
     var factory = window.driver && window.driver.js && window.driver.js.driver;
     if (!factory) return false;
 
-    var steps = stepsFor(role);
+    var tour = null;
+    var steps = stepsFor(role, function (href) {
+      if (tour) tour.destroy();
+      window.location.href = href;
+    });
     if (!steps.length) return false;
 
     var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var tour = factory({
+    tour = factory({
       steps: steps,
       animate: !still,
       overlayColor: '#12203A',
@@ -315,7 +354,10 @@
     // form the owner is still filling in is in the way. Not remembered as seen,
     // so it starts on the next page instead.
     var held = !!document.querySelector('[data-tour-hold]');
-    if (settings.autoStart && !held && !hasSeen(settings.userId)) {
+    // It starts by itself only on a home screen, where the things it points at
+    // are; Take a tour still runs it anywhere.
+    var home = !!document.querySelector('[data-tour-home]');
+    if (settings.autoStart && home && !held && !hasSeen(settings.userId)) {
       remember(settings.userId);
       // A beat after paint. The dashboard's own reveal animations are still
       // arriving, and cutting a hole around an element mid-slide measures it
