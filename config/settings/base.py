@@ -357,6 +357,11 @@ KORAPAY_SECRET_KEY = os.environ.get("KORAPAY_SECRET_KEY", "")
 # by Claude into rows the school then checks. Unset, nothing is sent anywhere:
 # the photos go to the SchoolCord team to type in. See apps/onboarding/reader.py.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+
+# Look up an email's domain before an account is made with it, so a misspelt or
+# made-up domain is refused (apps/core/contact_checks.py). Off here, because
+# development and the tests use made-up .test domains; on in production.
+EMAIL_DNS_CHECK = os.environ.get("EMAIL_DNS_CHECK", "0") == "1"
 NOTEBOOK_READER_MODEL = os.environ.get("NOTEBOOK_READER_MODEL", "claude-opus-5-5").strip()
 
 # --- Gateways kept but not the default ----------------------------------

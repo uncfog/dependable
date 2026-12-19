@@ -306,18 +306,17 @@ class SchoolSignupForm(StyledFormMixin, StateCityMixin):
         return " ".join(self.cleaned_data["school_name"].split())
 
     def clean_phone(self):
-        from apps.students.validators import normalise_phone
+        from .contact_checks import check_phone
 
-        phone = normalise_phone(self.cleaned_data["phone"])
-        if len(phone) != 11 or not phone.startswith("0"):
-            raise ValidationError("Enter an 11-digit phone number, like 0803 123 4567.")
-        return phone
+        return check_phone(self.cleaned_data["phone"])
 
     def clean_full_name(self):
         return " ".join(self.cleaned_data["full_name"].split())
 
     def clean_email(self):
-        email = self.cleaned_data["email"].strip()
+        from .contact_checks import check_email
+
+        email = check_email(self.cleaned_data["email"])
         User = get_user_model()
         if User.objects.filter(email__iexact=email).exists():
             raise ValidationError(

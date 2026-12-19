@@ -99,7 +99,9 @@ class EmailChangeForm(StyledFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
 
     def clean_email(self):
-        email = BaseUserManager.normalize_email(self.cleaned_data["email"].strip())
+        from apps.core.contact_checks import check_email
+
+        email = BaseUserManager.normalize_email(check_email(self.cleaned_data["email"]))
         if email.lower() == (self.user.email or "").lower():
             raise ValidationError("That is already your email address.")
         others = get_user_model().objects.filter(email__iexact=email).exclude(pk=self.user.pk)
@@ -206,7 +208,9 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
         self.fields["branch"].queryset = Branch.objects.filter(is_active=True)
 
     def clean_email(self):
-        email = BaseUserManager.normalize_email(self.cleaned_data["email"].strip())
+        from apps.core.contact_checks import check_email
+
+        email = BaseUserManager.normalize_email(check_email(self.cleaned_data["email"]))
         if get_user_model().objects.filter(email__iexact=email).exists():
             raise ValidationError(
                 "An account with that email address already exists. If they "
@@ -214,6 +218,12 @@ class StaffAccountForm(StyledFormMixin, forms.Form):
                 "sign-in page."
             )
         return email
+
+    def clean_phone(self):
+        from apps.core.contact_checks import check_phone
+
+        value = self.cleaned_data.get("phone", "").strip()
+        return check_phone(value) if value else ""
 
     def clean_role(self):
         role = self.cleaned_data["role"]
