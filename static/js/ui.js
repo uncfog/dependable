@@ -1672,6 +1672,74 @@
     return banner;
   }
 
+
+  /* Snap your notebook: while the pages are read, ask for the steps every few
+     seconds and update them in place; when reading ends, load the finished page. */
+  function initHelpProgress() {
+    var steps = document.querySelector('[data-help-progress]');
+    var url = steps && steps.getAttribute('data-url');
+    if (!url || !window.fetch) return;
+    var list = document.querySelector('[data-help-pages]');
+    var busy = false;
+
+    function countText(line) {
+      if (line.state === 'done') return line.pupils + ' pupil' + (line.pupils === 1 ? '' : 's');
+      if (line.state === 'now') return 'Reading';
+      if (line.state === 'left') return 'Left for the team';
+      return 'Waiting';
+    }
+
+    function draw(data) {
+      (data.steps || []).forEach(function (step) {
+        var item = steps.querySelector('[data-step="' + step.key + '"]');
+        if (!item) return;
+        item.setAttribute('data-state', step.state);
+        item.querySelector('span').textContent = step.label;
+      });
+      if (list) {
+        var rows = list.querySelectorAll('li');
+        (data.pages || []).forEach(function (line, i) {
+          if (!rows[i]) return;
+          rows[i].setAttribute('data-state', line.state);
+          rows[i].querySelector('.help-page-count').textContent = countText(line);
+        });
+      }
+    }
+
+    function check() {
+      if (busy || document.hidden) return;
+      busy = true;
+      fetch(url, {
+        credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      })
+        .then(function (r) {
+          var type = r.headers.get('Content-Type') || '';
+          if (r.redirected || type.indexOf('application/json') === -1 || !r.ok) return null;
+          return r.json();
+        })
+        .then(function (data) {
+          if (!data) return;
+          draw(data);
+          if (data.stage !== 'reading' && data.stage !== 'checking') {
+            window.setTimeout(function () { window.location.reload(); }, 600);
+            window.clearInterval(timer);
+          }
+        })
+        .catch(function () { /* the next beat tries again */ })
+        .then(function () { busy = false; });
+    }
+
+    var timer = window.setInterval(check, 3000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  }
+
+  /* A correction the server turned back: bring the first mistake into view. */
+  function initHelpErrors() {
+    var error = document.querySelector('.help-pupil .field-error');
+    if (error && error.scrollIntoView) error.scrollIntoView({ block: 'center' });
+  }
+
   function initLiveNotifications() {
     var bell = document.querySelector('[data-bell]');
     var url = bell && bell.getAttribute('data-live-url');
@@ -2007,6 +2075,8 @@
     initFilterSheets();
     initBell();
     initLiveNotifications();
+    initHelpProgress();
+    initHelpErrors();
     initAmountToggle();
     initSignupSteps();
     initBankLookup();

@@ -159,7 +159,9 @@ class SnapWithTheReaderTests(HelpTestCase):
         self.assertTrue(Notification.objects.filter(recipient=self.owner).exists())
         page = self.client.get(help_request.get_absolute_url())
         self.assertContains(page, "Ready for you to check")
-        self.assertContains(page, "Tobi Ade")
+        self.assertContains(page, 'value="Tobi"')
+        self.assertContains(page, 'value="Ade"')
+        self.assertNotContains(page, 'value="Ejiro"')  # only the hard ones, to start with
         self.assertContains(page, batch.get_absolute_url())
 
     def test_an_iphone_heic_photo_is_read_like_a_jpeg(self):
@@ -203,6 +205,166 @@ class SnapWithTheReaderTests(HelpTestCase):
             self.client.get(help_request.get_absolute_url())
         help_request.refresh_from_db()
         self.assertEqual(help_request.status, HelpStatus.READY)
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class ProgressTests(HelpTestCase):
+    def setUp(self):
+        super().setUp()
+        # Reading waits here: nothing runs until a test says so.
+        patcher = mock.patch.object(reader, "_run")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def sent(self, pages=2):
+        self.snap(*[photo(f"p{n}.jpg") for n in range(pages)])
+        return MigrationRequest.all_objects.get()
+
+    def progress(self, help_request):
+        response = self.client.get(reverse("onboarding:help_progress", args=[help_request.pk]))
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_the_steps_advance_as_pages_are_read(self):
+        help_request = self.sent()
+        data = self.progress(help_request)
+        self.assertEqual(data["stage"], "reading")
+        self.assertEqual([s["state"] for s in data["steps"]], ["done", "now", "waiting", "waiting"])
+        self.assertEqual(data["steps"][1]["label"], "Reading page 1 of 2")
+        self.assertEqual([p["state"] for p in data["pages"]], ["now", "waiting"])
+
+        first = help_request.files.first()
+        first.rows, first.read_at = [read_child()], timezone.now()
+        first.save()
+        data = self.progress(help_request)
+        self.assertEqual(data["steps"][1]["label"], "Reading page 2 of 2")
+        self.assertEqual(data["pages"][0], {"name": "p0.jpg", "state": "done", "pupils": 1})
+        self.assertEqual((data["read"], data["total"]), (1, 2))
+
+        help_request.files.update(read_at=timezone.now())
+        data = self.progress(help_request)
+        self.assertEqual(data["stage"], "checking")
+        self.assertEqual([s["state"] for s in data["steps"]], ["done", "done", "now", "waiting"])
+
+    def test_it_is_ready_when_the_batch_is_staged(self):
+        help_request = self.sent(1)
+        with mock.patch.object(reader, "_ask", return_value=[read_child()]):
+            reader.read_request(help_request.pk)
+        data = self.progress(help_request)
+        self.assertEqual(data["stage"], "ready")
+        self.assertTrue(all(step["state"] == "done" for step in data["steps"]))
+
+    def test_the_page_draws_the_steps_and_polls(self):
+        help_request = self.sent()
+        page = self.client.get(help_request.get_absolute_url())
+        self.assertContains(page, "data-help-progress")
+        self.assertContains(page, reverse("onboarding:help_progress", args=[help_request.pk]))
+        self.assertContains(page, "Checking names and classes")
+        self.assertNotContains(page, "http-equiv")
+
+    def test_another_school_cannot_watch_or_edit_it(self):
+        help_request = self.sent()
+        other = build_other_school()
+        stranger = User.objects.create_user(
+            "stranger-watch", password="pw", role=Role.SCHOOL_OWNER, school=other.school
+        )
+        self.client.force_login(stranger)
+        self.assertEqual(
+            self.client.get(reverse("onboarding:help_progress", args=[help_request.pk])).status_code, 404
+        )
+        self.assertEqual(
+            self.client.post(reverse("onboarding:help_review", args=[help_request.pk])).status_code, 404
+        )
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class EditTheHardOnesTests(HelpTestCase):
+    def setUp(self):
+        super().setUp()
+        children = [
+            read_child("Ejiro", "Okafor"),
+            read_child("Gare", "Ejiata", hard_to_read=True),
+            read_child("Emmanuela", "Lucky", hard_to_read=True, amount_owed="9000"),
+        ]
+        with mock.patch.object(reader, "_ask", return_value=children):
+            self.snap()
+        self.help = MigrationRequest.all_objects.get()
+        self.page = self.help.files.get()
+        self.url = reverse("onboarding:help_review", args=[self.help.pk])
+
+    def post(self, **values):
+        """Post the form as drawn, with the given fields changed."""
+        data = {}
+        for item in self.items:
+            for field in ("first_name", "last_name", "class_name", "parent_phone", "amount_owed"):
+                data[f"{item}-{field}"] = values.get(f"{item}-{field}", self.page.rows[int(item.split('-')[1])][field])
+        return self.client.post(self.url, data)
+
+    @property
+    def items(self):
+        return [f"f{self.page.pk}-1", f"f{self.page.pk}-2"]
+
+    def test_only_the_hard_ones_are_drawn_to_edit(self):
+        page = self.client.get(self.help.get_absolute_url())
+        self.assertContains(page, "Check these 2")
+        self.assertContains(page, 'value="Gare"')
+        self.assertContains(page, 'value="Emmanuela"')
+        self.assertNotContains(page, 'value="Ejiro"')
+        self.assertContains(page, self.url)
+        self.assertContains(page, "?inline=1")
+
+    def test_everyone_can_be_shown(self):
+        page = self.client.get(self.help.get_absolute_url() + "?all=1")
+        self.assertContains(page, "Everyone we read")
+        self.assertContains(page, 'value="Ejiro"')
+
+    def test_a_correction_is_saved_and_the_batch_rebuilt(self):
+        old = self.help.batch
+        response = self.post(**{f"{self.items[0]}-first_name": "Gary", f"{self.items[0]}-last_name": "Ejiata",
+                                f"{self.items[1]}-parent_phone": "+234 803 111 2222"})
+        self.assertRedirects(response, self.help.get_absolute_url())
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.rows[1]["first_name"], "Gary")
+        self.assertEqual(self.page.rows[2]["parent_phone"], "08031112222")
+        self.assertFalse(self.page.rows[1]["hard_to_read"])
+        self.assertFalse(self.page.rows[2]["hard_to_read"])
+        self.assertEqual(self.page.rows[0]["first_name"], "Ejiro")  # untouched
+        self.help.refresh_from_db()
+        self.assertNotEqual(self.help.batch_id, old.pk)
+        self.assertFalse(ImportBatch.objects.filter(pk=old.pk).exists())
+        self.assertEqual(self.help.batch.status, BatchStatus.DRAFT)
+        names = set(self.help.batch.rows.filter(sheet="students").values_list("raw__first_name", flat=True))
+        self.assertEqual(names, {"Ejiro", "Gary", "Emmanuela"})
+        page = self.client.get(self.help.get_absolute_url())
+        self.assertContains(page, "Nothing hard to read.")
+
+    def test_a_bad_phone_or_a_missing_name_saves_nothing(self):
+        response = self.post(**{f"{self.items[0]}-first_name": "", f"{self.items[0]}-last_name": "",
+                                f"{self.items[1]}-parent_phone": "123"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Write the pupil&#x27;s name.")
+        self.assertContains(response, "Write the phone like 08031234567")
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.rows[1]["first_name"], "Gare")
+        self.assertTrue(self.page.rows[1]["hard_to_read"])
+        self.assertEqual(self.help.batch_id, MigrationRequest.all_objects.get().batch_id)
+
+    def test_an_amount_must_be_digits(self):
+        response = self.post(**{f"{self.items[1]}-amount_owed": "plenty"})
+        self.assertContains(response, "Write what is owed in digits")
+
+    def test_a_started_import_cannot_be_edited(self):
+        ImportBatch.objects.filter(pk=self.help.batch_id).update(status=BatchStatus.COMMITTED)
+        response = self.post(**{f"{self.items[0]}-first_name": "Gary"})
+        self.assertRedirects(response, self.help.get_absolute_url())
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.rows[1]["first_name"], "Gare")
+        self.assertNotContains(self.client.get(self.help.get_absolute_url()), "Check these")
+
+    def test_the_photo_opens_in_the_browser_when_asked(self):
+        url = reverse("onboarding:help_file", args=[self.page.pk])
+        self.assertIn("attachment", self.client.get(url)["Content-Disposition"])
+        self.assertIn("inline", self.client.get(url + "?inline=1")["Content-Disposition"])
 
 
 class AssistTests(HelpTestCase):

@@ -281,14 +281,7 @@ def finish(request: MigrationRequest) -> None:
     if not children:
         hand_to_team(request, "No pupils could be read from the pages.")
         return
-    from . import staging
-
-    content = build_workbook(request, children)
-    parsed = staging.parse(content)
-    batch = staging.stage(
-        request.school, request.created_by,
-        f"Notebook pages ({len(pages)} sent).xlsx", content, parsed,
-    )
+    batch = _stage(request, pages, children)
     unread = sum(1 for page in pages if page.read_error)
     request.batch = batch
     request.status = HelpStatus.READY
@@ -299,6 +292,40 @@ def finish(request: MigrationRequest) -> None:
     tell_school(request)
     if unread:
         tell_team(request, f"{unread} page(s) could not be read by the AI.")
+
+
+def _stage(request: MigrationRequest, pages: list, children: list[dict]):
+    """The children as a draft batch waiting for the school to check."""
+    from . import staging
+
+    content = build_workbook(request, children)
+    parsed = staging.parse(content)
+    return staging.stage(
+        request.school, request.created_by,
+        f"Notebook pages ({len(pages)} sent).xlsx", content, parsed,
+    )
+
+
+def restage(request: MigrationRequest) -> None:
+    """Rebuild the draft batch from the pages' rows, after the school corrected some.
+
+    Only a draft is replaced: once an import has started, what it wrote stands and
+    is taken back with Undo, never rewritten here.
+    """
+    from .models import BatchStatus
+
+    old = request.batch
+    if old is not None and old.status != BatchStatus.DRAFT:
+        raise ValueError("An import that has started can only be undone.")
+    pages = list(request.files.all())
+    children = [child for page in pages for child in page.rows]
+    batch = _stage(request, pages, children)
+    request.batch = batch
+    request.save(update_fields=["batch", "updated_at"])
+    if old is not None:
+        if old.file:
+            old.file.delete(save=False)
+        old.delete()
 
 
 def build_workbook(request: MigrationRequest, children: list[dict]) -> bytes:

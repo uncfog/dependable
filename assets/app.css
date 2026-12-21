@@ -6553,3 +6553,43 @@ fieldset.sc-section > legend.sc-section-head + * { clear: both; }
 .result-held-balance span { font-size: 14px; opacity: 0.85; }
 .result-held-balance b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .result-held-note { font-size: 13px; opacity: 0.85; text-align: center; }
+
+
+/* Snap your notebook: the live steps while pages are read, and the edit cards for
+   the pupils the AI was unsure of. */
+.help-steps { display: grid; gap: 0.75rem; margin-top: 1rem; padding: 0; list-style: none; }
+.help-steps li { display: flex; align-items: center; gap: 0.75rem; font-weight: 600; color: var(--color-ink-500); }
+.help-steps li[data-state="now"], .help-steps li[data-state="done"] { color: var(--color-ink-900); }
+.help-step-mark {
+  position: relative; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 999px;
+  border: 2px solid var(--color-ink-200); background: transparent;
+}
+[data-state="done"] > .help-step-mark { border-color: var(--color-mint-ink); background: var(--color-mint-ink); }
+[data-state="done"] > .help-step-mark::after {
+  content: ""; position: absolute; left: 0.42rem; top: 0.2rem; width: 0.4rem; height: 0.7rem;
+  border: solid var(--color-surface); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+[data-state="now"] > .help-step-mark {
+  border-color: var(--color-ink-200); border-top-color: var(--color-mint-ink);
+  animation: help-spin 0.9s linear infinite;
+}
+@keyframes help-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-state="now"] > .help-step-mark { animation: none; border-color: var(--color-mint-ink); }
+}
+.help-pages { display: grid; margin-top: 1rem; padding: 0; list-style: none; border-top: 1px solid var(--color-ink-200); }
+.help-pages li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--color-ink-200); font-size: 0.8125rem;
+}
+.help-page-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-700); }
+.help-page-count { flex: none; font-weight: 600; color: var(--color-ink-600); }
+.help-pages li[data-state="done"] .help-page-count { color: var(--color-mint-ink); }
+.help-pages li[data-state="now"] .help-page-count { color: var(--color-ink-900); }
+.help-pupil-tag {
+  padding: 2px 10px; border-radius: 999px; background-color: var(--color-mint-soft);
+  color: var(--color-mint-ink); font-size: 0.75rem; font-weight: 700;
+}
+.help-pupil-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+.help-pupil-grid .help-wide { grid-column: 1 / -1; }
+.help-pupil-grid .field-input { padding-inline: 0.75rem; }

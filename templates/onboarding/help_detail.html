@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block back_href %}{% url 'onboarding:index' %}{% endblock %}
-{% block extra_head %}{% if help.status == "reading" %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-5">
@@ -8,13 +7,23 @@
     <p class="section-label">{{ help.get_kind_display }} &middot; sent {{ help.created_at|date:"j M Y" }}</p>
     {% if help.status == "reading" %}
       <h2 class="mt-1 text-base font-semibold text-ink-900">Reading your pages</h2>
-      <p class="mt-1">{{ read_count }} of {{ pages|length }} read. This page updates by itself; you can also leave and come back.</p>
+      <ol class="help-steps" data-help-progress data-url="{% url 'onboarding:help_progress' help.pk %}">
+        {% for step in progress.steps %}
+          <li data-step="{{ step.key }}" data-state="{{ step.state }}"><i class="help-step-mark" aria-hidden="true"></i><span>{{ step.label }}</span></li>
+        {% endfor %}
+      </ol>
+      <ul class="help-pages" data-help-pages>
+        {% for line in progress.pages %}
+          <li data-state="{{ line.state }}"><span class="help-page-name">{{ line.name }}</span><span class="help-page-count">{% if line.state == "done" %}{{ line.pupils }} pupil{{ line.pupils|pluralize }}{% elif line.state == "now" %}Reading{% elif line.state == "left" %}Left for the team{% else %}Waiting{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="mt-3 text-xs text-ink-600">You can leave. We keep reading and tell you when it is ready.</p>
     {% elif help.status == "with_team" %}
       <h2 class="mt-1 text-base font-semibold text-ink-900">With the SchoolCord team</h2>
       <p class="mt-1">We're typing your records in. We'll tell you here and in your notifications when they're ready to check{% if help.contact_phone %}, and call {{ help.contact_phone }} if anything is unclear{% endif %}.</p>
     {% elif help.status == "ready" %}
       <h2 class="mt-1 text-base font-semibold text-ink-900">Ready for you to check</h2>
-      <p class="mt-1">Check every name, class, phone number and amount against your notebook. Change anything with a decision, then import. Nothing is added until you do.</p>
+      <p class="mt-1">Fix the names below, then import. Nothing is added until you do.</p>
       {% if help.reader_note %}<p class="mt-2">{{ help.reader_note }} We've told the team, and they'll add those pages.</p>{% endif %}
       {% if help.batch %}<a href="{{ help.batch.get_absolute_url }}" class="btn btn-primary mt-4 text-sm">Check and import</a>{% endif %}
     {% else %}
@@ -22,12 +31,61 @@
     {% endif %}
   </section>
 
-  {% if unsure %}
-    <section class="card px-5 py-4 text-sm text-ink-700">
-      <h2 class="font-semibold text-ink-900">Look closely at these</h2>
-      <p class="mt-1">The handwriting was hard to read, so check the spelling and numbers:</p>
-      <ul class="mt-2 list-disc pl-5">{% for name in unsure %}<li>{{ name }}</li>{% endfor %}</ul>
-    </section>
+  {% if can_edit %}
+    {% if pupils %}
+      <form method="post" action="{% url 'onboarding:help_review' help.pk %}" class="space-y-4" novalidate>
+        {% csrf_token %}
+        {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+        <section class="card px-5 py-4 text-sm text-ink-700">
+          <h2 class="font-semibold text-ink-900">{% if show_all %}Everyone we read{% else %}Check these {{ pupils|length }}{% endif %}</h2>
+          <p class="mt-1">{% if show_all %}Fix anything wrong, then save.{% else %}Hard to read. Fix anything wrong, then save.{% endif %}</p>
+        </section>
+        {% for pupil in pupils %}
+          <section class="card help-pupil px-5 py-4" id="{{ pupil.key }}">
+            <div class="flex items-center justify-between gap-2">
+              {% if pupil.flagged %}<span class="help-pupil-tag">Hard to read</span>{% else %}<span></span>{% endif %}
+              <a href="{% url 'onboarding:help_file' pupil.page.pk %}?inline=1" target="_blank" rel="noopener" class="text-sm font-medium text-brand-800 hover:underline">See the page</a>
+            </div>
+            <div class="help-pupil-grid">
+              <div>
+                <label for="{{ pupil.key }}-first_name" class="field-label">First name</label>
+                <input id="{{ pupil.key }}-first_name" name="{{ pupil.key }}-first_name" value="{{ pupil.values.first_name }}" class="field-input" autocomplete="off">
+              </div>
+              <div>
+                <label for="{{ pupil.key }}-last_name" class="field-label">Surname</label>
+                <input id="{{ pupil.key }}-last_name" name="{{ pupil.key }}-last_name" value="{{ pupil.values.last_name }}" class="field-input" autocomplete="off">
+              </div>
+              <div class="help-wide">
+                <label for="{{ pupil.key }}-class_name" class="field-label">Class</label>
+                <input id="{{ pupil.key }}-class_name" name="{{ pupil.key }}-class_name" value="{{ pupil.values.class_name }}" class="field-input" list="help-classes" autocomplete="off">
+              </div>
+              <div>
+                <label for="{{ pupil.key }}-parent_phone" class="field-label">Parent phone</label>
+                <input id="{{ pupil.key }}-parent_phone" name="{{ pupil.key }}-parent_phone" value="{{ pupil.values.parent_phone }}" class="field-input" inputmode="tel" autocomplete="off">
+              </div>
+              <div>
+                <label for="{{ pupil.key }}-amount_owed" class="field-label">Owes (&#8358;)</label>
+                <input id="{{ pupil.key }}-amount_owed" name="{{ pupil.key }}-amount_owed" value="{{ pupil.values.amount_owed }}" class="field-input" inputmode="decimal" autocomplete="off">
+              </div>
+            </div>
+            {% if pupil.error %}<p class="field-error" role="alert">{{ pupil.error }}</p>{% endif %}
+          </section>
+        {% endfor %}
+        <datalist id="help-classes">{% for name in class_names %}<option value="{{ name }}">{% endfor %}</datalist>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="submit" class="btn btn-primary text-sm">Save and check again</button>
+          {% if show_all %}<a href="{% url 'onboarding:help_detail' help.pk %}" class="btn btn-ghost text-sm">Only the hard ones</a>{% endif %}
+        </div>
+      </form>
+    {% else %}
+      <section class="card px-5 py-4 text-sm text-ink-700">
+        <p class="font-semibold text-ink-900">Nothing hard to read.</p>
+        <a href="{% url 'onboarding:help_detail' help.pk %}?all=1" class="mt-2 inline-block font-medium text-brand-800 hover:underline">Check everyone anyway</a>
+      </section>
+    {% endif %}
+    {% if pupils and not show_all %}
+      <p class="text-center text-sm"><a href="{% url 'onboarding:help_detail' help.pk %}?all=1" class="font-medium text-brand-800 hover:underline">Check everyone, not only these</a></p>
+    {% endif %}
   {% endif %}
 
   {% if pages %}

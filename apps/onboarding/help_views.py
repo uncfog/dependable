@@ -10,7 +10,7 @@ import os
 
 from django import forms
 from django.contrib import messages
-from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.http import FileResponse, Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.generic import View
@@ -19,7 +19,7 @@ from apps.core.forms import StyledFormMixin
 from apps.students.validators import normalise_phone
 
 from . import reader
-from .models import HelpKind, HelpStatus, MigrationFile, MigrationRequest
+from .models import BatchStatus, HelpKind, HelpStatus, MigrationFile, MigrationRequest
 from .views import ImportMixin
 
 MAX_FILES = 40
@@ -185,6 +185,91 @@ class AssistView(_SendView):
         return f"Asked for help moving their records. {count} file(s) sent."
 
 
+#: What a school may correct on a pupil the AI read.
+EDITABLE = ("first_name", "last_name", "class_name", "parent_phone", "amount_owed")
+
+#: The steps a school watches while its pages are read, in order.
+STEPS = (
+    ("received", "Photos received"),
+    ("reading", "Reading your pages"),
+    ("checking", "Checking names and classes"),
+    ("ready", "Ready for you"),
+)
+
+
+def progress(help_request) -> dict:
+    """Where the reading has got to, for the live steps on the request's page."""
+    pages = list(help_request.files.all())
+    done = sum(1 for page in pages if page.read_at)
+    status = help_request.status
+    if status == HelpStatus.READING:
+        stage = "checking" if pages and done == len(pages) else "reading"
+    else:
+        stage = {HelpStatus.READY: "ready", HelpStatus.WITH_TEAM: "team"}.get(status, "closed")
+    order = [key for key, _ in STEPS]
+    here = order.index(stage) if stage in order else len(order)
+    steps = []
+    for number, (key, label) in enumerate(STEPS):
+        state = "done" if number < here or stage == "ready" else "now" if number == here else "waiting"
+        if key == "reading":
+            label = f"Reading page {min(done + 1, len(pages))} of {len(pages)}" if state == "now" else (
+                f"Read {len(pages)} page{'' if len(pages) == 1 else 's'}" if state == "done" else label
+            )
+        steps.append({"key": key, "label": label, "state": state})
+    lines = []
+    next_up = True
+    for page in pages:
+        if page.read_at:
+            state = "left" if page.read_error else "done"
+        elif next_up and stage == "reading":
+            state, next_up = "now", False
+        else:
+            state = "waiting"
+        lines.append({"name": page.name, "state": state, "pupils": len(page.rows)})
+    return {"status": status, "stage": stage, "read": done, "total": len(pages),
+            "steps": steps, "pages": lines}
+
+
+def pupils(help_request, show_all=False, data=None, errors=None) -> list[dict]:
+    """Each pupil the AI read, to check. By default only those it was unsure of.
+
+    A posted form overlays what was typed, so a mistake is shown where it was made.
+    """
+    items = []
+    for page in help_request.files.all():
+        for index, child in enumerate(page.rows):
+            key = f"f{page.pk}-{index}"
+            if data is not None:
+                if f"{key}-first_name" not in data:
+                    continue
+            elif not (show_all or child.get("hard_to_read")):
+                continue
+            values = {f: (data.get(f"{key}-{f}", "") if data is not None else child.get(f, ""))
+                      for f in EDITABLE}
+            items.append({
+                "key": key, "page": page, "index": index, "flagged": child.get("hard_to_read"),
+                "values": values, "error": (errors or {}).get(key, ""),
+            })
+    return items
+
+
+def _clean(values: dict) -> tuple[dict, str]:
+    """One pupil's corrected fields, or what is wrong with them."""
+    out = {name: " ".join((values.get(name) or "").split()) for name in EDITABLE}
+    if not (out["first_name"] or out["last_name"]):
+        return out, "Write the pupil's name."
+    if out["parent_phone"]:
+        phone = normalise_phone(out["parent_phone"])
+        if len(phone) != 11 or not phone.startswith("0"):
+            return out, "Write the phone like 08031234567, or leave it empty."
+        out["parent_phone"] = phone
+    owed = out["amount_owed"].replace(",", "").replace("\u20a6", "").replace(" ", "")
+    if owed and not owed.replace(".", "", 1).isdigit():
+        return out, "Write what is owed in digits, for example 25000, or leave it empty."
+    out["amount_owed"] = owed
+    return out, ""
+
+
 def hard_to_read(help_request) -> list[str]:
     """The pupils the AI was unsure of, for the school to look at closely."""
     names = []
@@ -197,18 +282,84 @@ def hard_to_read(help_request) -> list[str]:
     return names
 
 
+def _can_edit(help_request) -> bool:
+    batch = help_request.batch
+    return help_request.status == HelpStatus.READY and batch is not None \
+        and batch.status == BatchStatus.DRAFT
+
+
 class HelpDetailView(ImportMixin, View):
     def get(self, request, pk):
         help_request = get_object_or_404(MigrationRequest.objects, pk=pk)
         reader.start(help_request)  # carries on if the server stopped mid-way
+        return self._page(request, help_request, show_all=bool(request.GET.get("all")))
+
+    def _page(self, request, help_request, show_all=False, data=None, errors=None):
         pages = list(help_request.files.all())
+        can_edit = _can_edit(help_request)
+        items = pupils(help_request, show_all, data, errors) if can_edit else []
         return render(request, "onboarding/help_detail.html", {
             "help": help_request,
             "pages": pages,
             "read_count": sum(1 for page in pages if page.read_at),
             "unsure": hard_to_read(help_request),
+            "progress": progress(help_request),
+            "can_edit": can_edit,
+            "pupils": items,
+            "show_all": show_all,
+            "class_names": reader._class_names(help_request) if items else [],
+            "flagged_total": len(hard_to_read(help_request)),
             "page_title": help_request.get_kind_display(),
         })
+
+
+class HelpProgressView(ImportMixin, View):
+    """The steps as JSON, for the page to update without reloading."""
+
+    def get(self, request, pk):
+        help_request = get_object_or_404(MigrationRequest.objects, pk=pk)
+        reader.start(help_request)
+        response = JsonResponse(progress(help_request))
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+class HelpReviewView(ImportMixin, View):
+    """The school's corrections to what the AI read: saved, then checked again."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        help_request = get_object_or_404(MigrationRequest.objects, pk=pk)
+        if not _can_edit(help_request):
+            messages.error(request, "These can't be changed now.")
+            return HttpResponseRedirect(help_request.get_absolute_url())
+        data = request.POST
+        errors, cleaned = {}, {}
+        for item in pupils(help_request, data=data):
+            values, problem = _clean({f: data.get(f"{item['key']}-{f}", "") for f in EDITABLE})
+            if problem:
+                errors[item["key"]] = problem
+            cleaned[item["key"]] = values
+        if errors:
+            return HelpDetailView()._page(
+                request, help_request, show_all=bool(data.get("all")), data=data, errors=errors
+            )
+        for page in help_request.files.all():
+            changed = False
+            for index, child in enumerate(page.rows):
+                values = cleaned.get(f"f{page.pk}-{index}")
+                if values is not None:
+                    child.update(values)
+                    child["hard_to_read"] = False
+                    changed = True
+            if changed:
+                page.save(update_fields=["rows"])
+        reader.restage(help_request)
+        messages.success(
+            request, f"Saved. {len(cleaned)} pupil{'' if len(cleaned) == 1 else 's'} checked."
+        )
+        return HttpResponseRedirect(help_request.get_absolute_url())
 
 
 class HelpFileView(ImportMixin, View):
@@ -218,13 +369,13 @@ class HelpFileView(ImportMixin, View):
         page = get_object_or_404(
             MigrationFile.objects.filter(request__in=MigrationRequest.objects.all()), pk=pk
         )
-        return _file_response(page)
+        return _file_response(page, inline=bool(request.GET.get("inline")) and page.is_readable)
 
 
-def _file_response(page: MigrationFile):
+def _file_response(page: MigrationFile, inline: bool = False):
     if not page.file:
         raise Http404("This file has been removed.")
-    return FileResponse(page.file.open("rb"), as_attachment=True, filename=page.name,
+    return FileResponse(page.file.open("rb"), as_attachment=not inline, filename=page.name,
                         content_type=page.content_type or "application/octet-stream")
 
 
