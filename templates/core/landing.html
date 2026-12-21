@@ -52,15 +52,12 @@ never without script (then the page simply opens). It shows the logo and name fo
     <p class="front-sub">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
   </div>
   {% comment %}
-  Read in this order: the headline, the line under it, then one solid button
-  for parents. Below the rule, schools: a small label, the price as the one big
-  figure, the founding discount as a chip, the Join button, then Log in and the
-  small print, each a step quieter than the last.
+  The page is for schools first: the price as the one big figure, the founding
+  discount as a chip, then the one solid button, Join. Parents mostly arrive by
+  their school's own link; they get their own clear, quieter way in below the
+  rule, with the promise that goes with it.
   {% endcomment %}
   <div class="front-stack">
-    <a class="sc-pill front-pay" href="{% url 'parents:find_school' %}">Pay school fees</a>
-    <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
-    <div class="front-rule"></div>
     <section class="front-schools" aria-labelledby="front-schools">
       <h2 id="front-schools" class="front-eyebrow">For schools</h2>
       {% if lowest_pass %}
@@ -70,9 +67,12 @@ never without script (then the page simply opens). It shows the logo and name fo
           <p class="front-price-tags">{% if lowest_pass.discount %}<span class="front-chip">{{ lowest_pass.discount }}% off for founding schools</span>{% endif %}<a href="{% url 'pricing' %}">See prices</a></p>
         </div>
       {% endif %}
-      {% founding_button "sc-pill front-pioneers" "front-places" %}
+      {% founding_button "sc-pill front-join" "front-places" %}
       <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
     </section>
+    <div class="front-rule"></div>
+    <a class="sc-pill front-parents" href="{% url 'parents:find_school' %}">Parents: pay school fees</a>
+    <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
     <p class="front-legal front-foot">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
   </div>
 {% endblock %}

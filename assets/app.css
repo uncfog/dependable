@@ -5864,6 +5864,15 @@ a.sc-row, button.sc-row { cursor: pointer; }
 .front-legal { text-align: center; font-size: 13px; line-height: 1.5; color: var(--c-on-navy-muted); }
 /* Schools, below the rule: label, then the price as the one big figure. */
 .front-schools { display: flex; flex-direction: column; gap: 12px; }
+/* Join is the page's one solid button; parents get a quieter outlined one. */
+.front-join { background: var(--c-cream); color: var(--c-navy); border-radius: var(--r-button); }
+.front-join:hover { background: var(--c-white); }
+.front-parents {
+  min-height: 48px; padding-block: 10px; font-size: 15px;
+  background: transparent; color: var(--c-on-navy);
+  border: 1.5px solid rgb(251 250 246 / 0.55); border-radius: var(--r-button);
+}
+.front-parents:hover { background: rgb(251 250 246 / 0.1); border-color: var(--c-on-navy); }
 .front-schools .front-eyebrow { text-align: center; }
 .front-price { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .front-price-from { font-size: 14px; color: var(--c-on-navy-copy); }
