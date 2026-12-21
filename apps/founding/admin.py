@@ -275,7 +275,7 @@ class FoundingEventAdmin(admin.ModelAdmin):
 def confirm_go_live(request, go_live, data):
     from .golive import make_live
 
-    if go_live.status not in (GoLiveStatus.SETUP, GoLiveStatus.WAITING):
+    if go_live.status not in (GoLiveStatus.SETUP, GoLiveStatus.WAITING, GoLiveStatus.LAPSED):
         return f"{go_live.school.name} is {go_live.get_status_display().lower()}: not changed."
     done = make_live(go_live.pk, _line("Paid, confirmed by hand", data["note"]))
     if done.status != GoLiveStatus.LIVE:
@@ -300,13 +300,14 @@ class GoLiveAdmin(admin.ModelAdmin):
     itself; use Confirm go-live only for a payment the matcher wasn't sure of."""
 
     list_display = (
-        "school", "status", "students", "fees_per_term", "tier", "slot_fee", "price_valid_until",
+        "school", "status", "students", "fees_per_term", "tier", "pass_kind", "amount_due", "price_valid_until",
         "agreed_at", "first_import_at", "live_at", "created_at",
     )
     list_filter = ("status", "tier", "created_at")
     search_fields = ("school__name",)
     readonly_fields = (
         "school", "agreed_at", "first_import_at", "students", "fees_per_term", "tier", "term_price", "slot_fee",
+        "pass_kind", "amount_due",
         "priced_at", "price_valid_until", "price_hold_terms", "increase_cap_percent",
         "paid_at", "live_at", "refunded_at", "created_at",
     )

@@ -247,7 +247,7 @@ def send_go_live_near(alert, candidate) -> bool:
         f"Alert #{alert.pk}: {_alert_line(alert)}\n"
         f"School (Start setup): {go_live.school.name}\n"
         f"Names tried: {' / '.join(go_live.payer_names)}\n"
-        f"Due {naira(go_live.slot_fee)} · price valid until "
+        f"Due {naira(go_live.due)}{' (' + go_live.get_pass_kind_display() + ' pass)' if go_live.pass_kind else ''} · price valid until "
         f"{timezone.localtime(go_live.price_valid_until, LAGOS):%-d %b %Y}\n"
         f"Why I'm asking: {_reasons(candidate)}"
     )
@@ -266,7 +266,7 @@ def send_go_live(go_live, alert, *, full: bool) -> bool:
     if full:
         return send_telegram(
             f"Paid to go live, but no place left: {go_live.school.name}\n{line}"
-            f"It stays in setup. Refund {naira(go_live.slot_fee)} in full."
+            f"It stays in setup. Refund {naira(go_live.due)} in full."
         )
     buttons = None
     if alert is not None:
@@ -277,8 +277,28 @@ def send_go_live(go_live, alert, *, full: bool) -> bool:
     return send_telegram(
         f"Live: {go_live.school.name} (Start setup)\n{line}"
         f"Tier {go_live.tier}: {naira(go_live.term_price)} a term, {go_live.students} students\n"
-        f"Places left: {places_left()}",
+        + (f"{go_live.get_pass_kind_display()} pass: {naira(go_live.due)}\n" if go_live.pass_kind else "")
+        + f"Places left: {places_left()}",
         buttons,
+    )
+
+
+def _live_email_body(go_live, link: str) -> str:
+    if go_live.pass_kind:
+        until = go_live.school.paid_until
+        return (
+            f"Your payment of {naira(go_live.due)} has arrived and {go_live.school.name} is live.\n\n"
+            f"{go_live.get_pass_kind_display()} pass"
+            + (f", until {timezone.localtime(until, LAGOS):%-d %B %Y}" if until else "")
+            + ".\nYou can now see and confirm parents' payments, record payments and send receipts.\n"
+            + (f"\n{link}\n" if link else "")
+        )
+    return (
+        f"Your payment of {naira(go_live.slot_fee)} has arrived and {go_live.school.name} is live.\n\n"
+        "You can now take fees from parents, send receipts and send reminders.\n"
+        f"Your price, {naira(go_live.term_price)} a term, is held for {go_live.price_hold_terms} terms. "
+        f"The {naira(go_live.slot_fee)} comes off your first term.\n"
+        + (f"\n{link}\n" if link else "")
     )
 
 
@@ -292,13 +312,7 @@ def send_live_email(go_live) -> bool:
     try:
         EmailMultiAlternatives(
             subject=f"{go_live.school.name} is live on SchoolCord",
-            body=(
-                f"Your payment of {naira(go_live.slot_fee)} has arrived and {go_live.school.name} is live.\n\n"
-                "You can now take fees from parents, send receipts and send reminders.\n"
-                f"Your price, {naira(go_live.term_price)} a term, is held for {go_live.price_hold_terms} terms. "
-                f"The {naira(go_live.slot_fee)} comes off your first term.\n"
-                + (f"\n{link}\n" if link else "")
-            ),
+            body=_live_email_body(go_live, link),
             to=[to],
         ).send()
     except Exception:

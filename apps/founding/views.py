@@ -92,6 +92,42 @@ class PricingView(View):
         })
 
 
+class ChoosePassView(View):
+    """The plan picker's choice: a week, a month, a term or three terms.
+
+    The owner of a school that isn't live picks one; its price becomes what to
+    transfer, and the Go live screen shows where to send it.
+    """
+
+    def post(self, request):
+        from django.contrib import messages
+        from django.shortcuts import redirect
+
+        from apps.core.navigation import home_url_for
+        from apps.core.roles import Role
+        from apps.schools.models import SchoolStatus
+
+        from .golive import PassError, choose_pass
+        from .models import GoLive
+
+        user = request.user
+        if not user.is_authenticated or user.role != Role.SCHOOL_OWNER:
+            raise Http404
+        school = user.school
+        go_live = GoLive.objects.filter(school=school).first() if school else None
+        if go_live is None or school.status != SchoolStatus.SETUP:
+            return redirect(home_url_for(user))
+        if go_live.term_price is None:
+            from .golive import price
+
+            price(go_live)
+        try:
+            choose_pass(go_live, request.POST.get("pass", ""))
+        except PassError as error:
+            messages.error(request, str(error))
+        return redirect(reverse("founding:go_live") + "#pay")
+
+
 class QuoteView(View):
     """One applicant's quote, reached only by its signed link.
 
@@ -224,14 +260,18 @@ class GoLiveView(View):
             return redirect(home_url_for(user))
         price(go_live)
         settings = PioneerSettings.load()
+        from .passes import passes_for
+
         return render(request, self.template_name, {
+            "passes": passes_for(go_live.term_price),
+            "renewing": go_live.status == GoLiveStatus.LAPSED,
             "saved_name": request.GET.get("saved") == "1",
             "go_live": go_live,
             "bank": bank_details(settings),
             "places_left": places_left(settings),
             "closed": cohort_closed(settings=settings),
             "next_opens": settings.next_cohort_opens_on,
-            "refund_line": config.REFUND_LINE,
+            "refund_line": config.PASS_REFUND_LINE,
             "page_title": "Go live",
         })
 

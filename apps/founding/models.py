@@ -243,6 +243,16 @@ class GoLiveStatus(models.TextChoices):
     LIVE = "live", "Live"
     NO_PLACE = "no_place", "Paid, but no place left: refund due"
     REFUNDED = "refunded", "Refunded"
+    #: Was live; its pass ran out. Keeps its place, and renews through the same
+    #: plan picker (``apps.founding.passes``).
+    LAPSED = "lapsed", "Pass ended: renew to unlock"
+
+
+class PassKind(models.TextChoices):
+    WEEK = "week", "Week"
+    MONTH = "month", "Month"
+    TERM = "term", "Term"
+    THREE_TERMS = "three_terms", "Three terms"
 
 
 class GoLive(models.Model):
@@ -273,6 +283,9 @@ class GoLive(models.Model):
     term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
     slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
     priced_at = models.DateTimeField("first saw its price", null=True, blank=True)
+    #: The pass the owner picked, and its price: the amount a bank alert must match.
+    pass_kind = models.CharField("pass", max_length=12, choices=PassKind.choices, blank=True)
+    amount_due = models.PositiveIntegerField("amount due (₦)", null=True, blank=True)
     price_valid_until = models.DateTimeField(null=True, blank=True)
 
     #: What it was promised when it went live; later setting changes don't touch it.
@@ -304,6 +317,11 @@ class GoLive(models.Model):
         if self.term_price is None or self.slot_fee is None:
             return None
         return self.term_price - self.slot_fee
+
+    @property
+    def due(self) -> int | None:
+        """What the school transfers to go live: its pass, or the older slot fee."""
+        return self.amount_due if self.amount_due is not None else self.slot_fee
 
     @property
     def payer_names(self) -> list[str]:

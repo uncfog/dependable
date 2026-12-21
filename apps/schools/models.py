@@ -105,6 +105,10 @@ class School(TimeStampedModel):
     status = models.CharField(
         max_length=20, choices=SchoolStatus.choices, default=SchoolStatus.TRIALING
     )
+    #: The end of the pass a go-live school paid for (week, month, term or three
+    #: terms). Past it the school is locked again until it renews
+    #: (``apps.founding.golive.lapse``). Blank: no end, as for every older school.
+    paid_until = models.DateTimeField("paid until", null=True, blank=True)
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=32, blank=True)
     #: Where the school is, as the owner wrote it ("Warri, Delta State"). Printed

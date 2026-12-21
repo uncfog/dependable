@@ -1174,7 +1174,8 @@ def home_tasks(request, capabilities) -> dict:
                 "title": held.label,
                 "amount": held.total,
                 "meta": "Go live to see",
-                "href": queue,
+                # The owner's card opens the plan picker; other staff see the lock.
+                "href": reverse("founding:go_live") if request.user.role == Role.SCHOOL_OWNER else queue,
                 "locked": True,
             })
     elif reports["n"]:

@@ -13,11 +13,13 @@ uncertain, and then the admin's "Confirm go-live" or a Telegram tap does it.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
+from . import passes
 from .models import EventKind, FoundingEvent, GoLive, GoLiveStatus, PioneerSettings
 from .quote import current_tiers, tier_for
 
@@ -122,13 +124,15 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
         go_live = GoLive.objects.select_for_update().get(pk=go_live_id)
         if go_live.status in (GoLiveStatus.LIVE, GoLiveStatus.REFUNDED):
             return go_live
+        renewing = go_live.status == GoLiveStatus.LAPSED
         now = timezone.now()
-        go_live.paid_at = go_live.paid_at or now
+        go_live.paid_at = now if renewing else (go_live.paid_at or now)
         if alert is not None:
             alert.go_live = go_live
             alert.save(update_fields=["go_live"])
         settings = PioneerSettings.load()
-        if places_left(settings) <= 0:
+        # A renewal already holds its place.
+        if not renewing and places_left(settings) <= 0:
             go_live.status = GoLiveStatus.NO_PLACE
             go_live.add_note(f"{note} No Founding School Cohort place left: refund due in full.")
             go_live.save()
@@ -136,14 +140,79 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
             return go_live
         go_live.status = GoLiveStatus.LIVE
         go_live.live_at = now
-        go_live.price_hold_terms = settings.price_hold_terms
-        go_live.increase_cap_percent = settings.increase_cap_percent
+        if not renewing:
+            go_live.price_hold_terms = settings.price_hold_terms
+            go_live.increase_cap_percent = settings.increase_cap_percent
         go_live.add_note(note)
         go_live.save()
-        School.all_objects.filter(pk=go_live.school_id).update(status=SchoolStatus.ACTIVE)
-        FoundingEvent.objects.create(kind=EventKind.DEPOSIT_PAID)
+        # A pass runs from now; an older go-live (slot fee, no pass) has no end.
+        paid_until = now + passes.length_of(go_live.pass_kind) if go_live.pass_kind else None
+        School.all_objects.filter(pk=go_live.school_id).update(
+            status=SchoolStatus.ACTIVE, paid_until=paid_until,
+        )
+        if not renewing:
+            FoundingEvent.objects.create(kind=EventKind.DEPOSIT_PAID)
         transaction.on_commit(lambda: _tell(go_live, alert, full=False))
         return go_live
+
+
+class PassError(ValueError):
+    pass
+
+
+#: Statuses a school can pick or change its pass in.
+CAN_PICK = (GoLiveStatus.SETUP, GoLiveStatus.LAPSED)
+
+
+def choose_pass(go_live: GoLive, kind: str, now=None) -> GoLive:
+    """The owner picked a pass: that price is now the amount to transfer.
+
+    Priced from the school's term price. A renewal's price window starts again,
+    so a lapsed school's transfer is matched whenever it pays.
+    """
+    from .services import price_valid_until
+
+    if kind not in passes.PassKind.values:
+        raise PassError("Pick a week, a month, a term or three terms.")
+    if go_live.status not in CAN_PICK:
+        raise PassError("This school isn't waiting to go live.")
+    if not go_live.term_price:
+        raise PassError("Import your students and fees first.")
+    now = now or timezone.now()
+    go_live.pass_kind = kind
+    go_live.amount_due = passes.price_of(kind, go_live.term_price)
+    if go_live.status == GoLiveStatus.LAPSED:
+        settings = PioneerSettings.load()
+        go_live.priced_at = now
+        go_live.price_valid_until = now + timedelta(days=settings.quote_valid_days)
+    elif go_live.price_valid_until is None or now > go_live.price_valid_until:
+        go_live.priced_at = go_live.priced_at or now
+        go_live.price_valid_until = price_valid_until(now)
+    go_live.save()
+    return go_live
+
+
+def lapse(school, now=None) -> bool:
+    """The pass ran out: lock the school again, keeping its place and records.
+
+    Called on the school's next request (``core.middleware.TenantMiddleware``),
+    so no scheduled job is needed. Renewing is picking a pass again.
+    """
+    from apps.schools.models import School, SchoolStatus
+
+    now = now or timezone.now()
+    if school.status != SchoolStatus.ACTIVE or school.paid_until is None or now <= school.paid_until:
+        return False
+    with transaction.atomic():
+        changed = School.all_objects.filter(
+            pk=school.pk, status=SchoolStatus.ACTIVE, paid_until__lt=now,
+        ).update(status=SchoolStatus.SETUP)
+        if changed:
+            GoLive.objects.filter(school_id=school.pk, status=GoLiveStatus.LIVE).update(
+                status=GoLiveStatus.LAPSED,
+            )
+    school.status = SchoolStatus.SETUP
+    return True
 
 
 def undo_live(go_live_id: int, note: str) -> GoLive:

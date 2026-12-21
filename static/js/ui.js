@@ -1916,6 +1916,38 @@
     });
   }
 
+  /* ====================================================================== *
+   * The plan picker
+   * ----------------------------------------------------------------------
+   * Before go-live, the owner's links to what opens at go-live (Record a
+   * payment, Add a student, Go live, the lock cues) open the pass picker
+   * instead of the page. Without script, or for other staff, the link goes to
+   * the page, which shows the lock.
+   * ====================================================================== */
+  function initPlanPicker() {
+    var dialog = document.getElementById('plan-picker');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    var paths = (dialog.getAttribute('data-locked-paths') || '').split(' ').filter(Boolean);
+    // On the Go live screen itself the picker is already on the page.
+    var onGoLive = window.location.pathname.indexOf('/go-live/') !== -1;
+
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      var link = event.target.closest && event.target.closest('a[href]');
+      if (!link || dialog.contains(link)) return;
+      var url;
+      try { url = new URL(link.href, window.location.href); } catch (e) { return; }
+      if (url.origin !== window.location.origin || paths.indexOf(url.pathname) === -1) return;
+      if (onGoLive && url.pathname.indexOf('/go-live/') !== -1) return;
+      event.preventDefault();
+      dialog.showModal();
+    });
+    dialog.addEventListener('click', function (event) {
+      // A tap on the backdrop (the dialog box itself, outside its content) closes it.
+      if (event.target === dialog || event.target.closest('[data-plans-close]')) dialog.close();
+    });
+  }
+
   function init() {
     // The performance tier is decided first: it sets the attribute the
     // stylesheet reads to switch glass off, and a toast is a glass surface
@@ -1946,6 +1978,7 @@
     initAmountToggle();
     initSignupSteps();
     initBankLookup();
+    initPlanPicker();
   }
 
   if (document.readyState === 'loading') {

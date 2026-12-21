@@ -148,7 +148,14 @@ class GoLiveScreenTests(TestCase):
         school, owner, go_live = setup_school(students=100, fee=150_000)  # ₦15M a term: tier 2
         self.client.force_login(owner)
         page = self.client.get(reverse("founding:go_live"))
-        self.assertContains(page, "Tier 2 · ₦60,000 a term · ₦20,000 comes off term one")
+        # The four passes at tier 2's ₦60,000 a term; where to pay comes after a pick.
+        self.assertContains(page, "Tier 2")
+        for price in ("₦10,000", "₦24,000", "₦60,000", "₦160,000"):
+            self.assertContains(page, price)
+        self.assertNotContains(page, "1234567890")
+        self.client.post(reverse("founding:choose_pass"), {"pass": "term"})
+        page = self.client.get(reverse("founding:go_live"))
+        self.assertContains(page, "Transfer exactly")
         self.assertContains(page, "1234567890")
         go_live.refresh_from_db()
         self.assertEqual((go_live.students, go_live.fees_per_term, go_live.slot_fee), (100, 15_000_000, 20_000))
@@ -161,8 +168,9 @@ class GoLiveScreenTests(TestCase):
         open_setup()
         school, owner, go_live = setup_school(students=100, fee=150_000)
         self.client.force_login(owner)
+        self.client.post(reverse("founding:choose_pass"), {"pass": "week"})
         page = self.client.get(reverse("founding:go_live"))
-        self.assertContains(page, "Name on the bank account you'll pay from")
+        self.assertContains(page, "Paying from (name on the account)")
         response = self.client.post(reverse("founding:go_live"), {"paying_account_name": "  Ada   Obi "})
         self.assertRedirects(response, reverse("founding:go_live") + "?saved=1", fetch_redirect_response=False)
         go_live.refresh_from_db()

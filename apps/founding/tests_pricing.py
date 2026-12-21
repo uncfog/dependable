@@ -8,7 +8,7 @@ class PricingPageTests(TestCase):
     def test_tiers_setup_and_perks(self):
         page = self.client.get(reverse("pricing"))
         self.assertEqual(page.status_code, 200)
-        for text in ("₦30,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000",
+        for text in ("₦45,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000",
                      "₦10,000", "₦20,000", "₦40,000", "₦75,000", "₦150,000",
                      "Free setup, in minutes",
                      "One feature vote every term",

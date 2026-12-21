@@ -23,6 +23,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from . import config
@@ -108,7 +109,11 @@ def go_live_candidates(alert: BankAlert) -> list[Candidate]:
     if alert.amount is None or alert.occurred_at is None:
         return []
     found = []
-    for go_live in GoLive.objects.select_related("school").filter(status=GoLiveStatus.SETUP, slot_fee=alert.amount):
+    # The amount is the pass the owner picked, or the slot fee if they picked none.
+    due = Q(amount_due=alert.amount) | Q(amount_due__isnull=True, slot_fee=alert.amount)
+    for go_live in GoLive.objects.select_related("school").filter(
+        due, status__in=(GoLiveStatus.SETUP, GoLiveStatus.LAPSED),
+    ):
         score = max((name_score(n, alert.sender_name) for n in go_live.payer_names), default=0.0)
         if score < config.NEAR_NAME_SCORE:
             continue
@@ -286,7 +291,7 @@ def resolve_go_live_near(alert_id: int, go_live_id: int, confirm: bool) -> str:
             alert.status = AlertStatus.REJECTED
             alert.save(update_fields=["status"])
             return f"Rejected: {alert.sender_name} is not {go_live.school.name}."
-        if go_live.status != GoLiveStatus.SETUP:
+        if go_live.status not in (GoLiveStatus.SETUP, GoLiveStatus.LAPSED):
             return f"{go_live.school.name} is already {go_live.get_status_display().lower()}."
         alert.status = AlertStatus.CONFIRMED
         alert.save(update_fields=["status"])

@@ -43,7 +43,15 @@ class TenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        context = TenantContext.from_user(getattr(request, "user", None))
+        user = getattr(request, "user", None)
+        school = getattr(user, "school", None) if getattr(user, "is_authenticated", False) else None
+        if school is not None and school.paid_until is not None:
+            # A go-live pass that has ended locks the school again, here, before
+            # anything reads its status.
+            from apps.founding.golive import lapse
+
+            lapse(school)
+        context = TenantContext.from_user(user)
         request.tenant = context
         token = activate(context)
         try:

@@ -1,19 +1,20 @@
 {% extends "base.html" %}
 {% load money %}
 {% comment %}
-Go live (Start setup). One line: tier, what is due now, what comes off term
-one. Then where to pay. The school goes live by itself when the payment is
-matched (apps/founding/golive.py). Before anything is imported there is no
-price yet, only the way to import.
+Go live. Pick a pass (week, month, term, three terms) at the school's own tier
+price, then transfer that exact amount. The school goes live by itself when the
+payment is matched (apps/founding/golive.py), until the pass ends; then it locks
+again and renews here. Cues, not paragraphs.
 {% endcomment %}
 
 {% block page_subtitle %}
-  <p class="truncate text-sm text-ink-600">Setting up &middot; pay when you're ready to go live</p>
+  <p class="truncate text-sm text-ink-600">{% if renewing %}Pass ended &middot; renew{% else %}Pick a pass &middot; pay &middot; you're live{% endif %}</p>
 {% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-5">
 
+  {% if not renewing %}
   <section class="card card-pad" aria-labelledby="steps-heading">
     <h2 id="steps-heading" class="text-sm font-semibold text-ink-600">Your setup</h2>
     <ol class="mt-3 space-y-2 text-sm">
@@ -26,60 +27,64 @@ price yet, only the way to import.
         {% endif %}
       </li>
       <li class="flex items-center justify-between gap-3">
-        <span class="font-semibold text-ink-900">2. Go live</span>
+        <span class="font-semibold text-ink-900">2. Pick a pass and pay</span>
         {% if go_live.status == "waiting" %}<span class="status-pill status-pending">Checking your payment</span>
         {% elif go_live.status == "no_place" %}<span class="status-pill status-partial">Refund due</span>
         {% elif go_live.tier %}<span class="status-pill status-unpaid">Not paid</span>{% endif %}
       </li>
     </ol>
   </section>
+  {% endif %}
 
   {% if go_live.status == "no_place" %}
     <section class="card card-pad text-sm text-ink-700" role="status">
-      <p class="font-semibold text-ink-900">Your payment arrived after the last place went.</p>
-      <p class="mt-1">We'll refund it in full.{% if next_opens %} The next group opens {{ next_opens|date:"j F" }}.{% endif %}</p>
+      <p class="font-semibold text-ink-900">Paid after the last place went</p>
+      <p class="mt-1">Full refund{% if next_opens %} &middot; next group opens {{ next_opens|date:"j F" }}{% endif %}</p>
     </section>
   {% elif go_live.tier %}
-    <section class="card card-pad" aria-labelledby="pay-heading">
-      <h2 id="pay-heading" class="text-sm font-semibold text-ink-600">Due now</h2>
-      <p class="mt-1 text-4xl font-extrabold tabular-nums text-ink-900">{{ go_live.slot_fee|naira }}</p>
-      <p class="mt-1 text-sm text-ink-700" data-go-live-line>
-        Tier {{ go_live.tier }} · {{ go_live.term_price|naira }} a term · {{ go_live.slot_fee|naira }} comes off term one
-      </p>
-      <p class="text-xs text-ink-600">From {{ go_live.students }} students and {{ go_live.fees_per_term|naira }} in fees this term.</p>
+    {% if not renewing and places_left <= 0 or not renewing and closed %}
+      <section class="card card-pad text-sm text-ink-700" role="status">
+        <p class="font-semibold text-ink-900">No places left &middot; don't pay now</p>
+        {% if next_opens %}<p class="mt-1">Next group opens {{ next_opens|date:"j F" }}</p>{% endif %}
+      </section>
+    {% else %}
+      <section aria-labelledby="pick-heading">
+        <h2 id="pick-heading" class="section-label">{% if go_live.pass_kind %}Your pass{% else %}Pick a pass{% endif %} &middot; Tier {{ go_live.tier }}</h2>
+        {% include "founding/_pass_picker.html" %}
+      </section>
 
-      {% if places_left <= 0 or closed %}
-        <p class="mt-5 text-sm text-ink-700">No places left in this group.{% if next_opens %} The next group opens {{ next_opens|date:"j F" }}.{% endif %} Please don't pay now.</p>
-      {% elif bank.complete %}
-        <h3 class="mt-6 text-base font-extrabold text-ink-900">Pay to</h3>
-        <dl class="mt-2">
-          <div class="kv-row"><dt>Bank</dt><dd class="font-bold">{{ bank.bank_name }}</dd></div>
-          <div class="kv-row"><dt>Account name</dt><dd class="font-bold">{{ bank.account_name }}</dd></div>
-          <div class="kv-row"><dt>Account number</dt><dd class="font-bold tabular-nums">{{ bank.account_number }}</dd></div>
-        </dl>
-        <p class="mt-3 text-sm text-ink-700">You go live by yourself when it arrives. Pay from the school's account if you can.</p>
-        <form method="post" action="{% url 'founding:go_live' %}" class="mt-4 space-y-2">
-          {% csrf_token %}
-          <label class="field-label" for="paying-name">Name on the bank account you'll pay from (optional)</label>
-          <div class="flex gap-2">
-            <input id="paying-name" name="paying_account_name" maxlength="160" class="field-input flex-1" value="{{ go_live.paying_account_name }}" autocomplete="off">
-            <button type="submit" class="btn btn-secondary">Save</button>
-          </div>
-          <p class="text-xs text-ink-600">Exactly as your bank shows it. It helps us spot your payment when it arrives.</p>
-          {% if saved_name %}<p class="text-sm font-semibold tone-text-paid" role="status">Saved.</p>{% endif %}
-        </form>
-        <p class="mt-1 text-xs text-ink-600">
-          {{ places_left }} place{{ places_left|pluralize }} left &middot; price good until {{ go_live.price_valid_until|date:"j F Y" }}
-        </p>
-      {% else %}
-        <p class="mt-5 text-sm text-ink-700">Payment details aren't ready yet. Use Help and support in your account settings.</p>
+      {% if go_live.pass_kind %}
+        <section id="pay" class="card card-pad" aria-labelledby="pay-heading">
+          <h2 id="pay-heading" class="text-sm font-semibold text-ink-600">Transfer exactly</h2>
+          <p class="mt-1 text-4xl font-extrabold tabular-nums text-ink-900" data-go-live-line>{{ go_live.amount_due|naira }}</p>
+          <p class="mt-1 text-sm text-ink-700">{{ go_live.get_pass_kind_display }} pass &middot; live when it lands</p>
+          {% if bank.complete %}
+            <dl class="mt-4">
+              <div class="kv-row"><dt>Bank</dt><dd class="font-bold">{{ bank.bank_name }}</dd></div>
+              <div class="kv-row"><dt>Account name</dt><dd class="font-bold">{{ bank.account_name }}</dd></div>
+              <div class="kv-row"><dt>Account number</dt><dd class="font-bold tabular-nums">{{ bank.account_number }}</dd></div>
+            </dl>
+            <form method="post" action="{% url 'founding:go_live' %}" class="mt-4 space-y-2">
+              {% csrf_token %}
+              <label class="field-label" for="paying-name">Paying from (name on the account)</label>
+              <div class="flex gap-2">
+                <input id="paying-name" name="paying_account_name" maxlength="160" class="field-input flex-1" value="{{ go_live.paying_account_name }}" autocomplete="off">
+                <button type="submit" class="btn btn-secondary">Save</button>
+              </div>
+              {% if saved_name %}<p class="text-sm font-semibold tone-text-paid" role="status">Saved.</p>{% endif %}
+            </form>
+            <p class="mt-2 text-xs text-ink-600">
+              {% if not renewing %}{{ places_left }} place{{ places_left|pluralize }} left &middot; {% endif %}price good until {{ go_live.price_valid_until|date:"j F Y" }}
+            </p>
+          {% else %}
+            <p class="mt-4 text-sm text-ink-700">Payment details not ready &middot; Help and support</p>
+          {% endif %}
+        </section>
       {% endif %}
-    </section>
+    {% endif %}
     <p class="text-center text-xs text-ink-600">{{ refund_line }}</p>
   {% else %}
-    <section class="card card-pad text-sm text-ink-700">
-      <p>Your price comes from your own students and fees. Import them and it shows here.</p>
-    </section>
+    {% include "founding/_pass_picker.html" with passes=None %}
   {% endif %}
 </div>
 {% endblock %}

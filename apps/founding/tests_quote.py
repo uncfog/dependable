@@ -29,7 +29,7 @@ class TierForTests(SimpleTestCase):
                 self.assertEqual(tier_for(fees, TIERS).number, number)
 
     def test_prices_and_slot_fees(self):
-        expected = {1: (30_000, 10_000), 2: (60_000, 20_000), 3: (120_000, 40_000),
+        expected = {1: (45_000, 10_000), 2: (60_000, 20_000), 3: (120_000, 40_000),
                     4: (250_000, 75_000), 5: (500_000, 150_000)}
         for tier in TIERS:
             self.assertEqual((tier.term_price, tier.slot_fee), expected[tier.number])

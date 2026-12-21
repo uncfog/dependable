@@ -694,6 +694,19 @@ every list, profile, report and detail page. `lock.waiting()` counts them throug
 (`partials/_lock_cue.html`: a lock, a few words, the amount), and the "Not live
 yet" banner carries the owner's one Go live button.
 
+**Going live with a pass** (`apps/founding/passes.py`). The owner's locked links
+(Record a payment, Add a student, Go live, the lock cues) open the plan picker,
+a `<dialog>` in `base.html` (`initPlanPicker` in `static/js/ui.js`; other staff,
+or no script, get the locked page). It offers a week, a month, a term or three
+terms, priced from the school's tier price: a sixth, 40%, 1× and 2⅔×, to the
+nearest ₦100. Picking one (`founding:choose_pass`, `golive.choose_pass`) sets
+`GoLive.pass_kind` and `amount_due`, and the Go live screen shows the exact sum
+and where to send it. The bank-alert matcher matches `amount_due` (the slot fee
+only when no pass was picked). `make_live` sets `School.paid_until` (7, 30, 122
+or 365 days). Past it, `TenantMiddleware` calls `golive.lapse`: the school is
+back in setup and its `GoLive` is *lapsed*, which keeps its founding place, and
+it renews through the same picker. Schools with no `paid_until` never lapse.
+
 Prices, slot fees and tier edges are **Pricing tiers** rows; places, quote
 validity, price hold and cap, bank details, WhatsApp number and Telegram chat
 are the one **Pioneer settings** row. Both are edited in the admin, so a change

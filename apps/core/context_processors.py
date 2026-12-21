@@ -33,6 +33,31 @@ def _capability_strings(user) -> set[str]:
     return granted
 
 
+#: Pages that open only after go-live; for the owner a link to one opens the
+#: plan picker instead (static/js/ui.js, initPlanPicker).
+LOCKED_URL_NAMES = ("payments:record", "students:student_create", "founding:go_live")
+
+
+def _plan_picker(context, role, user):
+    """The pass prices for an owner whose school isn't live, or None."""
+    if context is None or not context.hide_parent_payments or role != Role.SCHOOL_OWNER:
+        return None
+    from apps.founding.golive import CAN_PICK, price
+    from apps.founding.models import GoLive
+    from apps.founding.passes import passes_for
+
+    go_live = GoLive.objects.filter(school_id=user.school_id).first()
+    if go_live is None or go_live.status not in CAN_PICK:
+        return None
+    if go_live.term_price is None and go_live.first_import_at is not None:
+        price(go_live)  # once: the first time there is something to price
+    return {
+        "go_live": go_live,
+        "passes": passes_for(go_live.term_price),
+        "locked_paths": [reverse(name) for name in LOCKED_URL_NAMES],
+    }
+
+
 def tenancy(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
@@ -76,6 +101,8 @@ def tenancy(request):
             if context is not None and context.hide_parent_payments
             and role == Role.SCHOOL_OWNER else ""
         ),
+        # The plan picker (week, month, term, three terms) for that owner.
+        "plan_picker": _plan_picker(context, role, user),
         "current_school": getattr(user, "school", None),
         "current_branch": getattr(user, "branch", None),
         "current_role_label": Role(role).label if role in Role.values else "",

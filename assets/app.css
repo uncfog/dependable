@@ -3922,6 +3922,23 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
   padding: 0.875rem 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px;
   background-color: var(--color-surface); color: var(--color-ink-900);
 }
+a.lock-cue:hover { border-color: var(--color-ink-300); }
+/* The plan picker: a bottom sheet on a phone, a centred card from sm up. */
+.plan-sheet {
+  width: 100%; max-width: 28rem; margin: auto auto 0; padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  border: 0; border-radius: 22px 22px 0 0; background-color: var(--color-surface); color: var(--color-ink-900);
+}
+.plan-sheet::backdrop { background-color: rgb(8 17 31 / 0.55); }
+@media (min-width: 640px) {
+  .plan-sheet { margin: auto; border-radius: 22px; padding-bottom: 1.25rem; }
+}
+.pass-option {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem;
+  padding: 0.75rem 1rem; border: 1px solid var(--color-ink-200); border-radius: 18px;
+  background-color: var(--color-surface); color: var(--color-ink-900); cursor: pointer;
+}
+.pass-option:hover { border-color: var(--color-ink-300); }
+.pass-option.is-picked { border: 2px solid var(--color-accent); }
 /* A small lock beside something that opens at go-live. */
 .lock-badge {
   display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem;

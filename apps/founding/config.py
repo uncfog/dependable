@@ -21,7 +21,7 @@ from datetime import timedelta
 #   tier 4: above ₦80,000,000 up to and including ₦200,000,000
 #   tier 5: above ₦200,000,000
 DEFAULT_TIERS: tuple[tuple[int, str, int, int, int], ...] = (
-    (1, "Under ₦10M", 0, 30_000, 10_000),
+    (1, "Under ₦10M", 0, 45_000, 10_000),
     (2, "₦10M to ₦30M", 10_000_000, 60_000, 20_000),
     (3, "₦30M to ₦80M", 30_000_001, 120_000, 40_000),
     (4, "₦80M to ₦200M", 80_000_001, 250_000, 75_000),
@@ -40,6 +40,8 @@ NO_VACATION_CHARGE_LINE = "There is no charge for the long August and September 
 SETUP_FEE = None
 
 REFUND_LINE = "If we can't onboard your school, your slot fee is returned in full."
+#: The Go live screen's line, now that going live is paying for a pass.
+PASS_REFUND_LINE = "Can't onboard you? Full refund."
 
 WHY_LIMITED_LINE = (
     "Places are limited because we set up each school personally: "

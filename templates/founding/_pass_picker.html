@@ -1,0 +1,28 @@
+{% load money %}
+{% comment %}
+The four passes as tappable rows: length, price, pick. Used in the plan picker
+pop-up (base.html) and on the Go live screen. Takes `passes` and `go_live`.
+{% endcomment %}
+{% if passes %}
+  <div class="space-y-2.5">
+    {% for pass in passes %}
+      <form method="post" action="{% url 'founding:choose_pass' %}">
+        {% csrf_token %}
+        <input type="hidden" name="pass" value="{{ pass.kind }}">
+        <button type="submit" class="pass-option{% if go_live.pass_kind == pass.kind %} is-picked{% endif %}"{% if go_live.pass_kind == pass.kind %} aria-current="true"{% endif %}>
+          <span class="min-w-0 flex-1 text-left">
+            <span class="row-title">{{ pass.label }}</span>
+            <span class="row-meta">{{ pass.days }} days</span>
+          </span>
+          <span class="numeric text-base font-extrabold">{{ pass.price|naira }}</span>
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+{% else %}
+  <a class="method-row" href="{% url 'students:student_import' %}">
+    <span class="tile-icon" aria-hidden="true"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></span>
+    <span class="min-w-0 flex-1"><span class="row-title">Import students</span><span class="row-meta">Your price comes from them</span></span>
+    {% include "partials/_chevron.html" %}
+  </a>
+{% endif %}
