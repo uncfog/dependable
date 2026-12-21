@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% comment %}
+Checkout: where a plan card on the Me tab leads (founding.views.CheckoutView).
+The price is the school's own tier, set by its fees, whichever card was tapped.
+A live school sees its pass instead; anyone else picks a pass and goes on to
+the Go live screen's transfer step.
+{% endcomment %}
+
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{% if live %}Your pass{% else %}Tier {{ go_live.tier }} &middot; priced by your school&rsquo;s fees{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-4">
+  {% if live %}
+    <section class="plan-paywall" aria-labelledby="live-heading">
+      <div class="paywall-head">
+        <span class="paywall-lock" aria-hidden="true">{% include "partials/_check_glyph.html" with cls="size-6" %}</span>
+        <h2 id="live-heading" class="paywall-headline">You&rsquo;re live</h2>
+        <p class="text-sm">{% if go_live.pass_kind %}{{ go_live.get_pass_kind_display }} pass &middot; {% endif %}Tier {{ go_live.tier }}</p>
+        <p class="paywall-until">{% if paid_until %}Runs to {{ paid_until|date:"j F Y" }}. You can buy your next pass once it ends.{% else %}No end date.{% endif %}</p>
+      </div>
+    </section>
+  {% else %}
+    {% if tapped != go_live.tier %}
+      <p class="note-banner text-sm" role="status">Your school&rsquo;s fees put it in Tier {{ go_live.tier }}, so these are Tier {{ go_live.tier }} prices.</p>
+    {% endif %}
+    {% include "founding/_pass_picker.html" with passes=passes go_live=go_live heading=True %}
+  {% endif %}
+  <a class="btn btn-secondary w-full text-sm" href="{% url 'core:me' %}#plans">Back to plans</a>
+</div>
+{% endblock %}

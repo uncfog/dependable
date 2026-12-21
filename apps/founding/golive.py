@@ -250,9 +250,23 @@ def free_until(school, settings=None):
     """
     if not school.passes_on or school.status not in _OLDER_STATUSES:
         return None
-    if GoLive.objects.filter(school_id=school.pk).exists():
+    # One that opened the checkout early still has its free time.
+    if GoLive.objects.filter(school_id=school.pk).exclude(
+        joined_before_passes=True, status=GoLiveStatus.SETUP,
+    ).exists():
         return None
     return (settings or PioneerSettings.load()).older_schools_free_until
+
+
+def go_live_for_checkout(school) -> GoLive:
+    """The school's go-live, made now for one from before passes (or kept free)
+    that wants to pay early. Its status is left alone: it is not locked."""
+    go_live = GoLive.objects.filter(school_id=school.pk).first()
+    if go_live is None:
+        go_live, _ = GoLive.objects.get_or_create(
+            school=school, defaults={"joined_before_passes": True, "first_import_at": timezone.now()},
+        )
+    return go_live
 
 
 def move_onto_passes(school, now=None, *, now_please: bool = False) -> bool:
@@ -282,7 +296,8 @@ def move_onto_passes(school, now=None, *, now_please: bool = False) -> bool:
             school=school,
             defaults={"joined_before_passes": True, "first_import_at": now},
         )
-        if not made:
+        # Made already if it opened the checkout early and never paid.
+        if not made and not (go_live.joined_before_passes and go_live.status == GoLiveStatus.SETUP):
             return False
         go_live.add_note("Was on SchoolCord before passes: free time over, picks a pass now.", now)
         go_live.save(update_fields=["admin_note"])

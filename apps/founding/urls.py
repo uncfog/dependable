@@ -12,5 +12,6 @@ urlpatterns = [
     path("telegram/", views.TelegramWebhookView.as_view(), name="telegram"),
     path("go-live/", views.GoLiveView.as_view(), name="go_live"),
     path("go-live/pass/", views.ChoosePassView.as_view(), name="choose_pass"),
+    path("checkout/tier-<int:tier>/", views.CheckoutView.as_view(), name="checkout"),
     path("agreement/", views.AgreementView.as_view(), name="agreement"),
 ]

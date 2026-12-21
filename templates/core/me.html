@@ -45,7 +45,7 @@ nothing appears here that the sidebar would not offer.
       <h2 id="me-plans" class="section-label">Plans</h2>
       <div class="tier-plans" role="list">
         {% for plan in tier_plans.tiers %}
-          <article class="tier-plan{% if plan.tier.number == tier_plans.yours %} is-yours{% endif %}" role="listitem" aria-labelledby="tier-{{ plan.tier.number }}">
+          <a href="{% url 'founding:checkout' plan.tier.number %}" class="tier-plan{% if plan.tier.number == tier_plans.yours %} is-yours{% endif %}" role="listitem" aria-labelledby="tier-{{ plan.tier.number }}">
             <div class="tier-plan-head">
               <h3 id="tier-{{ plan.tier.number }}" class="tier-plan-name">Tier {{ plan.tier.number }}</h3>
               {% if plan.tier.number == tier_plans.yours %}<span class="tier-plan-tag">Your tier</span>{% elif tier_plans.discount %}<span class="tier-plan-tag is-founding">{{ tier_plans.discount }}% off</span>{% endif %}
@@ -59,7 +59,8 @@ nothing appears here that the sidebar would not offer.
                 </div>
               {% endfor %}
             </dl>
-          </article>
+            <span class="tier-plan-cta">{% if plan.tier.number == tier_plans.yours %}Choose a pass{% else %}See checkout{% endif %}</span>
+          </a>
         {% endfor %}
       </div>
       <a class="row-meta inline-block underline" href="{% url 'pricing' %}">How tiers work</a>

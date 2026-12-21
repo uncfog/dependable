@@ -23,7 +23,7 @@ The school goes live by itself when the transfer is matched
       <p class="font-semibold text-ink-900">Paid after the last place went</p>
       <p class="mt-1">Full refund{% if next_opens %} &middot; next group opens {{ next_opens|date:"j F" }}{% endif %}</p>
     </section>
-  {% elif not renewing and imported and places_left <= 0 or not renewing and imported and closed %}
+  {% elif needs_place and imported and places_left <= 0 or needs_place and imported and closed %}
     <section class="card card-pad text-sm text-ink-700" role="status">
       <p class="font-semibold text-ink-900">No places left &middot; don't pay now</p>
       {% if next_opens %}<p class="mt-1">Next group opens {{ next_opens|date:"j F" }}</p>{% endif %}
@@ -85,7 +85,7 @@ The school goes live by itself when the transfer is matched
               {% if saved_name %}<p class="text-sm font-semibold tone-text-paid" role="status">Saved.</p>{% endif %}
             </form>
             <p class="mt-2 text-xs text-ink-600">
-              {% if not renewing %}{{ places_left }} place{{ places_left|pluralize }} left &middot; {% endif %}price good until {{ go_live.price_valid_until|date:"j F Y" }}
+              {% if needs_place %}{{ places_left }} place{{ places_left|pluralize }} left &middot; {% endif %}price good until {{ go_live.price_valid_until|date:"j F Y" }}
             </p>
           {% else %}
             <p class="mt-4 text-sm text-ink-700">Payment details not ready &middot; Help and support</p>

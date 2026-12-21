@@ -3940,6 +3940,16 @@ a.lock-cue:hover { border-color: var(--color-ink-300); }
   color: var(--c-white); scroll-snap-align: start;
 }
 .tier-plan.is-yours { border-color: var(--color-mint); }
+a.tier-plan { text-decoration: none; transition: transform 0.15s ease, border-color 0.15s ease; }
+a.tier-plan:hover { border-color: rgb(255 255 255 / 0.32); }
+a.tier-plan.is-yours:hover { border-color: var(--color-mint); }
+a.tier-plan:active { transform: scale(0.98); }
+a.tier-plan:focus-visible { outline: 2px solid var(--color-mint); outline-offset: 2px; }
+.tier-plan-cta {
+  margin-top: 0.5rem; padding: 0.625rem 1rem; border-radius: 999px; text-align: center;
+  background-color: rgb(255 255 255 / 0.12); font-size: 0.875rem; font-weight: 800; color: var(--c-white);
+}
+.tier-plan.is-yours .tier-plan-cta { background-color: var(--color-mint); color: var(--color-on-mint); }
 .tier-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .tier-plan-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
 .tier-plan-tag {

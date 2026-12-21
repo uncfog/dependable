@@ -192,7 +192,8 @@ class LandingPriceTests(TestCase):
         open_setup()
         page = self.client.get(reverse("core:landing"))
         self.assertContains(page, "a week")
-        self.assertContains(page, "priced by your school&rsquo;s size")
+        self.assertContains(page, "Small schools from")
+        self.assertContains(page, "40% off for founding schools")
         self.assertContains(page, reverse("pricing"))
         self.assertNotContains(page, "Starter")
 
@@ -231,3 +232,70 @@ class MePlansTests(ForgetTheDate, TestCase):
         )
         self.client.force_login(bursar)
         self.assertNotContains(self.client.get(reverse("core:me")), 'id="plans"')
+
+
+class CheckoutTests(ForgetTheDate, TestCase):
+    def setUp(self):
+        super().setUp()
+        open_setup(older_schools_free_until=NEXT_WEEK())
+
+    def checkout(self, user, tier=1):
+        self.client.force_login(user)
+        return self.client.get(reverse("founding:checkout", args=[tier]))
+
+    def test_cards_lead_to_checkout(self):
+        _, owner = older_school()
+        self.client.force_login(owner)
+        page = self.client.get(reverse("core:me"))
+        self.assertContains(page, reverse("founding:checkout", args=[1]))
+        self.assertContains(page, reverse("founding:checkout", args=[5]))
+
+    def test_an_older_school_pays_early_and_stays_unlocked(self):
+        school, owner = older_school()
+        page = self.checkout(owner)
+        self.assertContains(page, reverse("founding:choose_pass"))
+        self.assertContains(page, "₦4,500")
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)  # not locked by looking
+        self.client.post(reverse("founding:choose_pass"), {"pass": "term"})
+        go_live = GoLive.objects.get(school=school)
+        self.assertEqual(go_live.amount_due, 27_000)
+        self.assertEqual(self.client.get(reverse("founding:go_live")).status_code, 200)
+        # Still has its free time, and is shown it.
+        self.assertContains(self.client.get(reverse("students:student_list")), "Free until")
+
+    def test_an_early_checkout_left_unpaid_still_locks_after_the_date(self):
+        school, owner = older_school()
+        self.checkout(owner)
+        open_setup(older_schools_free_until=YESTERDAY())
+        self.client.get(reverse("students:student_list"))
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.SETUP)
+
+    def test_a_kept_free_school_can_pay_too(self):
+        school, owner = older_school()
+        School.all_objects.filter(pk=school.pk).update(passes_on=False)
+        self.assertContains(self.checkout(owner), reverse("founding:choose_pass"))
+
+    def test_another_tier_card_still_charges_its_own_tier(self):
+        _, owner = older_school()
+        page = self.checkout(owner, tier=4)
+        self.assertContains(page, "so these are Tier 1 prices")
+        self.assertContains(page, "₦4,500")
+        self.assertNotContains(page, "₦250,000")
+
+    def test_a_live_school_sees_its_pass(self):
+        school, owner, go_live = setup_school()
+        golive.price(go_live)
+        golive.choose_pass(go_live, "term")
+        golive.make_live(go_live.pk, "test")
+        page = self.checkout(owner, tier=2)
+        self.assertContains(page, "You&rsquo;re live")
+        self.assertNotContains(page, reverse("founding:choose_pass"))
+
+    def test_only_owners(self):
+        school, _ = older_school()
+        bursar = User.objects.create_user(
+            "bursar-checkout", password="pw-long-enough-123", role=Role.BURSAR, school=school,
+        )
+        self.assertEqual(self.checkout(bursar).status_code, 404)

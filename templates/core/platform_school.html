@@ -157,7 +157,7 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
         {% endif %}
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        {% if school.passes_on and not passes.go_live and school.status in "active trialing" %}
+        {% if school.passes_on and passes.older and school.status in "active trialing" and passes.go_live.status|default:"setup" == "setup" %}
           <form method="post" action="{% url 'core:school_passes' school.pk %}">
             {% csrf_token %}
             <input type="hidden" name="start" value="now">

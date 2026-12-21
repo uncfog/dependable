@@ -92,6 +92,53 @@ class PricingView(View):
         })
 
 
+#: Go-live statuses that can pick a pass and pay: in setup, lapsed, or paid
+#: and waiting for the money to be checked.
+PAYING = ("setup", "lapsed", "waiting")
+
+
+class CheckoutView(View):
+    """A plan card on the Me tab, tapped: the checkout for this school.
+
+    Every tier card leads here, but the price is always the school's own tier,
+    set by its fees. A live school sees its pass and when it ends. Any other
+    school, older or kept free, may pick a pass and pay now.
+    """
+
+    template_name = "founding/checkout.html"
+
+    def get(self, request, tier):
+        from django.contrib.auth.views import redirect_to_login
+        from django.shortcuts import redirect
+
+        from apps.core.roles import Role
+
+        from . import golive
+        from .models import GoLiveStatus
+        from .passes import passes_for
+
+        user = request.user
+        if not user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        school = getattr(user, "school", None)
+        if school is None or user.role != Role.SCHOOL_OWNER:
+            raise Http404
+        go_live = golive.go_live_for_checkout(school)
+        if go_live.status == GoLiveStatus.WAITING:
+            return redirect(reverse("founding:go_live") + "#pay")
+        live = go_live.status == GoLiveStatus.LIVE
+        if not live:
+            golive.price(go_live)
+        return render(request, self.template_name, {
+            "go_live": go_live,
+            "live": live or go_live.status not in PAYING,
+            "paid_until": school.paid_until,
+            "tapped": tier,
+            "passes": [] if live else passes_for(go_live.term_price, go_live),
+            "page_title": "Checkout",
+        })
+
+
 class ChoosePassView(View):
     """The plan picker's choice: a week, a month, a term or three terms.
 
@@ -115,7 +162,8 @@ class ChoosePassView(View):
             raise Http404
         school = user.school
         go_live = GoLive.objects.filter(school=school).first() if school else None
-        if go_live is None or school.status != SchoolStatus.SETUP:
+        # Not only a school in setup: any school not yet live may pay early.
+        if go_live is None or go_live.status not in PAYING:
             return redirect(home_url_for(user))
         if go_live.term_price is None:
             from .golive import price
@@ -254,7 +302,7 @@ class GoLiveView(View):
             return redirect_to_login(request.get_full_path())
         school = getattr(user, "school", None)
         go_live = GoLive.objects.filter(school=school).first() if school else None
-        if go_live is None or go_live.status == GoLiveStatus.LIVE or school.status != SchoolStatus.SETUP:
+        if go_live is None or go_live.status not in PAYING:
             return redirect(home_url_for(user))
         if user.role != Role.SCHOOL_OWNER:
             return redirect(home_url_for(user))
@@ -264,7 +312,8 @@ class GoLiveView(View):
 
         # The screen is four steps: import, pick a pass, transfer, live. The
         # current one is open; ?step=pass reopens the pick to change it.
-        imported = bool(go_live.students and go_live.fees_per_term)
+        # Priced: imported, or a school from before passes (first tier if empty).
+        imported = bool(go_live.term_price)
         picking = request.GET.get("step") == "pass"
         if not imported:
             step = 1
@@ -279,6 +328,7 @@ class GoLiveView(View):
             "imported": imported,
             "passes": passes_for(go_live.term_price, go_live),
             "renewing": go_live.status == GoLiveStatus.LAPSED,
+            "needs_place": go_live.status != GoLiveStatus.LAPSED and not go_live.joined_before_passes,
             "saved_name": request.GET.get("saved") == "1",
             "go_live": go_live,
             "bank": bank_details(settings),
@@ -302,8 +352,7 @@ class GoLiveView(View):
         school = getattr(user, "school", None) if user.is_authenticated else None
         go_live = GoLive.objects.filter(school=school).first() if school else None
         if (
-            go_live is None or user.role != Role.SCHOOL_OWNER
-            or go_live.status == GoLiveStatus.LIVE or school.status != SchoolStatus.SETUP
+            go_live is None or user.role != Role.SCHOOL_OWNER or go_live.status not in PAYING
         ):
             return self.get(request)
         name = " ".join(request.POST.get("paying_account_name", "").split())[:160]
