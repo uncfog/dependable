@@ -381,7 +381,7 @@ def hand_to_team(request: MigrationRequest, why: str) -> None:
     tell_team(request, why)
 
 
-def tell_team(request: MigrationRequest, why: str = "") -> None:
+def tell_team(request: MigrationRequest, why: str = "", email: bool = True) -> None:
     from apps.accounts.models import User
     from apps.core.roles import Role
     from apps.notifications.delivery import notify
@@ -392,7 +392,26 @@ def tell_team(request: MigrationRequest, why: str = "") -> None:
     body = why or "A school sent its records for the team to type in."
     path = reverse("records_help:detail", args=[request.pk])
     notify(team, kind=Kind.IMPORT, title=title, body=body, url=path)
-    email_team(title, body, path)
+    if email:
+        email_team(title, body, path)
+
+
+def tell_team_of_upload(request: MigrationRequest, files: int) -> None:
+    """The moment a school sends photos or files, email the platform owner.
+
+    Whether the AI reads them or the team types them in, the owner hears about it
+    at once, with a link to the request.
+    """
+    from django.urls import reverse
+
+    count = f"{files} file{'' if files == 1 else 's'}"
+    reading = " The AI is reading them." if request.status == HelpStatus.READING else ""
+    phone = f" Call or WhatsApp: {request.contact_phone}." if request.contact_phone else ""
+    email_team(
+        f"{request.school.name}: new {request.get_kind_display()}",
+        f"{request.school.name} sent {count} ({request.get_kind_display()}).{reading}{phone}",
+        reverse("records_help:detail", args=[request.pk]),
+    )
 
 
 def email_team(title: str, body: str, path: str) -> None:

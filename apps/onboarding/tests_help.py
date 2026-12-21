@@ -387,21 +387,35 @@ class WhenPreparingTheListFailsTests(HelpTestCase):
         self.assertEqual(data["stage"], "team")  # the page stops polling
         self.assertContains(self.client.get(help_request.get_absolute_url()), "With the SchoolCord team")
 
-    def test_the_platform_owner_is_emailed_with_a_link(self):
+    def test_the_owner_is_emailed_when_photos_arrive_and_again_if_the_list_fails(self):
         help_request = self.snap_with_a_storage_failure()
+        link = f"https://example.com{reverse('records_help:detail', args=[help_request.pk])}"
+        self.assertEqual([m.to for m in mail.outbox], [["owner@example.com"]] * 2)
+        arrived, failed = mail.outbox
+        self.assertIn(help_request.school.name, arrived.subject)
+        self.assertIn("new Snap your notebook", arrived.subject)
+        self.assertIn("sent 1 file", arrived.body)
+        self.assertIn("The AI is reading them.", arrived.body)
+        self.assertIn(link, arrived.body)
+        self.assertIn("couldn't prepare your list", failed.body)
+        self.assertIn(link, failed.body)
+
+    def test_one_email_when_the_photos_arrive_and_the_reading_goes_well(self):
+        with mock.patch.object(reader, "_ask", return_value=[read_child()]):
+            self.snap(photo("a.jpg"), photo("b.jpg"))
         self.assertEqual(len(mail.outbox), 1)
-        message = mail.outbox[0]
-        self.assertEqual(message.to, ["owner@example.com"])
-        self.assertIn(help_request.school.name, message.subject)
-        self.assertIn(f"https://example.com{reverse('records_help:detail', args=[help_request.pk])}", message.body)
-        self.assertIn("couldn't prepare your list", message.body)
+        self.assertIn("sent 2 files", mail.outbox[0].body)
+
+    def test_the_phone_number_is_in_the_email_when_one_was_given(self):
+        self.snap(photo(), contact_phone="08035550000")
+        self.assertIn("08035550000", mail.outbox[0].body)
 
     @override_settings(PLATFORM_OWNER_EMAIL="", FOUNDING_NOTIFY_EMAIL="")
     def test_no_address_means_no_email_and_no_crash(self):
         self.snap_with_a_storage_failure()
         self.assertEqual(mail.outbox, [])
 
-    def test_a_request_sent_to_the_team_is_emailed_too(self):
+    def test_a_request_sent_to_the_team_is_emailed_once(self):
         self.client.post(reverse("onboarding:assist"), {
             "contact_phone": "08035550000", "branch": self.north.pk, "pages": [photo()],
         })

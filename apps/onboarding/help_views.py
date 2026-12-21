@@ -139,10 +139,11 @@ class _SendView(ImportMixin, View):
             page.file.save(upload.name or "file", upload, save=False)
             page.save()
 
+        reader.tell_team_of_upload(help_request, len(files))
         if status == HelpStatus.READING:
             reader.start(help_request)
         else:
-            reader.tell_team(help_request, self._team_note(help_request))
+            reader.tell_team(help_request, self._team_note(help_request), email=False)
         return HttpResponseRedirect(help_request.get_absolute_url())
 
     def _first_status(self):
