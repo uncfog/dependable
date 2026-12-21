@@ -5688,6 +5688,25 @@ form:has(select[name="bank_choice"] option[value="Other"]:checked) [data-other-b
 .sc-center { text-align: center; }
 .sc-err { color: var(--sc-err); font-size: 13.5px; min-height: 20px; margin-top: 10px; font-weight: 500; }
 .sc-err:empty { min-height: 0; margin: 0; }
+/* Sign-up step 1: the starting price, moved here from the front page. */
+.sc-price {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 18px;
+  padding: 16px; border: 1px solid var(--sc-line); border-radius: var(--sc-r-card);
+  background: var(--sc-surface); text-align: center; color: var(--sc-ink);
+}
+.sc-price-from { font-size: 14px; color: var(--sc-grey); }
+.sc-price-figure { display: flex; align-items: baseline; gap: 4px; }
+.sc-price-figure .numeric { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.sc-price-figure small { font-size: 15px; font-weight: 600; color: var(--sc-grey); }
+.sc-price-tags {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px;
+  margin-top: 6px; font-size: 14px;
+}
+.sc-price-tags .sc-link { padding: 6px 2px; }
+.sc-price-chip {
+  padding: 3px 10px; border-radius: 999px; background: var(--sc-ok-soft); color: var(--sc-ok-ink);
+  font-size: 12.5px; font-weight: 700;
+}
 .sc-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--sc-link); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
 .sc-tag {
   display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 600;

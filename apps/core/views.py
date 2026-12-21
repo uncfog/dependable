@@ -402,6 +402,7 @@ class SignupView(FormView):
         from apps.founding.places import button
 
         context["pioneers"] = button()
+        context["lowest_pass"] = lowest_pass()
         # Imported here rather than at module scope: core importing the auth
         # form at load time would have core and django.contrib.auth reaching
         # into each other before either app registry is ready.

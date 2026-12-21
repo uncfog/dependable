@@ -64,13 +64,6 @@ never without script (then the page simply opens). It shows the logo and name fo
   <div class="front-stack">
     <section class="front-schools" aria-labelledby="front-schools">
       <h2 id="front-schools" class="front-eyebrow">For schools &middot; get started today</h2>
-      {% if lowest_pass %}
-        <div class="front-price">
-          <p class="front-price-from">Small schools from</p>
-          <p class="front-price-figure"><span class="numeric">{{ lowest_pass.week|naira }}</span><small>/week</small></p>
-          <p class="front-price-tags">{% if lowest_pass.discount %}<span class="front-chip">{{ lowest_pass.discount }}% off for founding schools</span>{% endif %}<a href="{% url 'pricing' %}">See prices</a></p>
-        </div>
-      {% endif %}
       {% founding_button "sc-pill front-join" "front-places" %}
       <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
     </section>

@@ -188,14 +188,16 @@ class SwitchTests(ForgetTheDate, TestCase):
 
 
 class LandingPriceTests(TestCase):
-    def test_the_front_page_shows_the_lowest_pass(self):
+    def test_the_price_is_on_sign_up_not_the_front_page(self):
         open_setup()
-        page = self.client.get(reverse("core:landing"))
-        self.assertContains(page, "<small>/week</small>")
+        front = self.client.get(reverse("core:landing"))
+        self.assertNotContains(front, "Small schools from")
+        self.assertNotContains(front, "Starter")
+        page = self.client.get(reverse("core:signup"))
         self.assertContains(page, "Small schools from")
+        self.assertContains(page, "<small>/week</small>")
         self.assertContains(page, "40% off for founding schools")
         self.assertContains(page, reverse("pricing"))
-        self.assertNotContains(page, "Starter")
 
 
 class MigrationDateTests(TestCase):
