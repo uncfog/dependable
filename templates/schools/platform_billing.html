@@ -15,9 +15,12 @@ call apps.schools.billing.confirm_order.
 {% endblock %}
 
 {% block page_actions %}
-  <a href="{% url 'core:platform_prices' %}" class="btn btn-primary text-sm">Edit prices</a>
+  {# The founding tiers and passes (apps/founding) are edited in the admin: the tier rows, and the founding discount and term dates in Pioneer settings. #}
+  <a href="{% url 'admin:app_list' app_label='founding' %}" class="btn btn-primary text-sm">Tiers &amp; passes</a>
+  <a href="{% url 'pricing' %}" target="_blank" rel="noopener" class="btn btn-secondary text-sm">Pricing page</a>
+  <a href="{% url 'core:platform_prices' %}" class="btn btn-secondary text-sm">Plan prices</a>
   <a href="{% url 'core:landing' %}?preview=1" target="_blank" rel="noopener" class="btn btn-secondary text-sm">
-    View the landing page
+    Landing page
   </a>
 {% endblock %}
 

@@ -48,6 +48,13 @@ class PlatformBillingTests(TestCase):
         self.assertContains(response, "PLN-T1")
         self.assertContains(response, "Riverbank")
 
+    def test_links_to_the_pricing_page_and_the_tier_settings(self):
+        self.client.force_login(self.platform)
+        response = self.client.get(reverse("core:platform_billing"))
+        self.assertContains(response, f'href="{reverse("pricing")}"')
+        self.assertContains(response, f'href="{reverse("admin:app_list", args=["founding"])}"')
+        self.assertContains(response, "Tiers &amp; passes")
+
     def test_a_school_owner_cannot_open_it_or_confirm(self):
         self.client.force_login(self.owner)
         self.assertNotEqual(self.client.get(reverse("core:platform_billing")).status_code, 200)
