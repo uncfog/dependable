@@ -758,7 +758,7 @@ class NotInTheBankTests(ParentAppTestCase):
         staff = Client()
         staff.force_login(self.bursar)
         response = staff.get(reverse("payments:pending"))
-        self.assertContains(response, "Find each one in the school's bank account, then tap Found it.")
+        self.assertContains(response, "Find the amount")
         self.assertContains(response, "Found it")
         self.assertContains(response, "Not in the bank")
         self.assertContains(response, "From Ngozi Okafor (parent app)")

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
-{% comment %}A school in setup mode tried to take money, send a receipt or a reminder.{% endcomment %}
+{% comment %}A school in setup mode tried something that opens at go-live: taking money,
+receipts, reminders, or adding a student by hand. A cue, not an explanation.{% endcomment %}
 {% block content %}
-<div class="mx-auto max-w-xl">
-  <section class="card card-pad text-sm text-ink-700">
-    <h2 class="text-base font-extrabold text-ink-900">Go live first</h2>
-    <p class="mt-1">{{ school.name }} is still setting up. Taking payments, receipts and reminders start when you go live.</p>
-    <a class="btn btn-primary mt-4 text-sm" href="{% url 'founding:go_live' %}">Go live</a>
-  </section>
+<div class="mx-auto max-w-xl space-y-3">
+  {% include "partials/_lock_cue.html" with title="Opens when you go live" %}
+  {% if adding_student %}
+    <a class="method-row" href="{% url 'students:student_import' %}">
+      <span class="tile-icon" aria-hidden="true"><svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></span>
+      <span class="min-w-0 flex-1"><span class="row-title">Import students</span><span class="row-meta">Free now</span></span>
+      {% include "partials/_chevron.html" %}
+    </a>
+  {% endif %}
 </div>
 {% endblock %}

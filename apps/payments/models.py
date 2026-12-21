@@ -45,6 +45,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import BranchScopedModel
+from apps.core.tenancy import TenantManager, get_current_context
 
 ZERO = Decimal("0")
 
@@ -121,6 +122,24 @@ class TransactionKind(models.TextChoices):
     FAMILY = "family", "Shared"
 
 
+class LockedPaymentManager(TenantManager):
+    """The tenant manager, minus parents' reports while the school is setting up.
+
+    Until a school goes live its staff see that parents have paid (a count and
+    a total, from ``apps.payments.lock``), never who or for which child. Doing
+    it here hides them from every list, profile, report and export at once; a
+    detail page asked for one simply finds nothing. ``all_objects`` still sees
+    them, and going live shows them all again: nothing is lost.
+    """
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        context = get_current_context()
+        if context is not None and context.hide_parent_payments and not context.bypass:
+            queryset = queryset.exclude(source=PaymentSource.PARENT)
+        return queryset
+
+
 class PaymentTransaction(BranchScopedModel):
     """Money actually received, once, however it is then shared out.
 
@@ -153,6 +172,8 @@ class PaymentTransaction(BranchScopedModel):
     )
     reference = models.CharField(max_length=120, blank=True)
     payer_name = models.CharField(max_length=160, blank=True)
+    objects = LockedPaymentManager()
+
     source = models.CharField(
         max_length=20, choices=PaymentSource.choices, default=PaymentSource.MANUAL
     )
@@ -349,6 +370,8 @@ class Payment(BranchScopedModel):
         help_text="Teller number, transfer reference, POS stub — whatever the "
         "receipt shows.",
     )
+    objects = LockedPaymentManager()
+
     source = models.CharField(
         max_length=20, choices=PaymentSource.choices, default=PaymentSource.MANUAL
     )

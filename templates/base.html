@@ -211,10 +211,10 @@
     <main id="main" class="vt-page flex-1 px-4 py-6 sm:px-6 lg:px-8">
       {% include "partials/_install_prompt.html" %}
       {% if current_school.status == "setup" and request.resolver_match.view_name != "founding:go_live" %}
-        {# Start setup: not live yet. Payments, receipts and reminders start at go-live. #}
+        {# Start setup: not live yet. A cue; the owner gets the button. #}
         <div class="note-banner mx-auto mb-5 max-w-3xl" role="status">
-          <p class="text-sm font-semibold">Setting up &middot; parents can't pay yet</p>
-          <a class="btn btn-primary text-sm" href="{% url 'founding:go_live' %}" data-tour="go-live">Go live</a>
+          <p class="flex items-center gap-2 text-sm font-semibold">{% include "partials/_lock_glyph.html" with cls="size-4" %}Not live yet</p>
+          {% if go_live_href %}<a class="btn btn-primary text-sm" href="{{ go_live_href }}" data-tour="go-live">Go live</a>{% endif %}
         </div>
       {% endif %}
       {% block content %}{% endblock %}

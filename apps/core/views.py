@@ -1053,7 +1053,11 @@ def home_for_role(request, capabilities) -> dict:
     context = {"tasks": []}
     if is_owner:
         context.update(owner_overview(request, capabilities))
-    if not is_owner or owner_records_payments(request.user):
+    from apps.payments import lock
+
+    # Before go-live the owner sees the locked parent-payment card too: it is
+    # how they learn parents have started paying.
+    if not is_owner or lock.is_locked(request) or owner_records_payments(request.user):
         context.update(home_tasks(request, capabilities))
     return context
 
@@ -1160,7 +1164,20 @@ def home_tasks(request, capabilities) -> dict:
             "meta": "Find each one in the bank, then tap Found it.",
             "href": queue + "?from=school",
         })
-    if reports["n"]:
+    from apps.payments import lock
+
+    if lock.is_locked(request):
+        # Before go-live: how many and how much, never who. The card leads to Go live.
+        held = lock.waiting(request)
+        if held.count:
+            tasks.append({
+                "title": held.label,
+                "amount": held.total,
+                "meta": "Go live to see",
+                "href": queue,
+                "locked": True,
+            })
+    elif reports["n"]:
         tasks.append({
             "title": f"{reports['n']} parent report{'s' if reports['n'] != 1 else ''} waiting",
             "amount": reports["total"] or ZERO,
@@ -1195,6 +1212,17 @@ def owner_overview(request, capabilities) -> dict:
     payments = {
         p.pk: p for p in Payment.all_objects.filter(pk__in=payment_ids).select_related("student")
     }
+    from apps.payments import lock
+    from apps.payments.models import PaymentSource
+
+    if lock.is_locked(request):
+        # Before go-live a parent's report shows only as a count, never who.
+        hidden = {pk for pk, p in payments.items() if p.source == PaymentSource.PARENT}
+        events = [
+            e for e in events
+            if not (e.action.startswith("payment.") and e.target_id.isdigit()
+                    and int(e.target_id) in hidden)
+        ]
     activity = []
     for event in events:
         who = event.actor_name or "SchoolCord"

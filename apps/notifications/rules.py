@@ -104,6 +104,13 @@ def _payment_created(event):
                 f"Find it in the school account (narration {payment.reference or 'not given'}) "
                 "and confirm it. It counts once you do."
             )
+            from apps.schools.models import SchoolStatus
+
+            if payment.school.status == SchoolStatus.SETUP:
+                # Locked until the school goes live: the amount, never who or for whom.
+                title = f"Parent payment waiting · {naira(payment.amount)}"
+                body = "Go live to see it."
+                url = reverse("founding:go_live")
         notify(
             campus_everyone(payment.school_id, payment.branch_id),
             kind=Kind.PAYMENT_WAITING, title=title,

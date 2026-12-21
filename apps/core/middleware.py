@@ -93,6 +93,10 @@ _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 #: under these URL namespaces; reading them, importing and reviewing stay open.
 _NOT_IN_SETUP = frozenset({"payments", "messaging", "parent_app", "admissions"})
 
+#: Screens a school in setup mode can't even open, so nobody fills in a form that
+#: can't be saved. Students come in through the free import before go-live.
+_CLOSED_IN_SETUP = frozenset({"students:student_create", "payments:record"})
+
 
 class SchoolStatusMiddleware:
     """What a school's billing status does to the people who work there.
@@ -133,14 +137,16 @@ class SchoolStatusMiddleware:
 
         school = user.school
         if school.status == SchoolStatus.SETUP:
-            if request.method in _SAFE_METHODS:
-                return None
             name = self._url_name(request) or ""
-            if name.split(":", 1)[0] not in _NOT_IN_SETUP:
+            closed = name in _CLOSED_IN_SETUP
+            if not closed and request.method in _SAFE_METHODS:
+                return None
+            if not closed and name.split(":", 1)[0] not in _NOT_IN_SETUP:
                 return None
             return render(
                 request, "founding/setup_gate.html",
-                {"school": school, "page_title": "Go live first"}, status=403,
+                {"school": school, "page_title": "Go live first", "adding_student": closed},
+                status=403,
             )
         if school.status in (SchoolStatus.SUSPENDED, SchoolStatus.CANCELLED):
             if self._url_name(request) in _OPEN_WHEN_LOCKED:

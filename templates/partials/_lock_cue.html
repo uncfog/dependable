@@ -1,0 +1,13 @@
+{% load money %}
+{% comment %}
+The go-live lock as a cue, not a paragraph: a lock, a few words, the amount.
+The Go live button is the banner's (base.html), once per page.
+Takes `title`, optional `count` and `total`.
+{% endcomment %}
+<div class="lock-cue" role="status">
+  <span class="tile-icon" aria-hidden="true">{% include "partials/_lock_glyph.html" %}</span>
+  <span class="min-w-0 flex-1">
+    <span class="row-title block">{{ title }}</span>
+    {% if total %}<span class="row-meta numeric">{{ total|naira }}</span>{% endif %}
+  </span>
+</div>

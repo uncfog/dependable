@@ -14,7 +14,7 @@
   {% if "manage_students" in capabilities %}
     <a href="{% url 'students:student_import' %}" class="btn btn-secondary text-sm max-sm:hidden">Import from Excel</a>
     <a href="{% url 'students:student_create' %}{% if filter_form.school_class.value %}?school_class={{ filter_form.school_class.value }}{% endif %}"
-       class="btn btn-primary text-sm{% if show_hub %} max-lg:hidden{% endif %}">Add student</a>
+       class="btn btn-primary text-sm{% if show_hub %} max-lg:hidden{% endif %}">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Add student</a>
     <a href="{% url 'students:promote' %}" class="btn btn-secondary text-sm max-lg:hidden">Promote a class</a>
   {% endif %}
   {% include "admissions/_walk_in_button.html" with walk_in_class="btn-secondary" %}
@@ -201,7 +201,7 @@
       {% if "manage_students" in capabilities %}
         <div class="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
           <a href="{% url 'students:student_create' %}" class="btn btn-primary text-sm">
-            Enrol the first student
+            {% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Enrol the first student
           </a>
           <a href="{% url 'students:student_import' %}" class="btn btn-secondary text-sm">
             Import from Excel

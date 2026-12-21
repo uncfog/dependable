@@ -41,7 +41,7 @@ from apps.fees.models import Term
 from apps.students import fees
 from apps.students.models import Student, StudentStatus
 
-from . import allocation, balances, shared
+from . import allocation, balances, lock, shared
 from .forms import (
     SEARCH_MIN_LENGTH,
     ConfirmedPaymentNotesForm,
@@ -449,6 +449,8 @@ class PendingQueueView(ViewPaymentsMixin, ListView):
                 shared.transactions().filter(status=PaymentStatus.PENDING).count()
             )
         context["source_filter"] = self.request.GET.get("from") if self.request.GET.get("from") in ("school", "parents") else ""
+        if lock.is_locked(self.request):
+            context["parents_held"] = lock.waiting(self.request)
         context["page_title"] = "Pending receipts"
         return context
 

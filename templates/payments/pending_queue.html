@@ -17,36 +17,33 @@ parent's receipt then shows) and Details. Nothing here counts toward a balance.
 
 {% block page_actions %}
   <a href="{% url 'payments:index' %}" class="btn btn-ghost text-sm">All payments</a>
-  {% if can_record %}
+  {% if can_record and not school_locked %}
     <a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
+  {% if parents_held.count %}
+    <div class="mb-4">{% include "partials/_lock_cue.html" with title=parents_held.label total=parents_held.total %}</div>
+  {% endif %}
   {% if shared_pending %}
     <a href="{% url 'payments:shared_list' %}" class="card mb-4 block border-partial/30 bg-partial-soft px-4 py-3 text-sm text-partial-strong">
       {{ shared_pending }} family payment{{ shared_pending|pluralize }} waiting to be checked. <span class="font-medium underline">Open</span>
     </a>
   {% endif %}
 
-  <div class="card mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
-    <p class="font-semibold text-ink-900">Find each one in the school's bank account, then tap Found it.</p>
-    <details class="text-sm text-ink-600">
-      <summary class="auth-link cursor-pointer">How this works</summary>
-      <p class="mt-2 max-w-prose">
-        These receipts are checked by a person: nothing reads the slip for you, and
-        nothing here counts toward a balance yet. Open the school's bank app, find a
-        payment with this amount and reference, and check the name on the slip is the
-        child it is recorded against. Found it lets you correct anything, then confirm,
-        with a tick to say you checked. If it is not there, Not in the bank turns it
-        down with your reason, and a parent who reported it sees that reason.
-      </p>
-    </details>
-  </div>
+  {% if payments %}
+    {# The check, as three cues. #}
+    <ol class="card mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm font-semibold text-ink-900" aria-label="How to check">
+      <li>Bank app</li><li aria-hidden="true">&rarr;</li>
+      <li>Find the amount</li><li aria-hidden="true">&rarr;</li>
+      <li>Found it</li>
+    </ol>
+  {% endif %}
 
   {% if source_filter %}
     <p class="mb-3 text-sm text-ink-600">
-      Showing {% if source_filter == "parents" %}parents' reports{% else %}payments the school recorded{% endif %} only.
+      {% if source_filter == "parents" %}From parents{% else %}Recorded by the school{% endif %}.
       <a class="auth-link" href="{% url 'payments:pending' %}">Show all</a>
     </p>
   {% endif %}
@@ -106,14 +103,11 @@ parent's receipt then shows) and Details. Nothing here counts toward a balance.
         {% endwith %}
       {% endfor %}
     </div>
-  {% else %}
+  {% elif not parents_held.count %}
     <div class="card empty-state">
       <p class="text-base font-medium text-ink-700">Nothing waiting to be checked</p>
-      <p class="mx-auto mt-1 max-w-md text-sm">
-        When a parent reports a transfer, or someone saves a payment for checking later, it waits here until it is found in the bank.
-      </p>
-      <div class="mt-5 flex flex-wrap justify-center gap-2">
-        {% if can_record %}<a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>{% endif %}
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        {% if can_record and not school_locked %}<a href="{% url 'payments:record' %}" class="btn btn-record text-sm">Record a payment</a>{% endif %}
         <a href="{% url 'payments:index' %}" class="btn btn-secondary text-sm">All payments</a>
       </div>
     </div>

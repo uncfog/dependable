@@ -190,13 +190,16 @@ class GoLiveScreenTests(TestCase):
         refused = self.client.post(reverse("payments:record"), {})
         self.assertEqual(refused.status_code, 403)
         self.assertContains(refused, "Go live first", status_code=403)
-        self.assertNotEqual(self.client.get(reverse("payments:record")).status_code, 403)
+        # The record screen doesn't open either, so nobody fills in a form that
+        # can't be saved; the payments list stays readable.
+        self.assertEqual(self.client.get(reverse("payments:record")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("payments:index")).status_code, 200)
 
     def test_setup_banner(self):
         school, owner, go_live = setup_school()
         self.client.force_login(owner)
         page = self.client.get(reverse("onboarding:index"))
-        self.assertContains(page, "parents can")
+        self.assertContains(page, "Not live yet")
         self.assertContains(page, reverse("founding:go_live"))
 
 
@@ -265,10 +268,13 @@ class GoLivePaymentTests(TestCase):
         self.assertEqual(go_live.status, GoLiveStatus.SETUP)
 
 
-class ParentsCannotPayASetupSchoolTests(TestCase):
-    def test_not_listed(self):
+class ParentsCanPayASetupSchoolTests(TestCase):
+    """Parents pay before go-live; the school sees who once it goes live."""
+
+    def test_listed_once_bank_verified(self):
         from apps.parents import services
 
         school, owner, go_live = setup_school()
-        school.bank_verified_at = timezone.now()
         self.assertFalse(services.school_takes_parents(school))
+        school.bank_verified_at = timezone.now()
+        self.assertTrue(services.school_takes_parents(school))

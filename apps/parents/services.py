@@ -59,11 +59,17 @@ MODULE = "parents"
 # ===========================================================================
 
 
+#: Schools parents can find and pay. A school still setting up takes parents'
+#: money too: it goes straight to the school's bank, and the school sees who
+#: paid once it goes live (``apps.payments.lock``).
+OPEN_TO_PARENTS = (SchoolStatus.ACTIVE, SchoolStatus.TRIALING, SchoolStatus.SETUP)
+
+
 def school_takes_parents(school: School) -> bool:
-    """Listed and payable: the module is on, the school is open, and the platform
-    owner has verified its bank account (``bank_verified_at``)."""
+    """Listed and payable: the module is on, the school is open or setting up,
+    and its bank account is verified (``bank_verified_at``)."""
     return (
-        school.status in {SchoolStatus.ACTIVE, SchoolStatus.TRIALING}
+        school.status in OPEN_TO_PARENTS
         and school.bank_verified_at is not None
         and MODULE in modules.enabled_for_school(school.pk)
     )
@@ -73,9 +79,7 @@ def _parent_app_schools(query: str = ""):
     """Registered schools offering the parent app: open, module on, matching ``query``."""
     from apps.schools.models import SchoolModule
 
-    schools = School.all_objects.filter(
-        status__in=[SchoolStatus.ACTIVE, SchoolStatus.TRIALING],
-    )
+    schools = School.all_objects.filter(status__in=OPEN_TO_PARENTS)
     decided_on = SchoolModule.all_objects.filter(key=MODULE, enabled=True).values("school_id")
     decided_off = SchoolModule.all_objects.filter(key=MODULE, enabled=False).values("school_id")
     if modules.BY_KEY[MODULE].default_on:

@@ -19,6 +19,7 @@ page. Hidden below lg, where the phone home shows these.
     {% endif %}
   </div>
   <div class="min-w-0 space-y-4">
+    {% for task in tasks %}{% if task.locked %}{% include "partials/_lock_cue.html" with title=task.title total=task.amount %}{% endif %}{% endfor %}
     {% include "core/_waiting_receipts.html" %}
     {% if activity %}
       {% include "core/_activity.html" with anchor="activity-wide" wide=True %}

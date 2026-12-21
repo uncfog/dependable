@@ -35,6 +35,9 @@ class TenantContext:
     is_authenticated: bool = False
     #: When true, scoping is suspended entirely (see :func:`unscoped`).
     bypass: bool = False
+    #: The school has not gone live: parents' payment reports are kept from its
+    #: staff (counted, never shown) until it does. See ``apps.payments.lock``.
+    hide_parent_payments: bool = False
 
     @property
     def scope(self) -> Scope:
@@ -51,12 +54,24 @@ class TenantContext:
             # and no school -- would be scoped down to zero rows and find an
             # empty admin.
             role = Role.PLATFORM_OWNER
+        school_id = getattr(user, "school_id", None)
         return cls(
-            school_id=getattr(user, "school_id", None),
+            school_id=school_id,
             branch_id=getattr(user, "branch_id", None),
             role=role,
             is_authenticated=True,
+            hide_parent_payments=school_id is not None and _school_in_setup(user),
         )
+
+
+def _school_in_setup(user) -> bool:
+    """The user's school has not gone live. Platform accounts are never locked."""
+    from apps.schools.models import SchoolStatus
+
+    if scope_for(getattr(user, "role", None)) is Scope.PLATFORM:
+        return False
+    school = getattr(user, "school", None)
+    return school is not None and school.status == SchoolStatus.SETUP
 
 
 _current: ContextVar[TenantContext | None] = ContextVar(

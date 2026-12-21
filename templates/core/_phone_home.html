@@ -37,7 +37,8 @@ The lists read scoped managers: nobody else's school or campus appears.
         {% for task in tasks %}
           <a class="task-card" href="{{ task.href }}">
             <span class="tile-icon" aria-hidden="true">
-              <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/></svg>
+              {% if task.locked %}{% include "partials/_lock_glyph.html" %}{% else %}
+              <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/></svg>{% endif %}
             </span>
             <span class="min-w-0 flex-1">
               <span class="row-title block">{{ task.title }}</span>
@@ -51,7 +52,7 @@ The lists read scoped managers: nobody else's school or campus appears.
 
     {% if quick_record_href or pos_charge_href %}
       <div class="grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
-        {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">Record a payment</a>{% endif %}
+        {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Record a payment</a>{% endif %}
         {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}
       </div>
     {% endif %}

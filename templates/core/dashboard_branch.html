@@ -30,7 +30,7 @@ The principal's campus: the same Overview the school owner has, for one campus.
     </a>
   {% endif %}
   {% if "manage_students" in capabilities %}
-    <a href="{% url 'students:student_create' %}" class="btn btn-secondary text-sm max-sm:hidden">Add student</a>
+    <a href="{% url 'students:student_create' %}" class="btn btn-secondary text-sm max-sm:hidden">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Add student</a>
   {% endif %}
   {% include "admissions/_walk_in_button.html" with walk_in_class="btn-secondary" %}
 {% endblock %}

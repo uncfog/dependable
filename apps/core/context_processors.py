@@ -67,6 +67,15 @@ def tenancy(request):
         # Where a phone header's back arrow goes when a page names nowhere better.
         "home_href": reverse(home_url_name(role)) if role else "/",
         "tenant": context,
+        # The school hasn't gone live: some things wear a lock until it does.
+        "school_locked": bool(context is not None and context.hide_parent_payments),
+        # Before go-live: where the lock cue's button goes (the owner's Go live
+        # screen), or "" for staff who can't go live themselves.
+        "go_live_href": (
+            reverse("founding:go_live")
+            if context is not None and context.hide_parent_payments
+            and role == Role.SCHOOL_OWNER else ""
+        ),
         "current_school": getattr(user, "school", None),
         "current_branch": getattr(user, "branch", None),
         "current_role_label": Role(role).label if role in Role.values else "",

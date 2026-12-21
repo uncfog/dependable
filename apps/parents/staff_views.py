@@ -26,6 +26,7 @@ from django.views.generic import TemplateView
 
 from apps.academics.models import Class
 from apps.core.permissions import Capability, CapabilityRequiredMixin, has_capability
+from apps.payments import lock
 from apps.payments.models import Payment, PaymentSource, PaymentStatus
 from apps.schools.models import School
 from apps.students.models import Student, StudentStatus
@@ -92,9 +93,13 @@ class ParentAppView(CapabilityRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         request = self.request
         school = _school(request)
-        waiting = Payment.objects.filter(
-            source=PaymentSource.PARENT, status=PaymentStatus.PENDING
-        ).aggregate(count=Count("id"), total=Sum("amount"))
+        if lock.is_locked(request):
+            held = lock.waiting(request)
+            waiting = {"count": held.count, "total": held.total}
+        else:
+            waiting = Payment.objects.filter(
+                source=PaymentSource.PARENT, status=PaymentStatus.PENDING
+            ).aggregate(count=Count("id"), total=Sum("amount"))
         context.update({
             "page_title": "Parent app",
             "school": school,

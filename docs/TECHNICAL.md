@@ -681,6 +681,19 @@ never an account; schools quoted before the one front door still finish through
 their quote link and the admin's **Approve** action (`approval.approve`). All of
 `/founding/` is kept out of robots.txt.
 
+**The go-live lock** (`apps/payments/lock.py`). Before go-live, parents can find
+a school whose bank account is verified, pay it and get their receipt
+(`parents.services.OPEN_TO_PARENTS` includes setup). The school's staff see only
+how many parent reports wait and their total: `TenantContext.hide_parent_payments`
+is set for staff of a setup school, and `LockedPaymentManager` (the `objects`
+manager on `Payment` and `PaymentTransaction`) leaves parent-source rows out of
+every list, profile, report and detail page. `lock.waiting()` counts them through
+`all_objects`. Recording a payment and adding a student by hand don't open at all
+(`_CLOSED_IN_SETUP` in `core/middleware.py`); importing stays free. Going live
+(status active) shows everything. The screens show the lock as a cue
+(`partials/_lock_cue.html`: a lock, a few words, the amount), and the "Not live
+yet" banner carries the owner's one Go live button.
+
 Prices, slot fees and tier edges are **Pricing tiers** rows; places, quote
 validity, price hold and cap, bank details, WhatsApp number and Telegram chat
 are the one **Pioneer settings** row. Both are edited in the admin, so a change

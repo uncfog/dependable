@@ -198,8 +198,10 @@ class ReceiptCheckTests(PaymentsTestCase):
         )
         self.assertNotContains(response, 'name="receipt_checked"')
 
-    def test_the_queue_says_receipts_are_checked_by_a_person(self):
+    def test_the_queue_shows_the_check_as_cues(self):
+        # A person checks each one in the bank app; the page says so in three steps.
         self.pending_with_slip()
         self.client.force_login(self.bursar)
         response = self.client.get(reverse("payments:pending"))
-        self.assertContains(response, "checked by a person")
+        for step in ("Bank app", "Find the amount", "Found it"):
+            self.assertContains(response, step)

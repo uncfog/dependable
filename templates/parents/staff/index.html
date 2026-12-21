@@ -9,29 +9,33 @@ parents have reported that waits for a check, and the payment rule.
 {% block content %}
 <div class="mx-auto max-w-2xl space-y-4">
   <section class="page-hero" aria-label="Parent payments">
-    <p class="page-hero-label">Reported by parents, waiting for a check</p>
+    <p class="page-hero-label">From parents, to check</p>
     <p class="page-hero-figure">{{ waiting_total|naira }} <span class="text-base font-semibold text-panel-muted">&middot; {{ waiting_count }} payment{{ waiting_count|pluralize }}</span></p>
-    <p class="mt-1 text-[13px] text-panel-muted">Parents pick {{ school.name|default:"the school" }}, type their child's pay code from the fee slip, and transfer to your account with the code in the narration. No parent account or sign-in.</p>
+    <p class="mt-1 text-[13px] text-panel-muted">Pay code &rarr; transfer &rarr; you confirm</p>
   </section>
 
   {% if school and not school.has_bank_account %}
     <div class="card border-overdue/30 p-4" role="status">
       <p class="row-title">Parents can't pay yet</p>
-      <p class="row-meta">Add the account parents pay into. Until then the parent app shows your fees but no way to pay.</p>
+      <p class="row-meta">No school account</p>
       {% if can_set_account %}<a href="{% url 'core:payment_account' %}" class="btn btn-primary mt-3">Add the school account</a>{% endif %}
     </div>
   {% endif %}
 
+  {% if school_locked %}
+    {% include "partials/_lock_cue.html" with title="Who paid shows at go-live" %}
+  {% else %}
   <a href="{% url 'payments:pending' %}" class="method-row">
     <span class="tile-icon tile-icon-lg" aria-hidden="true">
       <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.9" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"/></svg>
     </span>
     <span class="min-w-0 flex-1">
-      <span class="row-title">{% if waiting_count %}{{ waiting_count }} parent payment{{ waiting_count|pluralize }} to check{% else %}Nothing from parents to check{% endif %}</span>
-      <span class="row-meta">{% if waiting_count %}{{ waiting_total|naira }} reported. Find each in the school account, then confirm it in Pending receipts.{% else %}What parents report waits in Pending receipts.{% endif %}</span>
+      <span class="row-title">{% if waiting_count %}{{ waiting_count }} to check{% else %}Nothing to check{% endif %}</span>
+      <span class="row-meta">Pending receipts</span>
     </span>
     {% include "partials/_chevron.html" %}
   </a>
+  {% endif %}
 
   <a href="{% url 'parent_app:pay_codes' %}" class="method-row">
     <span class="tile-icon tile-icon-lg" aria-hidden="true">
@@ -39,7 +43,7 @@ parents have reported that waits for a check, and the payment rule.
     </span>
     <span class="min-w-0 flex-1">
       <span class="row-title">Pay codes</span>
-      <span class="row-meta">Each child's code, by class. Print it on the fee slip: parents put it in the transfer narration.</span>
+      <span class="row-meta">By class &middot; for the fee slip</span>
     </span>
     {% include "partials/_chevron.html" %}
   </a>
