@@ -262,8 +262,22 @@ class GoLiveView(View):
         settings = PioneerSettings.load()
         from .passes import passes_for
 
+        # The screen is four steps: import, pick a pass, transfer, live. The
+        # current one is open; ?step=pass reopens the pick to change it.
+        imported = bool(go_live.students and go_live.fees_per_term)
+        picking = request.GET.get("step") == "pass"
+        if not imported:
+            step = 1
+        elif not go_live.pass_kind or picking:
+            step = 2
+        elif go_live.status == GoLiveStatus.WAITING:
+            step = 4
+        else:
+            step = 3
         return render(request, self.template_name, {
-            "passes": passes_for(go_live.term_price),
+            "step": step,
+            "imported": imported,
+            "passes": passes_for(go_live.term_price, go_live),
             "renewing": go_live.status == GoLiveStatus.LAPSED,
             "saved_name": request.GET.get("saved") == "1",
             "go_live": go_live,

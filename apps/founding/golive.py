@@ -143,10 +143,13 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
         if not renewing:
             go_live.price_hold_terms = settings.price_hold_terms
             go_live.increase_cap_percent = settings.increase_cap_percent
+        if go_live.founding_until is None:
+            # The founding price runs to the end of its third term from now.
+            go_live.founding_until = passes.term_ends(3, now, settings)
         go_live.add_note(note)
         go_live.save()
         # A pass runs from now; an older go-live (slot fee, no pass) has no end.
-        paid_until = now + passes.length_of(go_live.pass_kind) if go_live.pass_kind else None
+        paid_until = passes.ends_at(go_live.pass_kind, now, settings) if go_live.pass_kind else None
         School.all_objects.filter(pk=go_live.school_id).update(
             status=SchoolStatus.ACTIVE, paid_until=paid_until,
         )
@@ -180,7 +183,8 @@ def choose_pass(go_live: GoLive, kind: str, now=None) -> GoLive:
         raise PassError("Import your students and fees first.")
     now = now or timezone.now()
     go_live.pass_kind = kind
-    go_live.amount_due = passes.price_of(kind, go_live.term_price)
+    go_live.full_price = passes.price_of(kind, go_live.term_price)
+    go_live.amount_due = passes.price_of(kind, go_live.term_price, passes.discount_for(go_live, now))
     if go_live.status == GoLiveStatus.LAPSED:
         settings = PioneerSettings.load()
         go_live.priced_at = now

@@ -53,7 +53,7 @@ def _plan_picker(context, role, user):
         price(go_live)  # once: the first time there is something to price
     return {
         "go_live": go_live,
-        "passes": passes_for(go_live.term_price),
+        "passes": passes_for(go_live.term_price, go_live),
         "locked_paths": [reverse(name) for name in LOCKED_URL_NAMES],
     }
 

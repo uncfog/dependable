@@ -1941,10 +1941,25 @@
       if (onGoLive && url.pathname.indexOf('/go-live/') !== -1) return;
       event.preventDefault();
       dialog.showModal();
+      // Bring the picked pass into view: on a phone the cards scroll sideways.
+      var picked = dialog.querySelector('input[name="pass"]:checked');
+      var card = picked && picked.closest('.paywall-card');
+      if (card && card.parentNode) card.parentNode.scrollLeft = card.offsetLeft - card.parentNode.offsetLeft - 20;
     });
     dialog.addEventListener('click', function (event) {
       // A tap on the backdrop (the dialog box itself, outside its content) closes it.
       if (event.target === dialog || event.target.closest('[data-plans-close]')) dialog.close();
+    });
+  }
+
+  // The pass paywall: keep the total on Continue in step with the picked card.
+  function initPaywalls() {
+    document.addEventListener('change', function (event) {
+      var input = event.target;
+      if (!input || input.name !== 'pass' || !input.closest) return;
+      var form = input.closest('[data-paywall]');
+      var total = form && form.querySelector('[data-paywall-total]');
+      if (total && input.getAttribute('data-total')) total.textContent = input.getAttribute('data-total');
     });
   }
 
@@ -1979,6 +1994,7 @@
     initSignupSteps();
     initBankLookup();
     initPlanPicker();
+    initPaywalls();
   }
 
   if (document.readyState === 'loading') {

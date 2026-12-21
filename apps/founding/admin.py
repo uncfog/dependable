@@ -168,7 +168,10 @@ class PioneerSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Places and quotes", {"fields": ("total_places", "quote_valid_days", "price_hold_terms", "increase_cap_percent")}),
         ("This group", {"fields": ("cohort_closes_on", "next_cohort_opens_on")}),
-        ("Where slot fees are paid", {"fields": ("bank_name", "account_number", "account_name")}),
+        ("Passes", {"fields": (
+            "founding_discount_percent", "first_term_ends_on", "second_term_ends_on", "third_term_ends_on",
+        )}),
+        ("Where go-live payments are paid", {"fields": ("bank_name", "account_number", "account_name")}),
         ("Contact", {"fields": ("whatsapp_number", "support_whatsapp_number", "support_email", "live_chat_url", "telegram_chat_id")}),
     )
 
@@ -307,7 +310,7 @@ class GoLiveAdmin(admin.ModelAdmin):
     search_fields = ("school__name",)
     readonly_fields = (
         "school", "agreed_at", "first_import_at", "students", "fees_per_term", "tier", "term_price", "slot_fee",
-        "pass_kind", "amount_due",
+        "pass_kind", "full_price", "amount_due", "founding_until",
         "priced_at", "price_valid_until", "price_hold_terms", "increase_cap_percent",
         "paid_at", "live_at", "refunded_at", "created_at",
     )

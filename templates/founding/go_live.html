@@ -1,68 +1,79 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money static %}
+{% block extra_head %}<script src="{% static 'js/sc.js' %}" defer></script>{% endblock %}
 {% comment %}
-Go live. Pick a pass (week, month, term, three terms) at the school's own tier
-price, then transfer that exact amount. The school goes live by itself when the
-payment is matched (apps/founding/golive.py), until the pass ends; then it locks
-again and renews here. Cues, not paragraphs.
+Go live, as four steps: import, pick a pass, transfer, live. The current step
+is open; a done step folds to one line with Change; a later step is a title.
+The school goes live by itself when the transfer is matched
+(apps/founding/golive.py), until the pass ends; then it renews here.
 {% endcomment %}
 
 {% block page_subtitle %}
-  <p class="truncate text-sm text-ink-600">{% if renewing %}Pass ended &middot; renew{% else %}Pick a pass &middot; pay &middot; you're live{% endif %}</p>
+  <p class="truncate text-sm text-ink-600">{% if renewing %}Pass ended &middot; {% endif %}Step {{ step }} of 4</p>
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-2xl space-y-5">
-
-  {% if not renewing %}
-  <section class="card card-pad" aria-labelledby="steps-heading">
-    <h2 id="steps-heading" class="text-sm font-semibold text-ink-600">Your setup</h2>
-    <ol class="mt-3 space-y-2 text-sm">
-      <li class="flex items-center justify-between gap-3">
-        <span class="font-semibold text-ink-900">1. Import students and fees</span>
-        {% if go_live.students and go_live.fees_per_term %}
-          <span class="status-pill status-paid">{{ go_live.students }} students</span>
-        {% else %}
-          <a class="btn btn-primary text-sm" href="{% url 'onboarding:index' %}">Import</a>
-        {% endif %}
-      </li>
-      <li class="flex items-center justify-between gap-3">
-        <span class="font-semibold text-ink-900">2. Pick a pass and pay</span>
-        {% if go_live.status == "waiting" %}<span class="status-pill status-pending">Checking your payment</span>
-        {% elif go_live.status == "no_place" %}<span class="status-pill status-partial">Refund due</span>
-        {% elif go_live.tier %}<span class="status-pill status-unpaid">Not paid</span>{% endif %}
-      </li>
-    </ol>
-  </section>
-  {% endif %}
+<div class="mx-auto max-w-2xl space-y-3">
+  <div class="stepper mb-2" aria-hidden="true">
+    {% for n in "1234" %}<i{% if forloop.counter < step or forloop.counter == step and step == 4 %} class="is-done"{% endif %}></i>{% endfor %}
+  </div>
 
   {% if go_live.status == "no_place" %}
     <section class="card card-pad text-sm text-ink-700" role="status">
       <p class="font-semibold text-ink-900">Paid after the last place went</p>
       <p class="mt-1">Full refund{% if next_opens %} &middot; next group opens {{ next_opens|date:"j F" }}{% endif %}</p>
     </section>
-  {% elif go_live.tier %}
-    {% if not renewing and places_left <= 0 or not renewing and closed %}
-      <section class="card card-pad text-sm text-ink-700" role="status">
-        <p class="font-semibold text-ink-900">No places left &middot; don't pay now</p>
-        {% if next_opens %}<p class="mt-1">Next group opens {{ next_opens|date:"j F" }}</p>{% endif %}
-      </section>
-    {% else %}
-      <section aria-labelledby="pick-heading">
-        <h2 id="pick-heading" class="section-label">{% if go_live.pass_kind %}Your pass{% else %}Pick a pass{% endif %} &middot; Tier {{ go_live.tier }}</h2>
-        {% include "founding/_pass_picker.html" %}
-      </section>
+  {% elif not renewing and imported and places_left <= 0 or not renewing and imported and closed %}
+    <section class="card card-pad text-sm text-ink-700" role="status">
+      <p class="font-semibold text-ink-900">No places left &middot; don't pay now</p>
+      {% if next_opens %}<p class="mt-1">Next group opens {{ next_opens|date:"j F" }}</p>{% endif %}
+    </section>
+  {% else %}
 
-      {% if go_live.pass_kind %}
-        <section id="pay" class="card card-pad" aria-labelledby="pay-heading">
-          <h2 id="pay-heading" class="text-sm font-semibold text-ink-600">Transfer exactly</h2>
-          <p class="mt-1 text-4xl font-extrabold tabular-nums text-ink-900" data-go-live-line>{{ go_live.amount_due|naira }}</p>
-          <p class="mt-1 text-sm text-ink-700">{{ go_live.get_pass_kind_display }} pass &middot; live when it lands</p>
+  <ol class="space-y-3">
+    {# 1. Import #}
+    <li class="pay-step{% if step > 1 %} is-done{% else %} is-current{% endif %}" aria-current="{% if step == 1 %}step{% else %}false{% endif %}">
+      <div class="pay-step-head">
+        <span class="pay-step-num">{% if step > 1 %}{% include "partials/_check_glyph.html" %}{% else %}1{% endif %}</span>
+        <span class="min-w-0 flex-1"><span class="row-title">Import students and fees</span>
+          {% if imported %}<span class="row-meta">{{ go_live.students }} students &middot; Tier {{ go_live.tier }}</span>{% endif %}</span>
+      </div>
+      {% if step == 1 %}
+        <div class="pay-step-body"><a class="btn btn-primary btn-full" href="{% url 'onboarding:index' %}">Import</a></div>
+      {% endif %}
+    </li>
+
+    {# 2. Pick a pass #}
+    <li class="pay-step{% if step > 2 %} is-done{% elif step == 2 %} is-current{% endif %}" aria-current="{% if step == 2 %}step{% else %}false{% endif %}">
+      <div class="pay-step-head">
+        <span class="pay-step-num">{% if step > 2 %}{% include "partials/_check_glyph.html" %}{% else %}2{% endif %}</span>
+        <span class="min-w-0 flex-1"><span class="row-title">{% if renewing %}Pick a pass to renew{% else %}Pick a pass{% endif %}</span>
+          {% if step > 2 %}<span class="row-meta">{{ go_live.get_pass_kind_display }} &middot; <span class="numeric">{{ go_live.amount_due|naira }}</span></span>{% endif %}</span>
+        {% if step == 3 %}<a class="auth-link text-sm font-semibold" href="?step=pass">Change</a>{% endif %}
+      </div>
+      {% if step == 2 %}
+        <div class="pay-step-body">{% include "founding/_pass_picker.html" with heading=True %}</div>
+      {% endif %}
+    </li>
+
+    {# 3. Transfer #}
+    <li id="pay" class="pay-step{% if step > 3 %} is-done{% elif step == 3 %} is-current{% endif %}" aria-current="{% if step == 3 %}step{% else %}false{% endif %}">
+      <div class="pay-step-head">
+        <span class="pay-step-num">{% if step > 3 %}{% include "partials/_check_glyph.html" %}{% else %}3{% endif %}</span>
+        <span class="min-w-0 flex-1"><span class="row-title">Transfer</span>
+          {% if step > 3 %}<span class="row-meta">Sent &middot; checking</span>{% endif %}</span>
+      </div>
+      {% if step == 3 %}
+        <div class="pay-step-body">
+          <p class="text-sm font-semibold text-ink-600">Exactly</p>
+          <p class="text-4xl font-extrabold tabular-nums text-ink-900" data-go-live-line>{{ go_live.amount_due|naira }}</p>
+          <p class="mt-1 text-sm text-ink-700">{{ go_live.get_pass_kind_display }} pass{% if go_live.full_price and go_live.full_price > go_live.amount_due %} &middot; founding price, <s>{{ go_live.full_price|naira }}</s>{% endif %}</p>
           {% if bank.complete %}
             <dl class="mt-4">
               <div class="kv-row"><dt>Bank</dt><dd class="font-bold">{{ bank.bank_name }}</dd></div>
               <div class="kv-row"><dt>Account name</dt><dd class="font-bold">{{ bank.account_name }}</dd></div>
-              <div class="kv-row"><dt>Account number</dt><dd class="font-bold tabular-nums">{{ bank.account_number }}</dd></div>
+              <div class="kv-row items-center"><dt>Account number</dt><dd class="flex items-center gap-2 font-bold tabular-nums">{{ bank.account_number }}
+                <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ bank.account_number }}" aria-label="Copy the account number">Copy</button></dd></div>
             </dl>
             <form method="post" action="{% url 'founding:go_live' %}" class="mt-4 space-y-2">
               {% csrf_token %}
@@ -79,12 +90,20 @@ again and renews here. Cues, not paragraphs.
           {% else %}
             <p class="mt-4 text-sm text-ink-700">Payment details not ready &middot; Help and support</p>
           {% endif %}
-        </section>
+        </div>
       {% endif %}
-    {% endif %}
-    <p class="text-center text-xs text-ink-600">{{ refund_line }}</p>
-  {% else %}
-    {% include "founding/_pass_picker.html" with passes=None %}
+    </li>
+
+    {# 4. Live #}
+    <li class="pay-step{% if step == 4 %} is-current{% endif %}" aria-current="{% if step == 4 %}step{% else %}false{% endif %}">
+      <div class="pay-step-head">
+        <span class="pay-step-num">4</span>
+        <span class="min-w-0 flex-1"><span class="row-title">You're live</span>
+          <span class="row-meta">{% if step == 4 %}Checking your payment{% else %}By itself, when it lands{% endif %}</span></span>
+      </div>
+    </li>
+  </ol>
+  <p class="pt-2 text-center text-xs text-ink-600">{{ refund_line }}</p>
   {% endif %}
 </div>
 {% endblock %}

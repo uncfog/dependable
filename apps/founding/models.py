@@ -7,6 +7,8 @@ edited in the admin, so a price change needs no deploy.
 
 from __future__ import annotations
 
+import datetime
+
 import uuid
 
 from django.db import models
@@ -208,6 +210,19 @@ class PioneerSettings(models.Model):
         help_text="Prices shown to a school are valid until this date. Blank: valid for the days above.",
     )
     next_cohort_opens_on = models.DateField("next group opens on", null=True, blank=True)
+    #: The founding price: this much off every pass for a school's first three terms.
+    founding_discount_percent = models.PositiveSmallIntegerField(
+        "founding discount (%)", default=40,
+        help_text="Off every pass for a Founding School's first three terms. 0 turns it off.",
+    )
+    #: When terms end, for Term and Three terms passes. The Lagos State 2026/2027
+    #: calendar; update them each session. A date in the past rolls on a year.
+    first_term_ends_on = models.DateField(
+        "first term ends on", default=datetime.date(2026, 12, 18),
+        help_text="A Term pass bought in the first term runs to here.",
+    )
+    second_term_ends_on = models.DateField("second term ends on", default=datetime.date(2027, 4, 16))
+    third_term_ends_on = models.DateField("third term ends on", default=datetime.date(2027, 7, 30))
     telegram_chat_id = models.CharField(
         "Telegram chat id", max_length=40, blank=True,
         help_text="Where new applications are announced. Blank uses the TELEGRAM_CHAT_ID environment variable.",
@@ -317,6 +332,12 @@ class GoLive(models.Model):
         if self.term_price is None or self.slot_fee is None:
             return None
         return self.term_price - self.slot_fee
+
+    #: Set when the school first goes live: the end of its third term. Passes
+    #: bought before then get the founding discount.
+    founding_until = models.DateTimeField("founding price until", null=True, blank=True)
+    #: The full price of the picked pass, before any founding discount.
+    full_price = models.PositiveIntegerField("full price (₦)", null=True, blank=True)
 
     @property
     def due(self) -> int | None:

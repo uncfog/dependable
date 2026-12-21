@@ -155,7 +155,7 @@ class GoLiveScreenTests(TestCase):
         self.assertNotContains(page, "1234567890")
         self.client.post(reverse("founding:choose_pass"), {"pass": "term"})
         page = self.client.get(reverse("founding:go_live"))
-        self.assertContains(page, "Transfer exactly")
+        self.assertContains(page, "Step 3 of 4")
         self.assertContains(page, "1234567890")
         go_live.refresh_from_db()
         self.assertEqual((go_live.students, go_live.fees_per_term, go_live.slot_fee), (100, 15_000_000, 20_000))

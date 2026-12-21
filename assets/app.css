@@ -3924,21 +3924,100 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
 }
 a.lock-cue:hover { border-color: var(--color-ink-300); }
 /* The plan picker: a bottom sheet on a phone, a centred card from sm up. */
+/* The pass paywall: navy, cards side by side that scroll on a phone, a mint
+   Continue. The pop-up sheet is the same navy so the two read as one. */
 .plan-sheet {
-  width: 100%; max-width: 28rem; margin: auto auto 0; padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-  border: 0; border-radius: 22px 22px 0 0; background-color: var(--color-surface); color: var(--color-ink-900);
+  width: 100%; max-width: 30rem; max-height: 92dvh; margin: auto auto 0; padding: 0.75rem 0 env(safe-area-inset-bottom);
+  overflow-y: auto; border: 0; border-radius: 22px 22px 0 0; background-color: var(--color-panel); color: var(--c-white);
 }
-.plan-sheet::backdrop { background-color: rgb(8 17 31 / 0.55); }
+.plan-sheet::backdrop { background-color: rgb(8 17 31 / 0.6); }
 @media (min-width: 640px) {
-  .plan-sheet { margin: auto; border-radius: 22px; padding-bottom: 1.25rem; }
+  .plan-sheet { margin: auto; border-radius: 22px; padding-bottom: 0; }
 }
-.pass-option {
-  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem;
-  padding: 0.75rem 1rem; border: 1px solid var(--color-ink-200); border-radius: 18px;
-  background-color: var(--color-surface); color: var(--color-ink-900); cursor: pointer;
+.paywall-top { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0 1.25rem; }
+.paywall-title { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 700; color: var(--color-panel-muted); }
+.paywall-close {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; color: var(--c-white);
 }
-.pass-option:hover { border-color: var(--color-ink-300); }
-.pass-option.is-picked { border: 2px solid var(--color-accent); }
+.paywall-close:hover { background-color: rgb(255 255 255 / 0.1); }
+.plan-paywall {
+  padding: 1.25rem; border-radius: 22px; background-color: var(--color-panel); color: var(--c-white);
+}
+.plan-sheet .plan-paywall { padding-top: 0.25rem; border-radius: 0; }
+.paywall-head { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; text-align: center; }
+.paywall-lock {
+  display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.1); color: var(--color-mint);
+}
+.paywall-headline { font-size: 1.375rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+.plan-paywall fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.paywall-kicker {
+  display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.625rem; padding: 0;
+  font-size: 0.9375rem; font-weight: 800; color: var(--c-white);
+}
+.paywall-founding {
+  padding: 0.125rem 0.5rem; border-radius: 999px; background-color: var(--color-mint);
+  color: var(--color-on-mint); font-size: 0.6875rem; font-weight: 800;
+}
+.paywall-cards {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(7.25rem, 1fr); gap: 0.625rem;
+  margin: 0 -1.25rem 1.25rem; padding: 0.75rem 1.25rem 0.25rem; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 1.25rem; scrollbar-width: none;
+}
+.paywall-cards::-webkit-scrollbar { display: none; }
+.paywall-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem;
+  padding: 0.875rem 0.75rem 0.75rem; border: 2px solid rgb(255 255 255 / 0.16); border-radius: 18px;
+  background-color: rgb(255 255 255 / 0.05); cursor: pointer; scroll-snap-align: start;
+}
+.paywall-card:hover { border-color: rgb(255 255 255 / 0.32); }
+.paywall-card:has(input:checked) { border-color: var(--color-mint); background-color: rgb(255 255 255 / 0.1); }
+.paywall-card:has(input:focus-visible) { outline: 2px solid var(--c-white); outline-offset: 2px; }
+.paywall-tag {
+  position: absolute; top: -0.6875rem; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: 0.125rem 0.5rem; border-radius: 999px; background-color: var(--c-white);
+  color: var(--color-panel); font-size: 0.6875rem; font-weight: 800;
+}
+.paywall-tick {
+  position: absolute; top: 0.5rem; right: 0.5rem; display: grid; place-items: center;
+  width: 1.375rem; height: 1.375rem; border: 2px solid rgb(255 255 255 / 0.3); border-radius: 999px; color: transparent;
+}
+.paywall-card:has(input:checked) .paywall-tick { border-color: var(--color-mint); background-color: var(--color-mint); color: var(--color-on-mint); }
+.paywall-card-title { font-size: 0.9375rem; font-weight: 800; }
+.paywall-per { font-size: 1.125rem; font-weight: 800; }
+.paywall-per small { font-size: 0.75rem; font-weight: 600; color: var(--color-panel-muted); }
+.paywall-save {
+  padding: 0.0625rem 0.4375rem; border-radius: 999px; background-color: var(--color-mint);
+  color: var(--color-on-mint); font-size: 0.6875rem; font-weight: 800;
+}
+.paywall-save.is-empty { visibility: hidden; }
+.paywall-save.is-empty::before { content: "\00a0"; }
+.paywall-total { display: flex; flex-direction: column; margin-top: 0.25rem; font-size: 0.8125rem; }
+.paywall-total s { color: var(--color-panel-muted); }
+.paywall-total b { font-weight: 800; }
+.paywall-until { font-size: 0.75rem; color: var(--color-panel-muted); }
+.paywall-list { display: grid; gap: 0.625rem; margin-bottom: 1.25rem; }
+.paywall-list li { display: flex; align-items: center; gap: 0.625rem; font-size: 0.9375rem; }
+.paywall-list svg { flex: none; color: var(--color-mint); }
+.paywall-cta {
+  display: flex; align-items: center; justify-content: center; gap: 0.375rem; width: 100%; min-height: 3.25rem;
+  border-radius: 999px; background-color: var(--color-mint); color: var(--color-on-mint);
+  font-size: 1rem; font-weight: 800; cursor: pointer;
+}
+.paywall-cta:hover { filter: brightness(1.05); }
+.paywall-fine { margin-top: 0.75rem; text-align: center; font-size: 0.75rem; color: var(--color-panel-muted); }
+/* The Go live screen's steps: a numbered dot, a title, the open step's body. */
+.pay-step { padding: 1rem; border: 1px solid var(--color-ink-200); border-radius: 20px; background-color: var(--color-surface); }
+.pay-step-head { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.pay-step-num {
+  display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: 999px;
+  border: 2px solid var(--color-ink-200); color: var(--color-ink-600); font-size: 0.875rem; font-weight: 800;
+}
+.pay-step.is-current { border-color: var(--color-accent); border-width: 2px; }
+.pay-step.is-current .pay-step-num { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
+.pay-step.is-done .pay-step-num { border-color: var(--color-mint-soft); background-color: var(--color-mint-soft); color: var(--color-mint-ink); }
+.pay-step:not(.is-current):not(.is-done) .row-title { color: var(--color-ink-600); }
+.pay-step-body { margin-top: 1rem; }
 /* A small lock beside something that opens at go-live. */
 .lock-badge {
   display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem;
