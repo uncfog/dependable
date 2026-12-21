@@ -38,15 +38,29 @@ class PlatformBillingTests(TestCase):
         self.assertTrue(items["Plans & billing"].available)
         self.assertEqual(items["Plans & billing"].href, reverse("core:platform_billing"))
 
-    def test_the_page_shows_every_plan_the_landing_page_sells_and_the_waiting_transfer(self):
+    def test_the_page_shows_the_pass_prices_and_an_open_older_transfer(self):
         self.client.force_login(self.platform)
         response = self.client.get(reverse("core:platform_billing"))
         self.assertEqual(response.status_code, 200)
-        for offer in offers():
-            self.assertContains(response, offer.name)
-            self.assertContains(response, offer.price_display)
+        # Tier 1 (₦45,000 a term) at the founding price, full price struck through.
+        for text in ("Pass prices", "1 Week", "3 Terms", "₦4,500", "₦27,000", "₦45,000", "₦72,000", "₦120,000",
+                     "40% off", "founding places left"):
+            self.assertContains(response, text)
+        # An order from the older plan checkout still shows until it is settled.
         self.assertContains(response, "PLN-T1")
         self.assertContains(response, "Riverbank")
+
+    def test_schools_from_before_passes_are_listed(self):
+        self.client.force_login(self.platform)
+        response = self.client.get(reverse("core:platform_billing"))
+        self.assertContains(response, "Schools from before passes")
+        self.assertContains(response, "Trial")
+
+    def test_no_older_checkout_section_once_nothing_is_open(self):
+        self.order.status = PlanOrder.Status.CANCELLED
+        self.order.save()
+        self.client.force_login(self.platform)
+        self.assertNotContains(self.client.get(reverse("core:platform_billing")), "Older plan checkout")
 
     def test_links_to_the_pricing_page_and_the_tier_settings(self):
         self.client.force_login(self.platform)
@@ -96,15 +110,18 @@ class PlatformBillingTests(TestCase):
         self.client.force_login(self.platform)
         self.assertNotContains(self.client.get(reverse("accounts:settings")), "Plan and billing")
 
-    def test_the_platform_cards_count_schools_instead_of_selling(self):
+    def test_each_school_going_live_is_listed_with_its_pass(self):
+        from apps.founding import golive
+        from apps.founding.models import GoLive
+
+        School.objects.filter(pk=self.school.pk).update(status=SchoolStatus.SETUP)
+        go_live = GoLive.objects.create(school=self.school, tier=1, term_price=45_000)
+        golive.choose_pass(go_live, "term")
         self.client.force_login(self.platform)
         response = self.client.get(reverse("core:platform_billing"))
-        self.assertContains(response, "0 schools on it")
-        # Trial is not sold on the pricing page, so it is counted in a note instead.
-        self.assertContains(response, "1 school on Trial")
-        self.assertNotContains(response, "Start free")
-        self.assertContains(response, "₦45,000")
-
+        self.assertContains(response, "Schools and their passes")
+        self.assertContains(response, "Term")
+        self.assertContains(response, "₦27,000")
 
 
 @override_settings(
@@ -144,9 +161,6 @@ class EditablePriceTests(TestCase):
         change = PlanPriceChange.objects.get()
         self.assertIn("₦45,000 to ₦50,000", change.summary)
         self.assertEqual(change.changed_by, self.platform)
-
-        # The landing page carries no prices (the owner's copy); the cards do.
-        self.assertContains(self.client.get(reverse("core:platform_billing")), "₦50,000")
 
         self.client.force_login(self.owner)
         self.client.post(reverse("billing:checkout"), {"plan": Plan.STARTER})

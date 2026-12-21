@@ -18,7 +18,6 @@ from django.conf import settings
 from django import forms
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
@@ -191,30 +190,25 @@ def _with_due(order: PlanOrder) -> PlanOrder:
 
 
 class PlatformBillingView(RoleDashboardMixin, TemplateView):
-    """The platform owner's Plans & billing: the price list the landing page and the
-    checkout share, the transfers waiting to be confirmed, and every school's plan."""
+    """The platform owner's Plans & billing: the pass price list (founding and full
+    price per tier), the founding offer, go-live payments that need a person, and
+    where each school stands. Older plan-checkout transfers still show while any
+    are open, so none is stranded."""
 
     template_name = "schools/platform_billing.html"
     home_url_name = "core:platform_overview"
 
     def get_context_data(self, **kwargs):
+        from apps.founding import overview
+
         context = super().get_context_data(**kwargs)
-        counts = dict(
-            School.objects.values_list("plan").annotate(n=Count("id")).values_list("plan", "n")
-        )
         orders = PlanOrder.all_objects.select_related("school")
         context.update(
-            plan_offers=plan_cards(counts),
+            overview.context(),
             waiting=[
                 _with_due(order)
                 for order in orders.filter(status__in=OPEN_STATUSES).order_by("-status", "created_at")
             ],
-            recently_paid=list(orders.filter(status=PlanOrder.Status.PAID).order_by("-paid_at")[:10]),
-            schools=list(School.objects.order_by("name")),
-            unlisted_plans=[
-                (Plan(plan).label, n) for plan, n in counts.items() if offer_for(plan) is None
-            ],
-            bank_ready=bank_details_ready(),
             page_title="Plans & billing",
         )
         return context

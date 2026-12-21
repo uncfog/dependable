@@ -2,15 +2,16 @@
 {% load money %}
 
 {% comment %}
-The platform owner's Plans & billing. The price cards are the landing page's own
-(core/_pricing_cards.html), drawn from apps/schools/plans.py, which the checkout
-charges from too: one list, three places. Confirming here and the admin action both
-call apps.schools.billing.confirm_order.
+The platform owner's Plans & billing, as schools pay now: a pass (week, month,
+term or three terms) priced from the school's tier, at the founding price for
+its first three terms. Everything comes from apps/founding/overview.py and is
+edited in the admin (Tiers & passes). Older plan-checkout transfers show only
+while one is open; confirming them still calls apps.schools.billing.confirm_order.
 {% endcomment %}
 
 {% block page_subtitle %}
   <p class="truncate text-sm text-ink-600">
-    {{ waiting|length }} transfer{{ waiting|length|pluralize }} waiting &middot; {{ schools|length }} school{{ schools|length|pluralize }}
+    {{ founding.live_count }} live &middot; {{ founding.setup_count }} setting up &middot; {{ founding.places_left }} of {{ founding.total_places }} founding places left
   </p>
 {% endblock %}
 
@@ -27,17 +28,164 @@ call apps.schools.billing.confirm_order.
 {% block content %}
 <div class="space-y-4">
 
-  {% if not bank_ready %}
+  {% if not founding.bank_ready %}
     <div class="note-banner">
       <span>
-        <strong>Schools can't pay yet.</strong> Set BILLING_BANK_NAME, BILLING_ACCOUNT_NAME and
-        BILLING_ACCOUNT_NUMBER in Railway; until then the checkout takes no orders.
+        <strong>Schools can't pay yet.</strong> Add the bank account in
+        <a class="font-bold underline" href="{% url 'admin:founding_pioneersettings_changelist' %}">Pioneer settings</a>.
       </span>
     </div>
   {% endif %}
 
+  {% with check=founding.to_check %}
+  <section class="card card-pad" aria-labelledby="check-heading">
+    <h2 id="check-heading" class="card-heading">Payments to check</h2>
+    {% if check.near or check.waiting or check.refunds %}
+      <ul class="divide-y divide-ink-100">
+        {% for alert in check.near %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span class="min-w-0">
+              <b class="block text-ink-900">{{ alert.sender_name|default:"Unknown sender" }}</b>
+              <span class="sub-line"><span class="tabular-nums">{{ alert.amount|naira }}</span>{% if alert.occurred_at %} &middot; {{ alert.occurred_at|date:"j M, H:i" }}{% endif %}</span>
+            </span>
+            <span class="flex items-center gap-3">
+              <span class="status-pill status-pending">Near match</span>
+              <a class="btn btn-secondary btn-sm" href="{% url 'admin:founding_bankalert_change' alert.pk %}">Check</a>
+            </span>
+          </li>
+        {% endfor %}
+        {% for go_live in check.waiting %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span class="min-w-0">
+              <b class="block text-ink-900">{{ go_live.school.name }}</b>
+              <span class="sub-line">{% if go_live.pass_kind %}{{ go_live.get_pass_kind_display }} pass &middot; {% endif %}<span class="tabular-nums">{{ go_live.due|naira }}</span></span>
+            </span>
+            <span class="flex items-center gap-3">
+              <span class="status-pill status-pending">Says paid</span>
+              <a class="btn btn-secondary btn-sm" href="{% url 'admin:founding_golive_change' go_live.pk %}">Check</a>
+            </span>
+          </li>
+        {% endfor %}
+        {% for go_live in check.refunds %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span class="min-w-0">
+              <b class="block text-ink-900">{{ go_live.school.name }}</b>
+              <span class="sub-line">No place left &middot; refund <span class="tabular-nums">{{ go_live.due|naira }}</span></span>
+            </span>
+            <span class="flex items-center gap-3">
+              <span class="status-pill status-void">Refund due</span>
+              <a class="btn btn-secondary btn-sm" href="{% url 'admin:founding_golive_change' go_live.pk %}">Open</a>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-ink-500">Nothing to check. Clear matches go live by themselves.</p>
+    {% endif %}
+  </section>
+  {% endwith %}
+
+  <section class="card overflow-hidden" aria-labelledby="prices-heading">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5">
+      <h2 id="prices-heading" class="card-heading">Pass prices</h2>
+      <a href="{% url 'admin:founding_pricingtier_changelist' %}" class="text-sm font-medium text-brand-800 underline">Edit tiers</a>
+    </div>
+    <p class="px-5 pt-1 text-sm text-ink-600">
+      {% if founding.discount %}<span class="lock-badge">Founding price</span> {{ founding.discount }}% off a school's first three terms; full price struck through.{% else %}Full prices.{% endif %}
+    </p>
+    <div class="mt-3 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="table-head">
+          <tr>
+            <th scope="col" class="px-5 py-3">Tier</th>
+            {% for title in founding.pass_titles %}<th scope="col" class="px-5 py-3 text-right">{{ title }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-ink-100">
+          {% for row in founding.price_rows %}
+            <tr>
+              <th scope="row" class="px-5 py-3 text-left font-normal">
+                <b class="block text-ink-900">Tier {{ row.tier.number }}</b>
+                <span class="text-xs text-ink-600">{{ row.tier.label }} fees a term</span>
+              </th>
+              {% for cell in row.cells %}
+                <td class="px-5 py-3 text-right tabular-nums">
+                  <b class="block text-ink-900">{{ cell.founding|naira }}</b>
+                  {% if cell.founding != cell.full %}<s class="text-xs text-ink-600" aria-label="full price {{ cell.full|naira }}">{{ cell.full|naira }}</s>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="px-5 py-4 text-xs text-ink-600">
+      Term passes end {% for end in founding.term_ends %}{{ end|date:"j M Y" }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}.
+      Week 7 days &middot; Month 30 days. Bank transfer, no auto-renew.
+      <a class="font-medium underline" href="{% url 'admin:founding_pioneersettings_changelist' %}">Discount, places and dates</a>
+    </p>
+  </section>
+
+  <section class="card overflow-hidden" aria-labelledby="schools-heading">
+    <h2 id="schools-heading" class="card-heading px-5 pt-5">Schools and their passes</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="table-head">
+          <tr>
+            <th scope="col" class="px-5 py-3">School</th>
+            <th scope="col" class="px-5 py-3">Tier</th>
+            <th scope="col" class="px-5 py-3">Pass</th>
+            <th scope="col" class="px-5 py-3">Paid to</th>
+            <th scope="col" class="px-5 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-ink-100">
+          {% for go_live in founding.go_lives %}
+            <tr>
+              <td class="px-5 py-3"><a href="{% url 'core:platform_school' go_live.school.pk %}" class="font-bold text-ink-900 hover:underline">{{ go_live.school.name }}</a></td>
+              <td class="px-5 py-3 text-ink-700">{% if go_live.tier %}{{ go_live.tier }}{% else %}&ndash;{% endif %}</td>
+              <td class="px-5 py-3 text-ink-700">{% if go_live.pass_kind %}{{ go_live.get_pass_kind_display }} &middot; <span class="tabular-nums">{{ go_live.due|naira }}</span>{% else %}&ndash;{% endif %}</td>
+              <td class="px-5 py-3 tabular-nums text-ink-700">{{ go_live.school.paid_until|date:"j M Y"|default:"&ndash;" }}</td>
+              <td class="px-5 py-3"><span class="status-pill {% if go_live.status == 'live' %}status-paid{% elif go_live.status == 'setup' or go_live.status == 'waiting' %}status-pending{% else %}status-partial{% endif %}">{{ go_live.get_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="px-5 py-6 text-ink-500">No school has started going live yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if founding.older_schools %}
+    <section class="card overflow-hidden" aria-labelledby="older-heading">
+      <h2 id="older-heading" class="card-heading px-5 pt-5">Schools from before passes</h2>
+      <p class="px-5 pt-1 text-sm text-ink-600">No pass, no lock: these use the app on their old plan.</p>
+      <div class="mt-2 overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="px-5 py-3">School</th>
+              <th scope="col" class="px-5 py-3">Plan</th>
+              <th scope="col" class="px-5 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for school in founding.older_schools %}
+              <tr>
+                <td class="px-5 py-3"><a href="{% url 'core:platform_school' school.pk %}" class="font-bold text-ink-900 hover:underline">{{ school.name }}</a></td>
+                <td class="px-5 py-3 text-ink-700">{{ school.get_plan_display }}</td>
+                <td class="px-5 py-3"><span class="status-pill {% if school.status == 'active' %}status-paid{% elif school.status == 'trialing' %}status-pending{% else %}status-partial{% endif %}">{{ school.get_status_display }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if waiting %}
   <section class="card card-pad" aria-labelledby="waiting-heading">
-    <h2 id="waiting-heading" class="card-heading">Transfers to confirm</h2>
+    <h2 id="waiting-heading" class="card-heading">Older plan checkout: transfers to confirm</h2>
     {% if waiting %}
       <ul class="divide-y divide-ink-100">
         {% for order in waiting %}
@@ -81,55 +229,6 @@ call apps.schools.billing.confirm_order.
     {% endif %}
   </section>
 
-  <section aria-labelledby="plans-heading">
-    <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="plans-heading" class="text-base font-extrabold text-ink-900">Plans and prices</h2>
-      <p class="text-sm text-ink-600">The same cards visitors see on the landing page, and the prices the checkout charges. <a href="{% url 'core:platform_prices' %}" class="font-medium text-brand-800 underline">Edit prices</a></p>
-    </div>
-    {% include "core/_pricing_cards.html" with show_signup=False %}
-    {% for label, count in unlisted_plans %}
-      <p class="mt-3 text-sm text-ink-600">{{ count }} school{{ count|pluralize }} on {{ label }}, which is not sold on the pricing page.</p>
-    {% endfor %}
-  </section>
-
-  <section class="card overflow-hidden" aria-labelledby="schools-heading">
-    <h2 id="schools-heading" class="card-heading px-5 pt-5">Schools and their plans</h2>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="table-head">
-          <tr>
-            <th scope="col" class="px-5 py-3">School</th>
-            <th scope="col" class="px-5 py-3">Plan</th>
-            <th scope="col" class="px-5 py-3">Status</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-ink-100">
-          {% for school in schools %}
-            <tr>
-              <td class="px-5 py-3"><a href="{% url 'core:platform_school' school.pk %}" class="font-bold text-ink-900 hover:underline">{{ school.name }}</a></td>
-              <td class="px-5 py-3 text-ink-700">{{ school.get_plan_display }}</td>
-              <td class="px-5 py-3"><span class="status-pill {% if school.status == 'active' %}status-paid{% elif school.status == 'trialing' %}status-pending{% else %}status-partial{% endif %}">{{ school.get_status_display }}</span></td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="3" class="px-5 py-6 text-ink-500">No schools yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  {% if recently_paid %}
-    <section class="card card-pad" aria-labelledby="paid-heading">
-      <h2 id="paid-heading" class="card-heading">Recently confirmed</h2>
-      <ul class="divide-y divide-ink-100">
-        {% for order in recently_paid %}
-          <li class="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
-            <span><b class="text-ink-900">{{ order.school.name }}</b> <span class="text-ink-600">&middot; {{ order.get_plan_display }} &middot; {{ order.reference }}</span></span>
-            <span class="tabular-nums text-ink-600">{{ order.amount_naira|naira }} &middot; {{ order.paid_at|date:"j M Y" }}</span>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
   {% endif %}
 </div>
 {% endblock %}
