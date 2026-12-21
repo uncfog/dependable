@@ -29,11 +29,14 @@ def parse(content: bytes):
     return read_named_sheets(BytesIO(content), ALL_SHEETS)
 
 
-def stage(school, user, name, content, parsed) -> ImportBatch:
+def stage(school, user, name, content, parsed, *, from_notebook=False) -> ImportBatch:
     """Save the workbook and its rows as a draft batch, and judge every row."""
     digest = hashlib.sha256(content).hexdigest()
     with transaction.atomic():
-        batch = ImportBatch(school=school, created_by=user, filename=name[:200], file_hash=digest)
+        batch = ImportBatch(
+            school=school, created_by=user, filename=name[:200], file_hash=digest,
+            from_notebook=from_notebook,
+        )
         batch.file.save(f"{digest}.xlsx", ContentFile(content), save=False)
         batch.save()
         ImportRow.objects.bulk_create(

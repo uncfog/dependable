@@ -52,9 +52,22 @@ class HelpForm(StyledFormMixin, forms.Form):
         help_text="For example: which notebook is this term's, or how your classes are named.",
     )
 
-    def __init__(self, *args, phone_required=True, school=None, **kwargs):
+    def __init__(self, *args, phone_required=True, school=None, with_class=False, **kwargs):
         super().__init__(*args, **kwargs)
+        from apps.academics.models import Class
         from apps.schools.models import Branch
+
+        if with_class and school is not None:
+            classes = Class.all_objects.filter(
+                branch__school=school, is_active=True
+            ).select_related("branch").order_by("branch_id", "level", "year_in_level", "stream", "name")
+            if classes.exists():
+                self.fields["school_class"] = forms.ModelChoiceField(
+                    label="Which class is this register for?", queryset=classes, required=False,
+                    empty_label="More than one class, or not sure",
+                    help_text="Pupils with no class on the page go into this class and are "
+                              "charged its fees for this term.",
+                )
 
         branches = Branch.all_objects.filter(school=school) if school else Branch.all_objects.none()
         if branches.count() > 1:
@@ -68,6 +81,13 @@ class HelpForm(StyledFormMixin, forms.Form):
         if not phone_required:
             self.fields["contact_phone"].label = "A phone number, in case we have a question"
 
+    def clean(self):
+        cleaned = super().clean()
+        branch, klass = cleaned.get("branch"), cleaned.get("school_class")
+        if branch is not None and klass is not None and klass.branch_id != branch.pk:
+            self.add_error("school_class", f"{klass.display_name} is not at {branch.name}.")
+        return cleaned
+
     def clean_contact_phone(self):
         value = (self.cleaned_data.get("contact_phone") or "").strip()
         if not value:
@@ -76,6 +96,10 @@ class HelpForm(StyledFormMixin, forms.Form):
         if len(phone) != 11 or not phone.startswith("0"):
             raise forms.ValidationError("Write it like 08031234567.")
         return phone
+
+
+def _branch_of(school_class):
+    return school_class.branch if school_class is not None else None
 
 
 def _check_files(uploads, allowed: dict) -> tuple[list[tuple], str]:
@@ -109,7 +133,7 @@ class _SendView(ImportMixin, View):
     def _form(self, data=None):
         return HelpForm(
             data, phone_required=self.kind == HelpKind.ASSISTED,
-            school=self.request.user.school,
+            school=self.request.user.school, with_class=self.kind == HelpKind.SNAP,
         )
 
     def post(self, request):
@@ -127,7 +151,8 @@ class _SendView(ImportMixin, View):
         status = self._first_status()
         help_request = MigrationRequest.objects.create(
             school=school, kind=self.kind, status=status, created_by=request.user,
-            branch=form.cleaned_data.get("branch"),
+            branch=form.cleaned_data.get("branch") or _branch_of(form.cleaned_data.get("school_class")),
+            school_class=form.cleaned_data.get("school_class"),
             contact_phone=form.cleaned_data["contact_phone"],
             note=form.cleaned_data["note"],
         )
@@ -366,6 +391,26 @@ class HelpReviewView(ImportMixin, View):
             request, f"Saved. {len(cleaned)} pupil{'' if len(cleaned) == 1 else 's'} checked."
         )
         return HttpResponseRedirect(help_request.get_absolute_url())
+
+
+class HelpRetryView(ImportMixin, View):
+    """Make a new list of the pupils an earlier import of these pages left out."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        help_request = get_object_or_404(MigrationRequest.objects, pk=pk)
+        try:
+            batch = reader.retry_left_out(help_request)
+        except ValueError as exc:
+            messages.info(request, str(exc))
+            return HttpResponseRedirect(help_request.get_absolute_url())
+        left = batch.rows.filter(sheet="students").count()
+        messages.success(
+            request, f"{left} pupil{'' if left == 1 else 's'} ready to check again. "
+                     f"Each has a new admission number."
+        )
+        return HttpResponseRedirect(batch.get_absolute_url())
 
 
 class HelpFileView(ImportMixin, View):

@@ -19,7 +19,7 @@ from apps.core.roles import Role
 from apps.notifications.models import Notification
 from apps.payments.tests_allocation import build_other_school
 from apps.schools.models import SchoolModule
-from apps.students.models import Student
+from apps.students.models import Sex, Student
 
 from . import reader
 from .models import BatchStatus, HelpKind, HelpStatus, ImportBatch, MigrationFile, MigrationRequest
@@ -137,7 +137,8 @@ class SnapWithoutTheReaderTests(HelpTestCase):
 class SnapWithTheReaderTests(HelpTestCase):
     def test_pages_are_read_into_a_batch_the_school_checks(self):
         children = [
-            read_child(amount_owed="₦15,000"),
+            # JSS 1 is ₦50,000 this term: only what is beyond that is carried over.
+            read_child(amount_owed="₦65,000"),
             read_child("Tobi", "Ade", hard_to_read=True),
         ]
         with mock.patch.object(reader, "_ask", return_value=children) as ask:
@@ -151,7 +152,9 @@ class SnapWithTheReaderTests(HelpTestCase):
         self.assertEqual(students.count(), 2)
         first = students[0].raw
         self.assertEqual(first["campus"], "North")
-        self.assertTrue(first["admission_number"].startswith(f"NB{help_request.pk}-"))
+        year = timezone.localdate().year
+        self.assertEqual(first["admission_number"], f"ALP/{year}/001")
+        self.assertEqual(students[1].raw["admission_number"], f"ALP/{year}/002")
         fee = batch.rows.get(sheet="fees").raw
         self.assertEqual(fee["amount"], "15000")
         self.assertEqual(fee["kind"], "Opening balance")
@@ -206,6 +209,98 @@ class SnapWithTheReaderTests(HelpTestCase):
             self.client.get(help_request.get_absolute_url())
         help_request.refresh_from_db()
         self.assertEqual(help_request.status, HelpStatus.READY)
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class NotebookPupilsTests(HelpTestCase):
+    """Names off a register: numbered for the school, in a class, charged its fees."""
+
+    def read(self, children, **data):
+        with mock.patch.object(reader, "_ask", return_value=children):
+            self.snap(photo("a.jpg"), **data)
+        return MigrationRequest.all_objects.latest("id")
+
+    def test_numbers_carry_on_from_the_school_s_own(self):
+        year = timezone.localdate().year
+        Student.all_objects.create(
+            branch=self.north, school_class=self.n_class, admission_number=f"ALP/{year}/014",
+            first_name="Old", last_name="Pupil", sex=Sex.FEMALE, parent_name="P",
+            parent_phone="08031234567",
+        )
+        help_request = self.read([
+            read_child("Ada", "One"),
+            read_child("Bisi", "Two", admission_number="REG-7"),
+            read_child("Chi", "Three"),
+        ])
+        numbers = [r.raw["admission_number"] for r in help_request.batch.rows.filter(
+            sheet="students").order_by("number")]
+        self.assertEqual(numbers, [f"ALP/{year}/015", "REG-7", f"ALP/{year}/016"])
+
+    def test_a_pupil_with_no_parent_on_the_page_still_goes_in(self):
+        help_request = self.read([read_child("Gare", "Ejiata", parent_name="", parent_phone="")])
+        batch = help_request.batch
+        self.assertTrue(batch.from_notebook)
+        row = batch.rows.get(sheet="students")
+        self.assertEqual(row.status, "ready", row.messages)
+        self.client.post(reverse("onboarding:commit", args=[batch.pk]))
+        child = Student.all_objects.get(first_name="Gare")
+        self.assertEqual(child.parent_phone, "")
+        self.assertEqual(child.school_class, self.n_class)
+
+    def test_a_spreadsheet_still_needs_the_parent_and_says_which_column(self):
+        from .tests import workbook
+
+        response = self.client.post(reverse("onboarding:index"), {"upload": workbook(students=[{
+            "campus": "North", "admission_number": "X1", "first_name": "No", "last_name": "Parent",
+            "school_class": "JSS 1", "parent_name": "", "parent_phone": "",
+        }])})
+        self.assertEqual(response.status_code, 302)
+        row = ImportBatch.all_objects.latest("id").rows.get(sheet="students")
+        self.assertEqual(row.status, "problem")
+        self.assertIn("Parent / Guardian Name is required and this cell is empty.", row.messages)
+
+    def test_the_class_chosen_fills_pupils_with_none_and_its_fees_are_charged(self):
+        help_request = self.read(
+            [read_child("Joy", "Godfrey", class_name="", amount_owed="20000")],
+            school_class=self.n_class.pk,
+        )
+        self.assertEqual(help_request.school_class, self.n_class)
+        batch = help_request.batch
+        self.assertEqual(batch.rows.get(sheet="students").raw["school_class"], "JSS 1")
+        # ₦20,000 owed is within the class's ₦50,000: not charged on top of it.
+        self.assertFalse(batch.rows.filter(sheet="fees").exists())
+        self.client.post(reverse("onboarding:commit", args=[batch.pk]))
+        child = Student.all_objects.get(first_name="Joy")
+        from apps.students import fees
+
+        self.assertEqual(fees.position_for(child).total_owed, 50000)
+
+    def test_a_class_at_another_campus_is_refused(self):
+        response = self.snap(photo(), school_class=self.s_class.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(MigrationRequest.all_objects.exists())
+
+    def test_pupils_an_import_left_out_can_be_tried_again(self):
+        help_request = self.read([
+            read_child("Ada", "One"),
+            read_child("Bisi", "Two", class_name="Primary 9"),
+        ])
+        batch = help_request.batch
+        self.client.post(reverse("onboarding:commit", args=[batch.pk]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, BatchStatus.COMMITTED)
+        page = self.client.get(batch.get_absolute_url())
+        self.assertContains(page, "Try these pupils again")
+        # The school fixes the class on the page, then tries the one left out.
+        page_file = help_request.files.get()
+        page_file.rows[1]["class_name"] = "JSS 1"
+        page_file.save(update_fields=["rows"])
+        response = self.client.post(reverse("onboarding:help_retry", args=[help_request.pk]))
+        again = ImportBatch.all_objects.latest("id")
+        self.assertRedirects(response, again.get_absolute_url())
+        rows = list(again.rows.filter(sheet="students"))
+        self.assertEqual([r.raw["first_name"] for r in rows], ["Bisi"])
+        self.assertEqual(rows[0].status, "ready", rows[0].messages)
 
 
 @override_settings(ANTHROPIC_API_KEY="test-key")

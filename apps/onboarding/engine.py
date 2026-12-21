@@ -72,6 +72,14 @@ _LABELS = {label.lower(): value for value, label in PaymentLabel.choices} | {
 }
 
 
+def _said(error) -> str:
+    """One refused cell as a sentence that names its column."""
+    message = error.message.lstrip("— ").strip()
+    if message.startswith("is "):
+        return f"{error.column} {message}"
+    return f"{error.column}: {message}"
+
+
 def _folded(value: str) -> str:
     return (value or "").strip().upper()
 
@@ -98,6 +106,8 @@ class Judge:
                 self.current[term.branch_id] = term
         #: (campus, NUMBER) -> the child, or None for one this file will create.
         self.children = {}
+        #: A list read from notebook photos: a register rarely has the parents.
+        self.from_notebook = batch.from_notebook
         self.names = defaultdict(list)
         self.existing = {}
         for child in Student.all_objects.filter(school_id=self.school_id):
@@ -303,10 +313,11 @@ class Judge:
             seen[key] = row.number
 
         result = _validate_row(
-            SourceRow(number=row.number, values=raw), branch, self._classes(branch), {}, {}
+            SourceRow(number=row.number, values=raw), branch, self._classes(branch), {}, {},
+            parents_optional=self.from_notebook,
         )
         if result.errors:
-            return self._problem(row, *[error.message for error in result.errors])
+            return self._problem(row, *[_said(error) for error in result.errors])
         new = result.record
 
         existing = self.existing.get(key)
@@ -681,10 +692,11 @@ def _write_family(writer: Writer, row: ImportRow) -> None:
 def _write_student(writer: Writer, row: ImportRow) -> None:
     branch = writer.branch(row.raw)
     result = _validate_row(
-        SourceRow(number=row.number, values=row.raw), branch, ClassIndex(branch), {}, {}
+        SourceRow(number=row.number, values=row.raw), branch, ClassIndex(branch), {}, {},
+        parents_optional=writer.judge.from_notebook,
     )
     if result.errors:
-        raise ValueError(result.errors[0].message)
+        raise ValueError(_said(result.errors[0]))
     child = result.record
     child.save()
     writer.remember(child)

@@ -309,7 +309,7 @@ def _stage(request: MigrationRequest, pages: list, children: list[dict]):
     parsed = staging.parse(content)
     return staging.stage(
         request.school, request.created_by,
-        f"Notebook pages ({len(pages)} sent).xlsx", content, parsed,
+        f"Notebook pages ({len(pages)} sent).xlsx", content, parsed, from_notebook=True,
     )
 
 
@@ -360,18 +360,121 @@ def build_workbook(request: MigrationRequest, children: list[dict]) -> bytes:
         fee_headings = {column.key: column.label for column in FEES.columns}
         fees.append([fee_headings[key] for key in ("admission_number", "campus", "term", "kind",
                                                    "amount", "description")])
-    for number, child in enumerate(children, start=1):
-        admission = child["admission_number"] or f"NB{request.pk}-{number:03d}"
-        values = {**child, "admission_number": admission, "school_class": child["class_name"],
+    numbers = admission_numbers(request, children)
+    default_class = request.school_class.display_name if request.school_class_id else ""
+    for child, admission in zip(children, numbers):
+        values = {**child, "admission_number": admission,
+                  "school_class": (child.get("class_name") or "").strip() or default_class,
                   "campus": campus}
         students.append([values.get(key, "") for key in order])
-        owed = "".join(ch for ch in child.get("amount_owed", "") if ch.isdigit() or ch == ".")
-        if fees is not None and owed and float(owed or 0) > 0:
-            fees.append([admission, campus, term.name, "Opening balance", owed,
+        owed = _beyond_class_fee(child.get("amount_owed", ""), values["school_class"], term)
+        if fees is not None and owed > 0:
+            fees.append([admission, campus, term.name, "Opening balance", f"{owed.normalize():f}",
                          "Owed when the records came to SchoolCord"])
     out = BytesIO()
     workbook.save(out)
     return out.getvalue()
+
+
+def _beyond_class_fee(text: str, class_name: str, term):
+    """What a pupil owes on top of their class's fees for this term.
+
+    A pupil is charged their class's fee total for the term by being in the
+    class, so the notebook's "still owes" is not added on top of it: only what
+    is more than the class total (money left from an earlier term) becomes an
+    opening balance. A class with no fees set for the term charges nothing, so
+    there the whole amount is the opening balance, as before.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    from apps.academics.lookup import ClassIndex
+    from apps.fees.models import FeeStructure
+
+    digits = "".join(ch for ch in (text or "") if ch.isdigit() or ch == ".")
+    try:
+        owed = Decimal(digits) if digits else Decimal("0")
+    except InvalidOperation:
+        return Decimal("0")
+    if owed <= 0 or term is None or not class_name:
+        return max(owed, Decimal("0"))
+    klass, _ = ClassIndex(term.branch).resolve(class_name)
+    structure = (
+        FeeStructure.all_objects.filter(school_class=klass, term=term)
+        .prefetch_related("components").first()
+        if klass is not None else None
+    )
+    if structure is None:
+        return owed
+    return max(owed - structure.total, Decimal("0"))
+
+
+def admission_numbers(request: MigrationRequest, children: list[dict]) -> list[str]:
+    """Each pupil's admission number: the page's own, or the school's next one.
+
+    A pupil the page gives no number gets one in the school's own shape, e.g.
+    FA/2026/015, carrying on from the highest number already on the roll at that
+    campus (and in this list), so it is never one a child already has.
+    """
+    from apps.admissions.enrolment import _NUMBER_PATTERN, school_prefix
+    from apps.schools.models import Branch
+    from apps.students.models import Student
+
+    branch = request.branch
+    if branch is None and request.school_class_id:
+        branch = request.school_class.branch
+    if branch is None:
+        branches = list(Branch.all_objects.filter(school_id=request.school_id)[:2])
+        branch = branches[0] if len(branches) == 1 else None
+    prefix = f"{school_prefix(request.school)}/{timezone.localdate().year}/"
+
+    used = Student.all_objects.filter(
+        school_id=request.school_id, admission_number__istartswith=prefix
+    )
+    if branch is not None:
+        used = used.filter(branch=branch)
+    taken = {number.upper() for number in used.values_list("admission_number", flat=True)}
+    taken |= {(c.get("admission_number") or "").strip().upper() for c in children}
+    highest = 0
+    for number in taken:
+        match = _NUMBER_PATTERN.match(number)
+        if match and number.startswith(prefix.upper()):
+            highest = max(highest, int(match.group("seq")))
+
+    out = []
+    for child in children:
+        own = (child.get("admission_number") or "").strip()
+        if not own:
+            highest += 1
+            own = f"{prefix}{highest:03d}"
+        out.append(own)
+    return out
+
+
+def retry_left_out(request: MigrationRequest):
+    """A new list of only the pupils an earlier import left out.
+
+    The pupils it did import stay as they are. The ones it couldn't (for example,
+    no parent phone, before that was allowed) are read again from the pages and
+    numbered afresh, then waiting for the school to check like any list.
+    """
+    from .models import BatchStatus, RowStatus
+
+    old = request.batch
+    if old is None or old.status != BatchStatus.COMMITTED:
+        raise ValueError("Only a finished import has pupils to try again.")
+    left_out = set(
+        old.rows.filter(sheet="students", status=RowStatus.PROBLEM).values_list("number", flat=True)
+    )
+    pages = list(request.files.all())
+    children = [child for page in pages for child in page.rows]
+    # The Students sheet has a heading row, so pupil i (from 0) was row i + 2.
+    again = [child for index, child in enumerate(children) if index + 2 in left_out]
+    if not again:
+        raise ValueError("Every pupil on this list was imported.")
+    batch = _stage(request, pages, again)
+    request.batch = batch
+    request.save(update_fields=["batch", "updated_at"])
+    return batch
 
 
 def hand_to_team(request: MigrationRequest, why: str) -> None:

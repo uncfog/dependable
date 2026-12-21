@@ -325,10 +325,10 @@ class Judgement:
         self.errors.append(FieldError(self.sheet.label_for(key), message))
         self.refused.add(key)
 
-    def require(self, source: SourceRow) -> None:
-        """Refuse every required column this row left empty."""
+    def require(self, source: SourceRow, *, optional=()) -> None:
+        """Refuse every required column this row left empty, bar ``optional``."""
         for key in self.sheet.required_keys:
-            if not source.get(key):
+            if key not in optional and not source.get(key):
                 self.refuse(key, "is required and this cell is empty.")
 
     def ask_the_model(self, instance, *, exclude: set[str] | None = None) -> None:

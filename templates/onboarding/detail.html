@@ -103,7 +103,18 @@
     <section class="card overflow-hidden">
       <div class="border-b border-ink-200 px-5 py-3">
         <h2 class="text-sm font-semibold text-ink-900">Rows that can't be imported</h2>
-        <p class="text-xs text-ink-500">The others aren't held back. Correct these in your file and upload it again; what was imported won't be repeated.</p>
+        {% if batch.from_notebook %}
+          <p class="text-xs text-ink-500">The others aren't held back. Pupils can now go in without a parent's name or phone; add those later from each pupil's page.</p>
+        {% else %}
+          <p class="text-xs text-ink-500">The others aren't held back. Correct these in your file and upload it again; what was imported won't be repeated.</p>
+        {% endif %}
+        {% if retry_request %}
+          <form method="post" action="{% url 'onboarding:help_retry' retry_request.pk %}" class="mt-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary text-sm">Try these pupils again</button>
+            <p class="mt-1 text-xs text-ink-500">Makes a new list of only these pupils, each with an admission number, for you to check and import.</p>
+          </form>
+        {% endif %}
       </div>
       <ul class="divide-y divide-ink-200">
         {% for row in problems %}

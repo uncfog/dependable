@@ -21,6 +21,7 @@
     <form method="post" enctype="multipart/form-data" class="space-y-4">
       {% csrf_token %}
       {% if form.branch %}{% include "partials/_field.html" with field=form.branch %}{% endif %}
+      {% if form.school_class %}{% include "partials/_field.html" with field=form.school_class %}{% endif %}
       {% include "onboarding/_send_files.html" with files_label="Photos of your pages" files_hint="Photos (JPG or PNG) or a PDF scan." %}
       {% include "partials/_field.html" with field=form.contact_phone %}
       {% include "partials/_field.html" with field=form.note %}

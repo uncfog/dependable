@@ -92,10 +92,16 @@ class Student(BranchScopedModel):
     # model that nobody has the data to populate would be scaffolding pretending
     # to be a feature. Splitting siblings onto a shared guardian later is a
     # migration, not a redesign.
-    parent_name = models.CharField("parent / guardian name", max_length=160)
+    #
+    # Blank is allowed in the database only so a child read from a class
+    # register (Snap your notebook) can go in before the school has the
+    # parent's details. Every form still asks for both, and a child with no
+    # phone is simply not reachable by reminders until one is added.
+    parent_name = models.CharField("parent / guardian name", max_length=160, blank=True)
     parent_phone = models.CharField(
         "parent / guardian phone",
         max_length=20,
+        blank=True,
         validators=[validate_phone],
         help_text="Mobile number, e.g. 0803 123 4567.",
     )

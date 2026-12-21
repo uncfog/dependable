@@ -87,6 +87,9 @@ class StudentForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Optional on the model for notebook imports only; typed in, always asked.
+        self.fields["parent_name"].required = True
+        self.fields["parent_phone"].required = True
 
         classes = Class.objects.filter(is_active=True).select_related("branch")
         # An existing student's class may since have been deactivated; keep it

@@ -48,6 +48,9 @@ class ImportBatch(TimeStampedModel):
         max_length=20, choices=BatchStatus.choices, default=BatchStatus.DRAFT
     )
     filename = models.CharField(max_length=200)
+    #: Made from notebook photos: a class register rarely has the parents' details,
+    #: so a child may go in without them.
+    from_notebook = models.BooleanField(default=False)
     file = models.FileField(upload_to=batch_upload_to, blank=True)
     file_hash = models.CharField(max_length=64, db_index=True)
     created_by = models.ForeignKey(
@@ -208,6 +211,11 @@ class MigrationRequest(TimeStampedModel):
     #: Which campus the pages are for, at a school with more than one.
     branch = models.ForeignKey(
         "schools.Branch", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    #: The class the pages are a register of, if the school said. A pupil the
+    #: pages give no class for is put here, and billed its fees.
+    school_class = models.ForeignKey(
+        "academics.Class", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     contact_phone = models.CharField(max_length=20, blank=True)
     note = models.TextField(blank=True, max_length=2000)

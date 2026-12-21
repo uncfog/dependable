@@ -17,6 +17,7 @@ urlpatterns = [
     path("sent/<int:pk>/", help_views.HelpDetailView.as_view(), name="help_detail"),
     path("sent/<int:pk>/progress/", help_views.HelpProgressView.as_view(), name="help_progress"),
     path("sent/<int:pk>/review/", help_views.HelpReviewView.as_view(), name="help_review"),
+    path("sent/<int:pk>/retry/", help_views.HelpRetryView.as_view(), name="help_retry"),
     path("sent/<int:pk>/close/", help_views.HelpCancelView.as_view(), name="help_close"),
     path("sent/files/<int:pk>/", help_views.HelpFileView.as_view(), name="help_file"),
 ]

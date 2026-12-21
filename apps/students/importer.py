@@ -201,10 +201,16 @@ def validate(rows, *, branch, sheet_name: str = "", unknown_columns=None,
     return report
 
 
+#: Columns a class register often doesn't have. A child read from one may go in
+#: without them; the school adds the parent later from the child's page.
+PARENT_KEYS = ("parent_name", "parent_phone")
+
+
 def _validate_row(source: SourceRow, branch, classes: ClassIndex,
-                  taken: dict[str, str], seen_in_file: dict[str, int]) -> RowResult:
+                  taken: dict[str, str], seen_in_file: dict[str, int],
+                  *, parents_optional: bool = False) -> RowResult:
     judge = Judgement(SHEET)
-    judge.require(source)
+    judge.require(source, optional=PARENT_KEYS if parents_optional else ())
 
     # -- admission number ----------------------------------------------------
     admission_number = normalise_admission_number(source.get("admission_number"))

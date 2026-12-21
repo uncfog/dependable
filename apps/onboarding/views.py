@@ -108,7 +108,13 @@ class BatchDetailView(ImportMixin, View):
         for row in reviews:
             row.answers = [(option, ANSWERS[option]) for option in row.options]
         open_reviews = rows.filter(status=RowStatus.REVIEW).count()
+        notebook = None
+        if batch.from_notebook and batch.status == BatchStatus.COMMITTED and rows.filter(
+            sheet="students", status=RowStatus.PROBLEM
+        ).exists():
+            notebook = MigrationRequest.objects.filter(batch=batch).first()
         return render(request, "onboarding/detail.html", {
+            "retry_request": notebook,
             "batch": batch,
             "summary": engine.summary(batch),
             "money": engine.money_preview(batch),
