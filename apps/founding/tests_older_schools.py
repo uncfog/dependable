@@ -192,6 +192,7 @@ class LandingPriceTests(TestCase):
         open_setup()
         page = self.client.get(reverse("core:landing"))
         self.assertContains(page, "a week")
+        self.assertContains(page, "priced by your school&rsquo;s size")
         self.assertContains(page, reverse("pricing"))
         self.assertNotContains(page, "Starter")
 
