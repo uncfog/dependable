@@ -45,12 +45,16 @@ class TenantMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         school = getattr(user, "school", None) if getattr(user, "is_authenticated", False) else None
-        if school is not None and school.paid_until is not None:
-            # A go-live pass that has ended locks the school again, here, before
+        if school is not None and school.passes_on:
+            # A go-live pass that has ended locks the school again, and a school
+            # from before passes whose free time is over picks one: here, before
             # anything reads its status.
-            from apps.founding.golive import lapse
+            from apps.founding import golive
 
-            lapse(school)
+            if school.paid_until is not None:
+                golive.lapse(school)
+            if school.status in ("active", "trialing"):
+                golive.move_onto_passes(school)
         context = TenantContext.from_user(user)
         request.tenant = context
         token = activate(context)

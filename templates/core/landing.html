@@ -1,5 +1,5 @@
 {% extends "sc/base.html" %}
-{% load static founding %}
+{% load static money founding %}
 {% comment %}
 The front page (Direction A, "A: Front page" board), and the intro before it
 ("A: Intro animation"). Three ways in: "Pay school fees" to the parent flow
@@ -54,6 +54,9 @@ never without script (then the page simply opens). It shows the logo and name fo
   <div class="front-stack">
     <a class="sc-pill front-pay" href="{% url 'parents:find_school' %}">Pay school fees</a>
     <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
+    {% if lowest_pass %}
+      <p class="front-login front-price">From <span class="numeric">{{ lowest_pass.week|naira }}</span> a week{% if lowest_pass.discount %}, {{ lowest_pass.discount }}% off for founding schools{% endif %} &middot; <a href="{% url 'pricing' %}">See prices</a></p>
+    {% endif %}
     <div class="front-rule"></div>
     {% founding_button "sc-pill front-pioneers" "front-places" %}
     <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>

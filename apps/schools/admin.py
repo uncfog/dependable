@@ -32,15 +32,15 @@ class SchoolAdmin(TenantScopedAdminMixin):
     tenant_school_field = "id"
     tenant_branch_field = None
 
-    list_display = ("name", "plan", "status_badge", "branch_count", "user_count", "created_at")
-    list_filter = ("plan", "status")
+    list_display = ("name", "plan", "status_badge", "passes_on", "branch_count", "user_count", "created_at")
+    list_filter = ("plan", "status", "passes_on")
     search_fields = ("name", "slug", "contact_email")
     prepopulated_fields = {"slug": ("name",)}
     readonly_fields = ("created_at", "updated_at")
     inlines = [BranchInline]
     fieldsets = (
         (None, {"fields": ("name", "slug")}),
-        ("Subscription", {"fields": ("plan", "status")}),
+        ("Subscription", {"fields": ("plan", "status", "passes_on", "paid_until")}),
         ("Contact", {"fields": ("contact_email", "contact_phone")}),
         ("Where parents pay", {
             "fields": ("bank_name", "bank_account_number", "bank_account_name", "bank_verified_at"),
@@ -51,6 +51,15 @@ class SchoolAdmin(TenantScopedAdminMixin):
     )
 
     @admin.display(description="Status", ordering="status")
+    def save_model(self, request, obj, form, change):
+        """Flipping "passes and lock" here does what the school screen's switch
+        does: off unlocks the school now, on locks it if it has a pass to pick."""
+        super().save_model(request, obj, form, change)
+        if change and "passes_on" in form.changed_data:
+            from apps.founding.golive import set_passes
+
+            set_passes(obj, obj.passes_on)
+
     def status_badge(self, obj):
         return format_html(
             '<span style="background:{}1a;color:{};padding:2px 8px;'

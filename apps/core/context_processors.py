@@ -58,6 +58,22 @@ def _plan_picker(context, role, user):
     }
 
 
+def _free_until(role, user):
+    """The last free day an owner from before passes sees, or None."""
+    if role != Role.SCHOOL_OWNER or getattr(user, "school", None) is None:
+        return None
+    from django.utils import timezone
+
+    from apps.founding.golive import free_until
+    from apps.founding.models import PioneerSettings
+
+    settings = PioneerSettings.load()
+    day = free_until(user.school, settings)
+    if day is None or day < timezone.localdate():
+        return None
+    return {"day": day, "discount": settings.founding_discount_percent}
+
+
 def tenancy(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
@@ -103,6 +119,7 @@ def tenancy(request):
         ),
         # The plan picker (week, month, term, three terms) for that owner.
         "plan_picker": _plan_picker(context, role, user),
+        "free_until": _free_until(role, user),
         "current_school": getattr(user, "school", None),
         "current_branch": getattr(user, "branch", None),
         "current_role_label": Role(role).label if role in Role.values else "",

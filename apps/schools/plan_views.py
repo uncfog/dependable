@@ -317,7 +317,7 @@ class PlatformPricesView(RoleDashboardMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         context.setdefault("rows", self._forms())
         context["history"] = PlanPriceChange.objects.select_related("changed_by")[:20]
-        context["page_title"] = "Edit prices"
+        context["page_title"] = "Older plan prices"
         return context
 
     def post(self, request, *args, **kwargs):

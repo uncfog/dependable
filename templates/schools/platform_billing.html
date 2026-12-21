@@ -19,7 +19,6 @@ while one is open; confirming them still calls apps.schools.billing.confirm_orde
   {# The founding tiers and passes (apps/founding) are edited in the admin: the tier rows, and the founding discount and term dates in Pioneer settings. #}
   <a href="{% url 'admin:app_list' app_label='founding' %}" class="btn btn-primary text-sm">Tiers &amp; passes</a>
   <a href="{% url 'pricing' %}" target="_blank" rel="noopener" class="btn btn-secondary text-sm">Pricing page</a>
-  <a href="{% url 'core:platform_prices' %}" class="btn btn-secondary text-sm">Plan prices</a>
   <a href="{% url 'core:landing' %}?preview=1" target="_blank" rel="noopener" class="btn btn-secondary text-sm">
     Landing page
   </a>
@@ -146,7 +145,7 @@ while one is open; confirming them still calls apps.schools.billing.confirm_orde
               <td class="px-5 py-3 text-ink-700">{% if go_live.tier %}{{ go_live.tier }}{% else %}&ndash;{% endif %}</td>
               <td class="px-5 py-3 text-ink-700">{% if go_live.pass_kind %}{{ go_live.get_pass_kind_display }} &middot; <span class="tabular-nums">{{ go_live.due|naira }}</span>{% else %}&ndash;{% endif %}</td>
               <td class="px-5 py-3 tabular-nums text-ink-700">{{ go_live.school.paid_until|date:"j M Y"|default:"&ndash;" }}</td>
-              <td class="px-5 py-3"><span class="status-pill {% if go_live.status == 'live' %}status-paid{% elif go_live.status == 'setup' or go_live.status == 'waiting' %}status-pending{% else %}status-partial{% endif %}">{{ go_live.get_status_display }}</span></td>
+              <td class="px-5 py-3"><span class="status-pill {% if go_live.status == 'live' %}status-paid{% elif go_live.status == 'setup' or go_live.status == 'waiting' %}status-pending{% else %}status-partial{% endif %}">{{ go_live.get_status_display }}</span>{% if not go_live.school.passes_on %} <span class="chip">Free on purpose</span>{% elif go_live.joined_before_passes %} <span class="chip">From before passes</span>{% endif %}</td>
             </tr>
           {% empty %}
             <tr><td colspan="5" class="px-5 py-6 text-ink-500">No school has started going live yet.</td></tr>
@@ -159,7 +158,7 @@ while one is open; confirming them still calls apps.schools.billing.confirm_orde
   {% if founding.older_schools %}
     <section class="card overflow-hidden" aria-labelledby="older-heading">
       <h2 id="older-heading" class="card-heading px-5 pt-5">Schools from before passes</h2>
-      <p class="px-5 pt-1 text-sm text-ink-600">No pass, no lock: these use the app on their old plan.</p>
+      <p class="px-5 pt-1 text-sm text-ink-600">{% if founding.older_free_until %}Free until {{ founding.older_free_until|date:"j M Y" }}, then each picks a pass at the founding price. Change the date in <a class="font-bold underline" href="{% url 'admin:founding_pioneersettings_changelist' %}">Pioneer settings</a>; keep one free from its school page.{% else %}No free-until date set in <a class="font-bold underline" href="{% url 'admin:founding_pioneersettings_changelist' %}">Pioneer settings</a>: these stay on their old plan.{% endif %}</p>
       <div class="mt-2 overflow-x-auto">
         <table class="w-full text-sm">
           <thead class="table-head">
@@ -167,6 +166,7 @@ while one is open; confirming them still calls apps.schools.billing.confirm_orde
               <th scope="col" class="px-5 py-3">School</th>
               <th scope="col" class="px-5 py-3">Plan</th>
               <th scope="col" class="px-5 py-3">Status</th>
+              <th scope="col" class="px-5 py-3">Passes</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100">
@@ -175,6 +175,7 @@ while one is open; confirming them still calls apps.schools.billing.confirm_orde
                 <td class="px-5 py-3"><a href="{% url 'core:platform_school' school.pk %}" class="font-bold text-ink-900 hover:underline">{{ school.name }}</a></td>
                 <td class="px-5 py-3 text-ink-700">{{ school.get_plan_display }}</td>
                 <td class="px-5 py-3"><span class="status-pill {% if school.status == 'active' %}status-paid{% elif school.status == 'trialing' %}status-pending{% else %}status-partial{% endif %}">{{ school.get_status_display }}</span></td>
+                <td class="px-5 py-3 text-ink-700">{% if not school.passes_on %}Free on purpose{% elif founding.older_free_until %}From {{ founding.older_free_until|date:"j M" }}{% else %}Old plan{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>

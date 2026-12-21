@@ -109,6 +109,13 @@ class School(TimeStampedModel):
     #: terms). Past it the school is locked again until it renews
     #: (``apps.founding.golive.lapse``). Blank: no end, as for every older school.
     paid_until = models.DateTimeField("paid until", null=True, blank=True)
+    #: On for every school: it pays for a pass, and is locked without one. Off
+    #: keeps a school free on purpose (a pilot, a partner) until it is turned
+    #: back on, from the platform's school screen or the admin.
+    passes_on = models.BooleanField(
+        "passes and lock", default=True,
+        help_text="Off: this school is free on purpose, never locked and never asked to pay.",
+    )
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=32, blank=True)
     #: Where the school is, as the owner wrote it ("Warri, Delta State"). Printed

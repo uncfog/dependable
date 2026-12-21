@@ -13,7 +13,7 @@ uncertain, and then the admin's "Confirm go-live" or a Telegram tap does it.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -95,7 +95,8 @@ def price(go_live: GoLive, now=None) -> GoLive:
     found = imported_fees(go_live.school)
     go_live.students = found.students
     go_live.fees_per_term = found.fees_per_term
-    if found.students and found.fees_per_term:
+    if (found.students and found.fees_per_term) or go_live.joined_before_passes:
+        # A school from before passes may never have imported: the first tier.
         tier = tier_for(found.fees_per_term, current_tiers())
         go_live.tier, go_live.term_price = tier.number, tier.term_price
         if go_live.priced_at is None:
@@ -132,7 +133,8 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
             alert.save(update_fields=["go_live"])
         settings = PioneerSettings.load()
         # A renewal already holds its place.
-        if not renewing and places_left(settings) <= 0:
+        # So does a school that was here before passes.
+        if not renewing and not go_live.joined_before_passes and places_left(settings) <= 0:
             go_live.status = GoLiveStatus.NO_PLACE
             go_live.add_note(f"{note} No Founding School Cohort place left: refund due in full.")
             go_live.save()
@@ -205,6 +207,8 @@ def lapse(school, now=None) -> bool:
     from apps.schools.models import School, SchoolStatus
 
     now = now or timezone.now()
+    if not school.passes_on:
+        return False  # free on purpose
     if school.status != SchoolStatus.ACTIVE or school.paid_until is None or now <= school.paid_until:
         return False
     with transaction.atomic():
@@ -217,6 +221,93 @@ def lapse(school, now=None) -> bool:
             )
     school.status = SchoolStatus.SETUP
     return True
+
+
+#: The statuses a school from before passes can be in and still be moved.
+_OLDER_STATUSES = ("active", "trialing")
+
+
+def older_free_until():
+    """``PioneerSettings.older_schools_free_until``, cached: the middleware asks
+    on every request. Saving the settings clears it."""
+    from django.core.cache import cache
+
+    from .models import OLDER_FREE_UNTIL_KEY
+
+    found = cache.get(OLDER_FREE_UNTIL_KEY)
+    if found is None:
+        day = PioneerSettings.load().older_schools_free_until
+        found = day.isoformat() if day else ""
+        cache.set(OLDER_FREE_UNTIL_KEY, found, 300)
+    return date.fromisoformat(found) if found else None
+
+
+def free_until(school, settings=None):
+    """The last free day of a school from before passes, or None.
+
+    None when it has passes off (free on purpose), already has a go-live, or
+    the platform left the date blank (older schools stay on their old plan).
+    """
+    if not school.passes_on or school.status not in _OLDER_STATUSES:
+        return None
+    if GoLive.objects.filter(school_id=school.pk).exists():
+        return None
+    return (settings or PioneerSettings.load()).older_schools_free_until
+
+
+def move_onto_passes(school, now=None, *, now_please: bool = False) -> bool:
+    """A school from before passes, past its free time: it picks a pass now.
+
+    Gets a go-live of its own (it needs no founding place, and gets the founding
+    price) and goes into setup, so it is locked like a new school until it pays.
+    Called on the school's next request, like :func:`lapse`. ``now_please``
+    skips the free time: the platform owner's "Start passes now".
+    """
+    from apps.schools.models import School, SchoolStatus
+
+    now = now or timezone.now()
+    if not now_please:
+        # The cheap check first: most requests stop here, with no query.
+        last_free_day = older_free_until()
+        if last_free_day is None or timezone.localdate(now) <= last_free_day:
+            return False
+        if free_until(school) is None:
+            return False
+    if now_please and (not school.passes_on or school.status not in _OLDER_STATUSES):
+        return False
+    if not now_please and school.paid_until is not None and now <= school.paid_until:
+        return False  # an older plan still paid for runs to its end
+    with transaction.atomic():
+        go_live, made = GoLive.objects.get_or_create(
+            school=school,
+            defaults={"joined_before_passes": True, "first_import_at": now},
+        )
+        if not made:
+            return False
+        go_live.add_note("Was on SchoolCord before passes: free time over, picks a pass now.", now)
+        go_live.save(update_fields=["admin_note"])
+        School.all_objects.filter(pk=school.pk).update(status=SchoolStatus.SETUP, paid_until=None)
+    school.status, school.paid_until = SchoolStatus.SETUP, None
+    return True
+
+
+def set_passes(school, on: bool, now=None) -> None:
+    """The platform's switch. Off: free on purpose, unlocked now. On: back to
+    paying, locked now if it was waiting to pick a pass."""
+    from apps.schools.models import School, SchoolStatus
+
+    now = now or timezone.now()
+    with transaction.atomic():
+        status = school.status
+        go_live = GoLive.objects.filter(school_id=school.pk).first()
+        if not on and status == SchoolStatus.SETUP:
+            status = SchoolStatus.ACTIVE
+        elif on and status == SchoolStatus.ACTIVE and go_live is not None and go_live.status in CAN_PICK:
+            status = SchoolStatus.SETUP
+        School.all_objects.filter(pk=school.pk).update(passes_on=on, status=status)
+        school.passes_on, school.status = on, status
+    if on:
+        lapse(school, now)  # a pass that ended while it was off
 
 
 def undo_live(go_live_id: int, note: str) -> GoLive:

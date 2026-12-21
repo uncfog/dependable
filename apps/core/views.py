@@ -118,7 +118,26 @@ class LandingView(TemplateView):
         context["structured_data"] = structured_data(self.request)
         context["hero_image"] = self.HERO_IMAGE
         context["public_preview"] = self.request.user.is_authenticated
+        context["lowest_pass"] = lowest_pass()
         return context
+
+
+def lowest_pass() -> dict | None:
+    """The cheapest way in, for the front page: tier 1's week pass, founding price."""
+    from apps.founding.models import PioneerSettings
+    from apps.founding.passes import price_of
+    from apps.founding.quote import current_tiers
+
+    tiers = [tier for tier in current_tiers() if tier.term_price]
+    if not tiers:
+        return None
+    term_price = min(tier.term_price for tier in tiers)
+    discount = PioneerSettings.load().founding_discount_percent
+    return {
+        "week": price_of("week", term_price, discount),
+        "term": price_of("term", term_price, discount),
+        "discount": discount,
+    }
 
 
 class PrivacyView(TemplateView):
@@ -734,7 +753,22 @@ def platform_school_context(school) -> dict:
         # A pointer rather than a copy: the collections figures for this school
         # are a report, and the report already knows how to scope itself to one.
         "report_url": f"{reverse('reports:index')}?school={school.pk}",
+        "passes": _passes_card(school),
         "page_title": school.name,
+    }
+
+
+def _passes_card(school) -> dict:
+    """Whether this school pays for passes, and where it is with them."""
+    from apps.founding.golive import free_until
+    from apps.founding.models import GoLive, PioneerSettings
+
+    go_live = GoLive.objects.filter(school_id=school.pk).first()
+    return {
+        "go_live": go_live,
+        "free_until": free_until(school),
+        "older": go_live is None or go_live.joined_before_passes,
+        "default_free_until": PioneerSettings.load().older_schools_free_until,
     }
 
 
@@ -845,6 +879,36 @@ class SchoolBankVerifyView(CapabilityRequiredMixin, View):
             f"{school.name}'s account is verified. Parents can now find it, pay it, "
             "and use its pay codes. The school has been told.",
         )
+        return back
+
+
+class SchoolPassesView(CapabilityRequiredMixin, View):
+    """The platform owner's switch for one school's passes and lock.
+
+    ``passes=off`` keeps a school free on purpose (a pilot, a partner) and
+    unlocks it now; ``passes=on`` puts it back. ``start=now`` ends a school's
+    free time today, to see what an older school sees when it has to pay.
+    """
+
+    capability = Capability.MANAGE_SCHOOL_MODULES
+
+    def post(self, request, pk, *args, **kwargs):
+        from apps.founding import golive
+
+        school = get_object_or_404(School.objects, pk=pk)
+        back = HttpResponseRedirect(reverse("core:platform_school", args=[school.pk]) + "#passes")
+        if request.POST.get("start") == "now":
+            if golive.move_onto_passes(school, now_please=True):
+                messages.success(request, f"{school.name} picks a pass now. Its owner sees the pass screen.")
+            else:
+                messages.error(request, f"{school.name} already has passes, or has them off.")
+            return back
+        on = request.POST.get("passes") == "on"
+        golive.set_passes(school, on)
+        if on:
+            messages.success(request, f"Passes are on for {school.name}.")
+        else:
+            messages.success(request, f"{school.name} is free on purpose. Nothing is locked.")
         return back
 
 

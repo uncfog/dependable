@@ -715,6 +715,17 @@ pass). Past it, `TenantMiddleware` calls `golive.lapse`: the school is back in
 setup and its `GoLive` is *lapsed*, which keeps its founding place, and it
 renews through the same picker. Schools with no `paid_until` never lapse.
 
+Passes apply to every school. A school that was on SchoolCord before passes
+(active or trialing, no `GoLive`) is free until `PioneerSettings.older_schools_free_until`
+(set to 11 January 2027 on the live database; blank leaves such schools on their
+old plan). On its first request after that day, `golive.move_onto_passes` gives
+it a `GoLive` with `joined_before_passes` and puts it in setup, so it picks a pass
+like a new school: founding price, and no founding place needed. `School.passes_on`
+is the per-school switch (platform school screen, "Passes and lock", or the
+admin): off keeps a school free on purpose, unlocked and never lapsed;
+`golive.set_passes` flips it. "Start passes now" ends one school's free time
+today, to try what an older school sees.
+
 Prices and tier edges are **Pricing tiers** rows; places, quote
 validity, price hold and cap, bank details, WhatsApp number and Telegram chat
 are the one **Pioneer settings** row. Both are edited in the admin, so a change

@@ -169,6 +169,10 @@ class PricingTier(models.Model):
         return f"Tier {self.number}: {self.label}"
 
 
+#: Cache key for ``older_schools_free_until``, read on every signed-in request.
+OLDER_FREE_UNTIL_KEY = "founding:older-free-until"
+
+
 class PioneerSettings(models.Model):
     """The one row of settings for Join the Founding School Cohort. Edit in the admin.
 
@@ -218,6 +222,13 @@ class PioneerSettings(models.Model):
     )
     second_term_ends_on = models.DateField("second term ends on", default=datetime.date(2027, 4, 16))
     third_term_ends_on = models.DateField("third term ends on", default=datetime.date(2027, 7, 30))
+    #: Schools that were on SchoolCord before passes: free to here, then they
+    #: pick a pass like everyone else. Blank: they stay on their old plan.
+    older_schools_free_until = models.DateField(
+        "schools from before passes are free until", null=True, blank=True,
+        help_text="After this date, schools that joined before passes are asked to pick one. "
+        "Blank: they stay free. Turn passes off on a school to keep it free on purpose.",
+    )
     telegram_chat_id = models.CharField(
         "Telegram chat id", max_length=40, blank=True,
         help_text="Where new applications are announced. Blank uses the TELEGRAM_CHAT_ID environment variable.",
@@ -232,8 +243,11 @@ class PioneerSettings(models.Model):
         return "Pioneer settings"
 
     def save(self, *args, **kwargs):
+        from django.core.cache import cache
+
         self.pk = 1
         super().save(*args, **kwargs)
+        cache.delete(OLDER_FREE_UNTIL_KEY)
 
     @property
     def price_lock_words(self) -> str:
@@ -324,6 +338,9 @@ class GoLive(models.Model):
     #: Set when the school first goes live: the end of its third term. Passes
     #: bought before then get the founding discount.
     founding_until = models.DateTimeField("founding price until", null=True, blank=True)
+    #: Made for a school that was on SchoolCord before passes. It needs no
+    #: founding place: it was here first.
+    joined_before_passes = models.BooleanField(default=False)
     #: The full price of the picked pass, before any founding discount.
     full_price = models.PositiveIntegerField("full price (₦)", null=True, blank=True)
 

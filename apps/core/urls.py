@@ -52,6 +52,11 @@ urlpatterns = [
         views.SchoolBankVerifyView.as_view(),
         name="school_bank_verify",
     ),
+    path(
+        "platform/schools/<int:pk>/passes/",
+        views.SchoolPassesView.as_view(),
+        name="school_passes",
+    ),
     path("school/bank/resolve/", views.BankResolveView.as_view(), name="bank_resolve"),
     path(
         "platform/schools/<int:pk>/profile/",

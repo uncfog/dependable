@@ -17,7 +17,10 @@ def places_taken() -> int:
     return (
         PioneerApplication.objects.filter(status__in=HOLDS_A_PLACE).count()
         # A lapsed pass keeps its place: the school renews, it doesn't rejoin.
-        + GoLive.objects.filter(status__in=(GoLiveStatus.LIVE, GoLiveStatus.LAPSED)).count()
+        # Schools from before passes were here first and take none.
+        + GoLive.objects.filter(
+            status__in=(GoLiveStatus.LIVE, GoLiveStatus.LAPSED), joined_before_passes=False,
+        ).count()
     )
 
 

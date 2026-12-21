@@ -137,6 +137,47 @@ flipping one: how many campuses, who can sign in, whether the terms are set.
     </div>
   </section>
 
+  {# ===== Passes: on for every school, off keeps one free on purpose ====== #}
+  <section id="passes" class="card card-pad" aria-labelledby="passes-heading">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <h2 id="passes-heading" class="card-heading">Passes and lock</h2>
+        {% if not school.passes_on %}
+          <p class="text-sm font-semibold text-ink-900">Off: free on purpose.</p>
+          <p class="mt-1 text-sm text-ink-600">Never locked, never asked to pay. Turn on when it should pay.</p>
+        {% elif passes.go_live %}
+          <p class="text-sm font-semibold text-ink-900">On &middot; {{ passes.go_live.get_status_display }}{% if passes.go_live.pass_kind %} &middot; {{ passes.go_live.get_pass_kind_display }}{% endif %}</p>
+          <p class="mt-1 text-sm text-ink-600">{% if school.paid_until %}Paid to {{ school.paid_until|date:"j M Y" }}.{% elif school.status == "setup" %}Locked until it pays for a pass.{% else %}No end date.{% endif %}{% if passes.go_live.joined_before_passes %} Joined before passes: founding price, no place needed.{% endif %}</p>
+        {% elif passes.free_until %}
+          <p class="text-sm font-semibold text-ink-900">On &middot; free until {{ passes.free_until|date:"j M Y" }}</p>
+          <p class="mt-1 text-sm text-ink-600">Joined before passes. After that date it picks a pass, at the founding price.</p>
+        {% else %}
+          <p class="text-sm font-semibold text-ink-900">On &middot; on its old plan</p>
+          <p class="mt-1 text-sm text-ink-600">No free-until date is set for schools from before passes.</p>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        {% if school.passes_on and not passes.go_live and school.status in "active trialing" %}
+          <form method="post" action="{% url 'core:school_passes' school.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="start" value="now">
+            <button type="submit" class="btn btn-secondary text-sm">Start passes now</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{% url 'core:school_passes' school.pk %}">
+          {% csrf_token %}
+          {% if school.passes_on %}
+            <input type="hidden" name="passes" value="off">
+            <button type="submit" class="btn btn-secondary text-sm">Keep free</button>
+          {% else %}
+            <input type="hidden" name="passes" value="on">
+            <button type="submit" class="btn btn-primary text-sm">Turn passes on</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </section>
+
   {# ===== The figures =================================================== #}
   <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="card p-5">

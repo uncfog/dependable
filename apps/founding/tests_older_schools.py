@@ -1,0 +1,204 @@
+"""Passes for every school: schools from before passes, and the switch.
+
+What must hold: a school that was on SchoolCord before passes is free until the
+date in Pioneer settings, then picks a pass on its next visit like a new school
+(founding price, no founding place needed); a blank date leaves it on its old
+plan; the platform owner can turn passes off for one school (free on purpose,
+unlocked now) and on again, and can end a school's free time now to see what it
+sees.
+"""
+
+from __future__ import annotations
+
+import datetime
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core.roles import Role
+from apps.schools.models import School, SchoolStatus
+
+from . import golive
+from .models import GoLive, GoLiveStatus
+from .places import places_taken
+from .tests_golive import open_setup, setup_school
+
+User = get_user_model()
+
+YESTERDAY = lambda: timezone.localdate() - timedelta(days=1)  # noqa: E731
+NEXT_WEEK = lambda: timezone.localdate() + timedelta(days=7)  # noqa: E731
+
+
+class ForgetTheDate:
+    """The free-until date is cached; a rolled-back test must not leave it behind."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+
+        from .models import OLDER_FREE_UNTIL_KEY
+
+        cache.delete(OLDER_FREE_UNTIL_KEY)
+        self.addCleanup(cache.delete, OLDER_FREE_UNTIL_KEY)
+
+
+def older_school(name="Mum's Academy", status=SchoolStatus.ACTIVE):
+    """A school from before passes: active, no go-live, no end date."""
+    school = School.all_objects.create(name=name, status=status)
+    owner = User.objects.create_user(
+        f"older{school.pk}", password="pw-long-enough-123", role=Role.SCHOOL_OWNER, school=school,
+    )
+    return school, owner
+
+
+class FreeTimeTests(ForgetTheDate, TestCase):
+    def test_free_until_the_date_with_a_banner(self):
+        open_setup(older_schools_free_until=NEXT_WEEK())
+        school, owner = older_school()
+        self.client.force_login(owner)
+        page = self.client.get(reverse("students:student_list"))
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)
+        self.assertContains(page, "Free until")
+        self.assertContains(page, "40% off")
+        self.assertFalse(GoLive.objects.filter(school=school).exists())
+
+    def test_after_the_date_it_picks_a_pass(self):
+        open_setup(older_schools_free_until=YESTERDAY())
+        for status in (SchoolStatus.ACTIVE, SchoolStatus.TRIALING):
+            school, owner = older_school(name=f"Older {status}", status=status)
+            self.client.force_login(owner)
+            page = self.client.get(reverse("students:student_list"))
+            school.refresh_from_db()
+            self.assertEqual(school.status, SchoolStatus.SETUP)
+            go_live = GoLive.objects.get(school=school)
+            self.assertTrue(go_live.joined_before_passes)
+            self.assertEqual(go_live.status, GoLiveStatus.SETUP)
+            self.assertContains(page, "Free time ended")
+            self.assertContains(page, 'id="plan-picker"')
+            # Never imported: priced at the first tier, founding price.
+            go_live.refresh_from_db()
+            self.assertEqual(go_live.tier, 1)
+
+    def test_a_blank_date_leaves_older_schools_alone(self):
+        open_setup(older_schools_free_until=None)
+        school, owner = older_school()
+        self.client.force_login(owner)
+        page = self.client.get(reverse("students:student_list"))
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)
+        self.assertNotContains(page, "Free until")
+
+    def test_free_on_purpose_is_never_moved(self):
+        open_setup(older_schools_free_until=YESTERDAY())
+        school, owner = older_school()
+        School.all_objects.filter(pk=school.pk).update(passes_on=False)
+        self.client.force_login(owner)
+        page = self.client.get(reverse("students:student_list"))
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)
+        self.assertFalse(GoLive.objects.filter(school=school).exists())
+        self.assertNotContains(page, "Free until")
+
+    def test_an_older_school_needs_no_founding_place(self):
+        open_setup(older_schools_free_until=YESTERDAY(), total_places=0)
+        school, _ = older_school()
+        self.assertTrue(golive.move_onto_passes(school))
+        go_live = GoLive.objects.get(school=school)
+        golive.price(go_live)
+        golive.choose_pass(go_live, "term")
+        go_live = golive.make_live(go_live.pk, "test")
+        self.assertEqual(go_live.status, GoLiveStatus.LIVE)
+        self.assertEqual(places_taken(), 0)
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)
+        self.assertIsNotNone(school.paid_until)
+
+
+class SwitchTests(ForgetTheDate, TestCase):
+    def setUp(self):
+        super().setUp()
+        open_setup(older_schools_free_until=NEXT_WEEK())
+        self.platform = User.objects.create_user(
+            "platform-passes", password="pw-long-enough-123", role=Role.PLATFORM_OWNER,
+        )
+        self.client.force_login(self.platform)
+
+    def post(self, school, **data):
+        return self.client.post(reverse("core:school_passes", args=[school.pk]), data)
+
+    def test_the_school_screen_shows_the_switch(self):
+        school, _ = older_school()
+        page = self.client.get(reverse("core:platform_school", args=[school.pk]))
+        self.assertContains(page, "Passes and lock")
+        self.assertContains(page, "free until")
+        self.assertContains(page, "Start passes now")
+        self.assertContains(page, "Keep free")
+
+    def test_start_passes_now_locks_an_older_school_today(self):
+        school, owner = older_school()
+        self.post(school, start="now")
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.SETUP)
+        self.assertTrue(GoLive.objects.get(school=school).joined_before_passes)
+
+    def test_keep_free_unlocks_now_and_turning_on_locks_again(self):
+        school, _ = older_school()
+        self.post(school, start="now")
+        self.post(school, passes="off")
+        school.refresh_from_db()
+        self.assertEqual((school.passes_on, school.status), (False, SchoolStatus.ACTIVE))
+        self.post(school, passes="on")
+        school.refresh_from_db()
+        self.assertEqual((school.passes_on, school.status), (True, SchoolStatus.SETUP))
+
+    def test_a_new_school_in_setup_can_be_kept_free(self):
+        school, _, _ = setup_school()
+        self.post(school, passes="off")
+        school.refresh_from_db()
+        self.assertEqual(school.status, SchoolStatus.ACTIVE)
+
+    def test_a_pass_that_ends_while_free_is_not_lapsed(self):
+        school, _, go_live = setup_school()
+        golive.price(go_live)
+        golive.choose_pass(go_live, "week")
+        golive.make_live(go_live.pk, "test")
+        golive.set_passes(School.all_objects.get(pk=school.pk), False)
+        school.refresh_from_db()
+        later = school.paid_until + timedelta(days=1)
+        self.assertFalse(golive.lapse(school, later))
+
+    def test_only_the_platform_owner_flips_it(self):
+        school, owner = older_school()
+        self.client.force_login(owner)
+        self.assertEqual(self.post(school, passes="off").status_code, 403)
+        school.refresh_from_db()
+        self.assertTrue(school.passes_on)
+
+    def test_billing_lists_older_schools_with_their_date(self):
+        school, _ = older_school()
+        kept, _ = older_school(name="Partner School")
+        School.all_objects.filter(pk=kept.pk).update(passes_on=False)
+        page = self.client.get(reverse("core:platform_billing"))
+        self.assertContains(page, "Free on purpose")
+        self.assertContains(page, f"From {NEXT_WEEK():%-d %b}")
+
+
+class LandingPriceTests(TestCase):
+    def test_the_front_page_shows_the_lowest_pass(self):
+        open_setup()
+        page = self.client.get(reverse("core:landing"))
+        self.assertContains(page, "a week")
+        self.assertContains(page, reverse("pricing"))
+        self.assertNotContains(page, "Starter")
+
+
+class MigrationDateTests(TestCase):
+    def test_the_notice_date(self):
+        from importlib import import_module
+
+        migration = import_module("apps.founding.migrations.0016_passes_for_every_school")
+        self.assertEqual(migration.FIRST_DAY_TO_PAY, datetime.date(2027, 1, 11))

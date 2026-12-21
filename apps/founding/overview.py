@@ -81,6 +81,7 @@ def context(now=None) -> dict:
             "live_count": sum(1 for g in go_lives if g.status == GoLiveStatus.LIVE),
             "setup_count": sum(1 for g in go_lives if g.status in (GoLiveStatus.SETUP, GoLiveStatus.LAPSED)),
             # Schools from before passes: no go-live, so nothing locks them.
+            "older_free_until": settings.older_schools_free_until,
             "older_schools": list(School.all_objects.filter(go_live__isnull=True).order_by("name")),
         },
     }

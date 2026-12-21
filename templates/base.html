@@ -213,8 +213,14 @@
       {% if current_school.status == "setup" and request.resolver_match.view_name != "founding:go_live" %}
         {# Start setup: not live yet. A cue; the owner gets the button. #}
         <div class="note-banner mx-auto mb-5 max-w-3xl" role="status">
-          <p class="flex items-center gap-2 text-sm font-semibold">{% include "partials/_lock_glyph.html" with cls="size-4" %}{% if plan_picker.go_live.status == "lapsed" %}Pass ended{% else %}Not live yet{% endif %}</p>
-          {% if go_live_href %}<a class="btn btn-primary text-sm" href="{{ go_live_href }}" data-tour="go-live">{% if plan_picker.go_live.status == "lapsed" %}Renew{% else %}Go live{% endif %}</a>{% endif %}
+          <p class="flex items-center gap-2 text-sm font-semibold">{% include "partials/_lock_glyph.html" with cls="size-4" %}{% if plan_picker.go_live.status == "lapsed" %}Pass ended{% elif plan_picker.go_live.joined_before_passes %}Free time ended{% else %}Not live yet{% endif %}</p>
+          {% if go_live_href %}<a class="btn btn-primary text-sm" href="{{ go_live_href }}" data-tour="go-live">{% if plan_picker.go_live.status == "lapsed" %}Renew{% elif plan_picker.go_live.joined_before_passes %}Pick a pass{% else %}Go live{% endif %}</a>{% endif %}
+        </div>
+      {% elif free_until %}
+        {# A school from before passes: free to a date, then it picks one. #}
+        <div class="note-banner mx-auto mb-5 max-w-3xl" role="status">
+          <p class="text-sm font-semibold">Free until {{ free_until.day|date:"j M" }} &middot; then pick a pass{% if free_until.discount %}, {{ free_until.discount }}% off{% endif %}</p>
+          <a class="btn btn-secondary text-sm" href="{% url 'pricing' %}">See passes</a>
         </div>
       {% endif %}
       {% block content %}{% endblock %}
