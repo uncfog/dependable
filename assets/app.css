@@ -5862,6 +5862,23 @@ a.sc-row, button.sc-row { cursor: pointer; }
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-on-navy-copy);
 }
 .front-legal { text-align: center; font-size: 13px; line-height: 1.5; color: var(--c-on-navy-muted); }
+/* Schools, below the rule: label, then the price as the one big figure. */
+.front-schools { display: flex; flex-direction: column; gap: 12px; }
+.front-schools .front-eyebrow { text-align: center; }
+.front-price { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.front-price-from { font-size: 14px; color: var(--c-on-navy-copy); }
+.front-price-figure { display: flex; align-items: baseline; gap: 4px; color: var(--c-on-navy); }
+.front-price-figure .numeric { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.front-price-figure small { font-size: 15px; font-weight: 600; color: var(--c-on-navy-copy); }
+.front-price-tags {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px;
+  margin-top: 6px; font-size: 14px;
+}
+.front-price-tags a { color: var(--c-on-navy); font-weight: 600; text-decoration: underline; padding: 6px 2px; }
+.front-chip {
+  padding: 3px 10px; border-radius: 999px; background: var(--c-green-light); color: var(--c-navy);
+  font-size: 12.5px; font-weight: 700;
+}
 .front-legal a { color: var(--c-on-navy); }
 .front-foot { margin-top: 4px; }
 /* Older names the parent pages still use for the line under a button. */

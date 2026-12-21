@@ -51,15 +51,28 @@ never without script (then the page simply opens). It shows the logo and name fo
     <h1 class="front-hero">The school office, <em>made easy</em></h1>
     <p class="front-sub">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
   </div>
+  {% comment %}
+  Read in this order: the headline, the line under it, then one solid button
+  for parents. Below the rule, schools: a small label, the price as the one big
+  figure, the founding discount as a chip, the Join button, then Log in and the
+  small print, each a step quieter than the last.
+  {% endcomment %}
   <div class="front-stack">
     <a class="sc-pill front-pay" href="{% url 'parents:find_school' %}">Pay school fees</a>
-    <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
-    {% if lowest_pass %}
-      <p class="front-login front-price">Small schools from <span class="numeric">{{ lowest_pass.week|naira }}</span> a week{% if lowest_pass.discount %} &middot; {{ lowest_pass.discount }}% off for founding schools{% endif %} &middot; <a href="{% url 'pricing' %}">See prices</a></p>
-    {% endif %}
-    <div class="front-rule"></div>
-    {% founding_button "sc-pill front-pioneers" "front-places" %}
     <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+    <div class="front-rule"></div>
+    <section class="front-schools" aria-labelledby="front-schools">
+      <h2 id="front-schools" class="front-eyebrow">For schools</h2>
+      {% if lowest_pass %}
+        <div class="front-price">
+          <p class="front-price-from">Small schools from</p>
+          <p class="front-price-figure"><span class="numeric">{{ lowest_pass.week|naira }}</span><small>/week</small></p>
+          <p class="front-price-tags">{% if lowest_pass.discount %}<span class="front-chip">{{ lowest_pass.discount }}% off for founding schools</span>{% endif %}<a href="{% url 'pricing' %}">See prices</a></p>
+        </div>
+      {% endif %}
+      {% founding_button "sc-pill front-pioneers" "front-places" %}
+      <p class="front-login">Run a school on {{ product_name }}? <a href="{% url 'login' %}">Log in</a></p>
+    </section>
     <p class="front-legal front-foot">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
   </div>
 {% endblock %}
