@@ -28,11 +28,10 @@ class TierForTests(SimpleTestCase):
             with self.subTest(fees=fees):
                 self.assertEqual(tier_for(fees, TIERS).number, number)
 
-    def test_prices_and_slot_fees(self):
-        expected = {1: (45_000, 10_000), 2: (60_000, 20_000), 3: (120_000, 40_000),
-                    4: (250_000, 75_000), 5: (500_000, 150_000)}
+    def test_prices(self):
+        expected = {1: 45_000, 2: 60_000, 3: 120_000, 4: 250_000, 5: 500_000}
         for tier in TIERS:
-            self.assertEqual((tier.term_price, tier.slot_fee), expected[tier.number])
+            self.assertEqual(tier.term_price, expected[tier.number])
 
     def test_order_of_rows_does_not_matter(self):
         self.assertEqual(tier_for(50_000_000, list(reversed(TIERS))).number, 3)
@@ -49,19 +48,17 @@ class TierForTests(SimpleTestCase):
 
     def test_quote_with_given_tiers(self):
         q = quote(200, 50_000, TIERS)
-        self.assertEqual((q.fees_per_term, q.tier.number, q.price, q.slot_fee, q.first_term_balance),
-                         (10_000_000, 2, 60_000, 20_000, 40_000))
+        self.assertEqual((q.fees_per_term, q.tier.number, q.price), (10_000_000, 2, 60_000))
 
 
 class TierConfigTests(TestCase):
     def test_seeded_rows_match_the_table(self):
-        rows = [(t.number, t.label, t.fees_from, t.term_price, t.slot_fee) for t in PricingTier.objects.all()]
+        rows = [(t.number, t.label, t.fees_from, t.term_price) for t in PricingTier.objects.all()]
         self.assertEqual(rows, list(config.DEFAULT_TIERS))
 
     def test_changing_a_price_in_the_admin_rows_changes_the_next_quote(self):
-        PricingTier.objects.filter(number=2).update(term_price=65_000, slot_fee=25_000)
-        q = quote(200, 50_000)
-        self.assertEqual((q.price, q.slot_fee), (65_000, 25_000))
+        PricingTier.objects.filter(number=2).update(term_price=65_000)
+        self.assertEqual(quote(200, 50_000).price, 65_000)
 
     def test_settings_defaults(self):
         s = PioneerSettings.load()
@@ -120,7 +117,7 @@ class QuoteExpiryTests(TestCase):
     def test_apply_quote_stores_fees_per_term(self):
         app = make_application(students=350, fee=85_000)
         self.assertEqual(app.expected_fees_collected_per_term, 29_750_000)
-        self.assertEqual((app.tier, app.term_price, app.slot_fee), (2, 60_000, 20_000))
+        self.assertEqual((app.tier, app.term_price, app.slot_fee), (2, 60_000, None))
 
     def test_full_means_waiting(self):
         s = PioneerSettings.load()

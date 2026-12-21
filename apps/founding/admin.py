@@ -158,8 +158,8 @@ class PioneerApplicationAdmin(admin.ModelAdmin):
 class PricingTierAdmin(admin.ModelAdmin):
     """The price table. Changes apply to the next quote; quotes already given keep their price."""
 
-    list_display = ("number", "label", "fees_from", "term_price", "slot_fee")
-    list_editable = ("label", "fees_from", "term_price", "slot_fee")
+    list_display = ("number", "label", "fees_from", "term_price")
+    list_editable = ("label", "fees_from", "term_price")
     ordering = ("fees_from",)
 
 
@@ -309,7 +309,7 @@ class GoLiveAdmin(admin.ModelAdmin):
     list_filter = ("status", "tier", "created_at")
     search_fields = ("school__name",)
     readonly_fields = (
-        "school", "agreed_at", "first_import_at", "students", "fees_per_term", "tier", "term_price", "slot_fee",
+        "school", "agreed_at", "first_import_at", "students", "fees_per_term", "tier", "term_price",
         "pass_kind", "full_price", "amount_due", "founding_until",
         "priced_at", "price_valid_until", "price_hold_terms", "increase_cap_percent",
         "paid_at", "live_at", "refunded_at", "created_at",

@@ -158,7 +158,7 @@ class GoLiveScreenTests(TestCase):
         self.assertContains(page, "Step 3 of 4")
         self.assertContains(page, "1234567890")
         go_live.refresh_from_db()
-        self.assertEqual((go_live.students, go_live.fees_per_term, go_live.slot_fee), (100, 15_000_000, 20_000))
+        self.assertEqual((go_live.students, go_live.fees_per_term, go_live.amount_due), (100, 15_000_000, 36_000))
         self.assertIsNotNone(go_live.price_valid_until)
         self.assertEqual(FoundingEvent.objects.filter(kind=EventKind.GO_LIVE_VIEWED).count(), 1)
         self.client.get(reverse("founding:go_live"))
@@ -216,12 +216,13 @@ class GoLivePaymentTests(TestCase):
         open_setup()
         school, owner, go_live = setup_school(**kwargs)
         golive.price(go_live)
+        golive.choose_pass(go_live, "term")  # tier 2: ₦60,000 a term, ₦36,000 at the founding price
         go_live.refresh_from_db()
         return school, go_live
 
     def test_a_clear_payment_makes_the_school_live(self):
         school, go_live = self.priced(students=100, fee=150_000)
-        a = alert(20_000, "BRIGHT STAR ACADEMY")
+        a = alert(36_000, "BRIGHT STAR ACADEMY")
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(match_alert(a), AlertStatus.MATCHED)
         self.assertTrue(any("is live" in m.subject for m in mail.outbox))
@@ -243,7 +244,7 @@ class GoLivePaymentTests(TestCase):
         school, go_live = self.priced(students=100, fee=150_000)
         PioneerSettings.objects.filter(pk=1).update(total_places=1)
         make_application(status=Status.ONBOARDED)
-        match_alert(alert(20_000, "BRIGHT STAR ACADEMY"))
+        match_alert(alert(36_000, "BRIGHT STAR ACADEMY"))
         go_live.refresh_from_db()
         school.refresh_from_db()
         self.assertEqual(go_live.status, GoLiveStatus.NO_PLACE)
@@ -252,7 +253,7 @@ class GoLivePaymentTests(TestCase):
 
     def test_not_theirs_puts_it_back(self):
         school, go_live = self.priced(students=100, fee=150_000)
-        a = alert(20_000, "BRIGHT STAR ACADEMY")
+        a = alert(36_000, "BRIGHT STAR ACADEMY")
         match_alert(a)
         answer = resolve_go_live_auto(a.pk, go_live.pk, confirm=False)
         self.assertIn("back in setup", answer)
@@ -264,14 +265,14 @@ class GoLivePaymentTests(TestCase):
     def test_a_payment_before_the_price_was_seen_is_not_matched(self):
         open_setup()
         school, owner, go_live = setup_school(students=100, fee=150_000)
-        go_live.slot_fee = 20_000
+        go_live.amount_due = 36_000
         go_live.save()
-        self.assertEqual(match_alert(alert(20_000, "BRIGHT STAR ACADEMY")), AlertStatus.UNMATCHED)
+        self.assertEqual(match_alert(alert(36_000, "BRIGHT STAR ACADEMY")), AlertStatus.UNMATCHED)
 
     def test_paid_late_asks_you(self):
         school, go_live = self.priced(students=100, fee=150_000)
         late = go_live.price_valid_until + timedelta(days=1)
-        self.assertEqual(match_alert(alert(20_000, "BRIGHT STAR ACADEMY", when=late)), AlertStatus.NEAR)
+        self.assertEqual(match_alert(alert(36_000, "BRIGHT STAR ACADEMY", when=late)), AlertStatus.NEAR)
         go_live.refresh_from_db()
         self.assertEqual(go_live.status, GoLiveStatus.SETUP)
 

@@ -39,13 +39,13 @@ class NewApplicationNotifyTests(TestCase):
             notify_new_application(make_application(when=timezone.now()))
         message = next(m for m in mail.outbox if m.to == ["ada@example.com"])
         self.assertIn("₦60,000 a term", message.subject)
+        self.assertNotIn("lot fee", message.body)
         for line in (
             "Based on 200 students at ₦50,000 a term, your SchoolCord price is ₦60,000 a term. "
             "We'll confirm this on your setup call.",
-            "Pay the slot fee of ₦20,000. This is not an extra charge. It is credited against your first term.",
-            "First term balance:    ₦40,000",
-            "This quote is valid until",
-            "returned in full",
+            "Founding price:        40% off your first three terms",
+            "Sign up, import your students, pick a pass and pay for it by bank transfer.",
+            "Can't onboard you? Full refund.",
             "See your quote any time: https://www.theschoolcord.com/founding/quote/",
         ):
             self.assertIn(line, message.body)
@@ -66,7 +66,7 @@ class NewApplicationNotifyTests(TestCase):
         self.assertEqual(method, "sendMessage")
         self.assertEqual(payload["chat_id"], "42")
         self.assertIn("Bright Future School", payload["text"])
-        for part in ("Tier 2", "₦60,000 a term", "slot fee ₦20,000", "0803 123 4567"):
+        for part in ("Tier 2", "₦60,000 a term", "0803 123 4567"):
             self.assertIn(part, payload["text"])
 
     def test_chat_from_pioneer_settings_wins(self):

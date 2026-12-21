@@ -6,25 +6,16 @@ Based on {{ application.number_of_students }} students at {{ application.average
 
 {% if application.status == 'waiting' %}YOU'RE ON THE WAITING LIST
 All {{ founding.total_places }} Founding School Cohort places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.
-{% else %}TO RESERVE YOUR PLACE
-Pay the slot fee of {{ application.slot_fee|naira }}. This is not an extra charge. It is credited against your first term.
-Setup: free for the Founding School Cohort{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}.
-
-WHAT YOU PAY
-First term price:      {{ application.term_price|naira }}
-Less slot fee credit: -{{ application.slot_fee|naira }}
-First term balance:    {{ application.first_term_balance|naira }}
-Every term after:      {{ application.term_price|naira }}
+{% else %}WHAT YOU PAY
+A term:                {{ application.term_price|naira }}
+{% if founding.founding_discount %}Founding price:        {{ founding.founding_discount }}% off your first three terms
+{% endif %}Pay by:                week, month, term or three terms
+Setup:                 free for the Founding School Cohort{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}
 Price held for {{ founding.price_lock }}, then increases capped at {{ founding.increase_cap }}% a year.
 {{ founding.no_vacation_charge }}
 
-PAY THE SLOT FEE TO
-{% if bank.complete %}Bank: {{ bank.bank_name }}
-Account number: {{ bank.account_number }}
-Account name: {{ bank.account_name }}
-{% else %}We'll send you the account details on WhatsApp.
-{% endif %}Send proof of payment on WhatsApp: {{ founding.whatsapp_display }}
-This quote is valid until {{ application.quote_valid_until|date:"j F Y" }}.
+TO GO LIVE
+Sign up, import your students, pick a pass and pay for it by bank transfer.
 {{ founding.refund_line }}
 {% endif %}
 {{ founding.why_limited }}

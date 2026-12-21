@@ -26,7 +26,6 @@ def apply_quote(application: PioneerApplication, now=None, settings: PioneerSett
     q = quote(application.number_of_students, application.average_fee_per_student)
     application.tier = q.tier.number
     application.term_price = q.price
-    application.slot_fee = q.slot_fee
     application.quote_valid_until = price_valid_until(now, settings)
     application.price_lock = settings.price_lock_words
     full = places_left(settings) <= 0 or cohort_closed(now, settings)
@@ -83,7 +82,7 @@ def expire_stale_quotes(now=None) -> int:
 
 
 def bank_details(settings: PioneerSettings | None = None) -> dict:
-    """The account slot fees are paid into: Pioneer settings, then the BILLING_* settings."""
+    """The account go-live payments are paid into: Pioneer settings, then the BILLING_* settings."""
     s = settings or PioneerSettings.load()
     details = {
         "bank_name": s.bank_name or getattr(django_settings, "BILLING_BANK_NAME", ""),
@@ -138,7 +137,7 @@ def page_context(settings: PioneerSettings | None = None, price_lock: str = "") 
             "tiers": list(PricingTier.objects.order_by("fees_from")),
             "whatsapp_display": wa["display"],
             "whatsapp_url": wa["url"],
-            "whatsapp_proof_url": whatsapp(s, config.WHATSAPP_PROOF_TEXT)["url"],
+            "founding_discount": s.founding_discount_percent,
         },
         "bank": bank_details(s),
     }

@@ -1,13 +1,12 @@
 {% load money %}{% comment %}
-The public price table: five tiers, the price a term, and the slot fee that
-comes off term one. Read from Pricing tiers (admin), never typed twice.
+The public price table: five tiers and the price a term. Read from Pricing tiers (admin), never typed twice.
 {% endcomment %}
 <div class="sc-card" role="table" aria-label="Prices">
   <div class="sc-kv" role="row"><span role="columnheader">Fees collected a term</span><b role="columnheader">A term</b></div>
   {% for tier in founding.tiers %}
     <div class="sc-kv" role="row">
       <span role="cell">{{ tier.label }}</span>
-      <b role="cell">{{ tier.term_price|naira }}<span class="sc-note" style="display:block;font-weight:500">Slot fee {{ tier.slot_fee|naira }}, off term one</span></b>
+      <b role="cell">{{ tier.term_price|naira }}</b>
     </div>
   {% endfor %}
 </div>

@@ -708,14 +708,14 @@ live. Each pass shows its price a week and the saving against the Week pass.
 Picking one (`founding:choose_pass`, `golive.choose_pass`) sets
 `GoLive.pass_kind`, `full_price` and `amount_due`, and the Go live screen shows
 the exact sum and where to send it. The bank-alert matcher matches
-`amount_due` (the slot fee only when no pass was picked). `make_live` sets
+`amount_due`; there is no slot fee. `make_live` sets
 `School.paid_until`: 7 or 30 days, or the end of the next one or three terms
 from the term dates in Pioneer settings (rolled forward by a year as they
 pass). Past it, `TenantMiddleware` calls `golive.lapse`: the school is back in
 setup and its `GoLive` is *lapsed*, which keeps its founding place, and it
 renews through the same picker. Schools with no `paid_until` never lapse.
 
-Prices, slot fees and tier edges are **Pricing tiers** rows; places, quote
+Prices and tier edges are **Pricing tiers** rows; places, quote
 validity, price hold and cap, bank details, WhatsApp number and Telegram chat
 are the one **Pioneer settings** row. Both are edited in the admin, so a change
 needs no deploy. Copy and form limits are in `apps/founding/config.py`; only
@@ -730,26 +730,30 @@ credentials are environment variables.
   message instead of a quote.
 - `/founding/quote/<token>/` — the quote, reached only by a signed token
   (`tokens.py`) holding the random `public_id`; no id, name or figure is in
-  the address. "Pay slot fee" opens the bank details and a WhatsApp button
-  (fixed text, nothing personal). Past its date the page says the quote has
-  expired and offers a fresh one at today's prices.
+  the address. It shows the price a term and the founding discount and sends
+  the school to sign up and pick a pass; nothing is paid from it. An older
+  application that already paid a slot fee is told it is credited at go-live
+  (by hand). Past its date the page says the quote has expired and offers a
+  fresh one at today's prices.
 - `/pricing/` — the public pricing page, from the same rows.
 - **Places** — `places.places_left()` is the configured total minus applications
   that are *approved* or *onboarded*. `{% founding_button %}` draws the button
   and its line; at 0 it becomes "Join the waitlist".
-- **Slot fees** — `manage.py founding_read_alerts` reads forwarded credit alerts
+- **Bank alerts** — `manage.py founding_read_alerts` reads forwarded credit alerts
   over IMAP (or paste one in the admin under *Bank alerts*). `matching.py`
-  matches amount = quoted slot fee, sender ≈ the paying-account name (or, left
-  blank, the contact's or school's name), time inside the quote window. One
-  clear match → *slot paid* plus a Telegram message with "Looks right" / "Not
-  theirs" (which undoes it). A near match → Confirm / Reject first. Both are
+  matches amount = the price of the pass a school in setup picked, sender ≈ the
+  paying-account name (or, left blank, the school's or owner's), time inside
+  the price window. Applications are never matched: passes replaced the slot
+  fee. One clear match → the school goes live plus a Telegram message with
+  "Looks right" / "Not theirs" (which undoes it). A near match → Confirm / Reject first. Both are
   answered at `/founding/telegram/` (secret-token header). Each alert is stored
   once (unique fingerprint). School-fee matching in `apps/payments` is separate
   and unchanged.
 - **Admin** — list filtered by status; actions *Mark slot paid*, *Approve*
   (slot paid only: creates the School, its first campus and owner, links them,
   marks *onboarded*, takes a place, and emails the welcome with a set-password
-  link), *Decline*, *Extend quote*, *Mark slot fee refunded*, each with a dated
+  link), *Decline*, *Extend quote*, *Mark slot fee refunded* (older quotes
+  that paid one), each with a dated
   note. *Page views and submissions* counts form views, submissions and pricing
   views (no visitor data).
 
@@ -1072,7 +1076,7 @@ lives in the database on its `SchoolMessagingConfig`.
 | `FOUNDING_IMAP_PASSWORD` | all | empty | Alert mailbox password (Gmail: an app password). |
 | `FOUNDING_IMAP_FOLDER` | all | `INBOX` | Folder the forwarded alerts land in. |
 
-The slot-fee bank account falls back to `BILLING_BANK_NAME`, `BILLING_ACCOUNT_NUMBER`
+The go-live bank account falls back to `BILLING_BANK_NAME`, `BILLING_ACCOUNT_NUMBER`
 and `BILLING_ACCOUNT_NAME` when Pioneer settings leaves it blank.
 
 ### Working offline (`apps/offline/`)

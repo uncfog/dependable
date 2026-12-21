@@ -120,9 +120,9 @@ class PickAndPayTests(TestCase):
         left = self.school.paid_until - timezone.now()
         self.assertTrue(timedelta(days=6, hours=23) < left <= timedelta(days=7))
 
-    def test_the_slot_fee_no_longer_matches_once_a_pass_is_picked(self):
+    def test_only_the_picked_pass_matches(self):
         self.pick("week")
-        self.assertEqual(match_alert(alert(20_000, "BRIGHT STAR ACADEMY")), AlertStatus.UNMATCHED)
+        self.assertEqual(match_alert(alert(20_000, "BRIGHT STAR ACADEMY")), AlertStatus.UNMATCHED)  # the old slot fee
         self.assertEqual(match_alert(alert(10_000, "BRIGHT STAR ACADEMY")), AlertStatus.UNMATCHED)  # full price
 
     def test_the_pass_ends_locks_again_keeps_the_place_and_renews(self):

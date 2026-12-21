@@ -3,8 +3,8 @@
 A school that starts setup itself is created in setup mode with a ``GoLive``
 row. It imports its students and fees, and the Go live screen prices it from
 what it imported: the fees its classes charge this term, added up over its
-active students, put through the same ``tier_for`` as every quote. It pays the
-tier's slot fee (taken off term one). When a bank alert for that amount matches
+active students, put through the same ``tier_for`` as every quote. The owner
+picks a pass (passes.py) and pays for it. When a bank alert for that amount matches
 the school, :func:`make_live` takes a founding place and switches the school to
 active. That is the approval: nobody presses anything unless the match is
 uncertain, and then the admin's "Confirm go-live" or a Telegram tap does it.
@@ -97,7 +97,7 @@ def price(go_live: GoLive, now=None) -> GoLive:
     go_live.fees_per_term = found.fees_per_term
     if found.students and found.fees_per_term:
         tier = tier_for(found.fees_per_term, current_tiers())
-        go_live.tier, go_live.term_price, go_live.slot_fee = tier.number, tier.term_price, tier.slot_fee
+        go_live.tier, go_live.term_price = tier.number, tier.term_price
         if go_live.priced_at is None:
             go_live.priced_at = now
             FoundingEvent.objects.create(kind=EventKind.GO_LIVE_VIEWED)
@@ -148,7 +148,7 @@ def make_live(go_live_id: int, note: str, alert=None) -> GoLive:
             go_live.founding_until = passes.term_ends(3, now, settings)
         go_live.add_note(note)
         go_live.save()
-        # A pass runs from now; an older go-live (slot fee, no pass) has no end.
+        # A pass runs from now; an older go-live with no pass has no end.
         paid_until = passes.ends_at(go_live.pass_kind, now, settings) if go_live.pass_kind else None
         School.all_objects.filter(pk=go_live.school_id).update(
             status=SchoolStatus.ACTIVE, paid_until=paid_until,

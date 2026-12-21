@@ -152,7 +152,7 @@ Log in (`registration/login.html`), sign-up (`core/signup.html` + `core/_panel_s
      - "sections you run" chips, which create the class ladder at the first campus through `apps.academics.curriculum.create_classes(..., streams=False)`;
      - a student-count band;
      - how you collect fees today (required) and your biggest problem with fees (optional), kept on the school's `GoLive`.
-     The name on the bank account the slot fee comes from is asked on the Go live screen, not here.
+     The name on the bank account the pass is paid from is asked on the Go live screen, not here.
   3. Create a password.
   4. Where parents pay: `core:payment_account`, after the account exists.
 

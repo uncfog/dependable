@@ -9,7 +9,7 @@ Students: {{ application.number_of_students }}
 Average fee per term: {{ application.average_fee_per_student|naira }}
 Terms per year: {{ application.terms_per_year }}
 Fees collected per term: {{ application.expected_fees_collected_per_term|naira }}
-Quote: tier {{ application.tier }}, {{ application.term_price|naira }} a term, slot fee {{ application.slot_fee|naira }}
+Quote: tier {{ application.tier }}, {{ application.term_price|naira }} a term
 Quote valid until: {{ application.quote_valid_until|date:"j F Y, g:i A" }}
 
 Collects fees by: {{ application.get_how_they_collect_fees_display }}

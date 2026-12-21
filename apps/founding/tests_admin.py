@@ -11,10 +11,10 @@ from django.utils import timezone
 from apps.schools.models import School
 
 from .approval import ApprovalError, approve
-from .models import BankAlert, PioneerApplication, Status
+from .models import BankAlert, GoLiveStatus, PioneerApplication, Status
 from .places import places_left
 from .testing import make_application
-from .tests_matching import GTB
+from .tests_matching import GTB, waiting_school
 
 User = get_user_model()
 
@@ -134,14 +134,13 @@ class AdminActionTests(TestCase):
         self.assertEqual(self.app.status, Status.EXPIRED)
 
     def test_pasting_an_alert_reads_and_matches_it(self):
-        self.app.delete()
-        self.app = make_application()  # applied 16 Dec, the alert is 17 Dec
+        go_live = waiting_school()  # saw its ₦20,000 pass on 16 Dec, the alert is 17 Dec
         with mock.patch("apps.founding.notify.send_telegram", return_value=True):
             self.client.post(reverse("admin:founding_bankalert_add"), {"raw_text": GTB})
             self.client.post(reverse("admin:founding_bankalert_add"), {"raw_text": GTB})
         self.assertEqual(BankAlert.objects.count(), 1)
-        self.app.refresh_from_db()
-        self.assertEqual(self.app.status, Status.SLOT_PAID)
+        go_live.refresh_from_db()
+        self.assertEqual(go_live.status, GoLiveStatus.LIVE)
 
     def test_settings_and_tiers_are_editable(self):
         page = self.client.get(reverse("admin:founding_pioneersettings_changelist"), follow=True)

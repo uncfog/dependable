@@ -4,7 +4,8 @@
 The quote, straight after applying (apps/founding). Reached only by a signed
 token (apps/founding/tokens.py): no id, name or price is in the address, and one
 applicant can't read another's. Three states: the quote, the waiting list, and
-an expired quote with a button for a fresh one.
+an expired quote with a button for a fresh one. Nothing is paid here: going
+live is picking a pass after sign-up.
 {% endcomment %}
 {% block sc_screen %}
   {% url 'core:landing' as home %}{% include "sc/_header.html" with back=home back_label="Back to the home page" %}
@@ -39,19 +40,18 @@ an expired quote with a button for a fresh one.
     <p>All {{ founding.total_places }} Founding School Cohort places are taken. Please don't pay anything now. We'll message you on WhatsApp when the next group opens, and confirm your price then.</p>
   </div>
   {% else %}
-  <div class="quote-reserve">
-    <span class="sc-eyebrow">To reserve your place</span>
-    <div class="sc-kv"><span>Slot fee</span><b>{{ application.slot_fee|naira }}</b></div>
-    <p class="quote-reserve-note">The slot fee is not an extra charge. It is credited against your first term.</p>
-    <div class="sc-kv quote-reserve-setup"><span>Setup</span><b>Free for the Founding School Cohort{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}</b></div>
+  {% if application.slot_fee and application.slot_paid_at %}
+  <div class="sc-notice">
+    <b>Your place is held</b>
+    <p>Your {{ application.slot_fee|naira }} slot fee is credited when you go live. We'll set it up on your call.</p>
   </div>
+  {% endif %}
 
   <div class="sc-card quote-table" role="table" aria-label="What you pay">
-    <div class="sc-kv" role="row"><span role="rowheader">First term price</span><b role="cell">{{ application.term_price|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Less slot fee credit</span><b role="cell">&minus;{{ application.slot_fee|naira }}</b></div>
-    <div class="sc-kv quote-strong" role="row"><span role="rowheader">First term balance</span><b role="cell">{{ application.first_term_balance|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Every term after</span><b role="cell">{{ application.term_price|naira }}</b></div>
-    <div class="sc-kv" role="row"><span role="rowheader">Quote valid until</span><b role="cell">{{ application.quote_valid_until|date:"j F Y" }}</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">A term</span><b role="cell">{{ application.term_price|naira }}</b></div>
+    {% if founding.founding_discount %}<div class="sc-kv quote-strong" role="row"><span role="rowheader">Founding price, first three terms</span><b role="cell">{{ founding.founding_discount }}% off</b></div>{% endif %}
+    <div class="sc-kv" role="row"><span role="rowheader">Pay by</span><b role="cell">Week, month, term or three terms</b></div>
+    <div class="sc-kv" role="row"><span role="rowheader">Setup</span><b role="cell">Free{% if founding.setup_fee %} (worth {{ founding.setup_fee|naira }}){% endif %}</b></div>
     <div class="sc-kv" role="row"><span role="rowheader">Places left</span><b role="cell">{{ founding.places_left }} of {{ founding.total_places }}</b></div>
   </div>
 
@@ -63,20 +63,10 @@ an expired quote with a button for a fresh one.
     <p class="sc-note">{{ founding.no_vacation_charge }}</p>
   </section>
 
-  <details class="quote-pay" id="pay">
-    <summary class="sc-pill sc-pill-mint">Pay slot fee</summary>
-    <div class="sc-card">
-    {% if bank.complete %}
-      <div class="sc-kv"><span>Amount</span><b>{{ application.slot_fee|naira }}</b></div>
-      <div class="sc-kv"><span>Bank</span><b>{{ bank.bank_name }}</b></div>
-      <div class="sc-kv"><span>Account number</span><b>{{ bank.account_number }}</b></div>
-      <div class="sc-kv"><span>Account name</span><b>{{ bank.account_name }}</b></div>
-    {% else %}
-      <p class="sc-note" style="margin-top:0">We'll send you the account details on WhatsApp.</p>
-    {% endif %}
-    </div>
-    <a class="sc-pill sc-pill-outline" href="{{ founding.whatsapp_proof_url }}" target="_blank" rel="noopener">Send proof on WhatsApp</a>
-  </details>
+  {% if not application.slot_paid_at %}
+  <a class="sc-pill sc-pill-mint" href="{% url 'core:signup' %}">Sign up · pick a pass</a>
+  <p class="sc-note sc-center">Import your students, pick a pass, go live.</p>
+  {% endif %}
   <p class="sc-note">{{ founding.refund_line }}</p>
   {% endif %}
   {% endif %}

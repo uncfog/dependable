@@ -47,7 +47,7 @@ class PioneerApplicationForm(StyledFormMixin, forms.ModelForm, StateCityMixin):
         }
         help_texts = {
             "email": "We'll send a copy of your quote here.",
-            "paying_account_name": "Exactly as your bank shows it. It helps us spot your slot fee when it arrives.",
+            "paying_account_name": "Exactly as your bank shows it. It helps us spot your payment when it arrives.",
         }
         widgets = {
             "phone": forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "080 0000 0000"}),

@@ -290,7 +290,7 @@ class GoLiveView(View):
         })
 
     def post(self, request):
-        """Save the name on the bank account the slot fee will come from."""
+        """Save the name on the bank account the pass will be paid from."""
         from django.shortcuts import redirect
 
         from apps.core.roles import Role

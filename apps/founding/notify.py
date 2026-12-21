@@ -149,7 +149,7 @@ def application_summary(application) -> str:
     return (
         f"New Pioneer application{' (WAITING LIST)' if waiting else ''}\n"
         f"{application.school_name} ({application.location})\n"
-        f"Tier {application.tier}: {naira(application.term_price)} a term, slot fee {naira(application.slot_fee)}\n"
+        f"Tier {application.tier}: {naira(application.term_price)} a term\n"
         f"{application.contact_name} · {application.phone}"
         f"{' · ' + application.email if application.email else ''}\n"
         f"{application.number_of_students} students × {naira(application.average_fee_per_student)} = "
@@ -164,7 +164,7 @@ def notify_new_application(application) -> None:
     send_telegram(application_summary(application))
 
 
-# --- Slot payments ------------------------------------------------------
+# --- Go-live payments --------------------------------------------------
 
 
 def _alert_line(alert) -> str:
@@ -174,58 +174,8 @@ def _alert_line(alert) -> str:
 
 
 def send_near_match(alert, candidate) -> bool:
-    """Ask you whether a near-match payment is this school's slot fee."""
-    if candidate.go_live is not None:
-        return send_go_live_near(alert, candidate)
-    application = candidate.application
-    reasons = []
-    if candidate.score < config.CLEAR_NAME_SCORE:
-        reasons.append(f"name {round(candidate.score * 100)}% alike")
-    if candidate.late:
-        reasons.append("paid after the quote expired")
-    if not reasons:
-        reasons.append("more than one school could match")
-    text = (
-        "Is this a slot fee?\n"
-        f"Alert #{alert.pk}: {_alert_line(alert)}\n"
-        f"Application: {application.school_name} ({application.contact_name})\n"
-        f"Names tried: {' / '.join(application.payer_names)}\n"
-        f"Slot fee {naira(application.slot_fee)} · quote valid until "
-        f"{timezone.localtime(application.quote_valid_until, LAGOS):%-d %b %Y}\n"
-        f"Why I'm asking: {', '.join(reasons)}"
-    )
-    buttons = [[
-        {"text": "✅ Confirm", "callback_data": f"fc:{alert.pk}:{application.pk}"},
-        {"text": "❌ Reject", "callback_data": f"fr:{alert.pk}:{application.pk}"},
-    ]]
-    return send_telegram(text, buttons)
-
-
-def send_slot_paid(application, alert, full: bool = False) -> bool:
-    """A clear match: the slot is marked paid. One tap confirms it or undoes it."""
-    from .places import places_left
-
-    if full:
-        return send_telegram(
-            f"Slot fee paid, but no place left: {application.school_name}\n"
-            f"Alert #{alert.pk}: {_alert_line(alert)}\n"
-            f"They are on the waiting list. Refund the slot fee in full."
-        )
-
-    buttons = [[
-        {"text": "✅ Looks right", "callback_data": f"ac:{alert.pk}:{application.pk}"},
-        {"text": "↩️ Not theirs", "callback_data": f"au:{alert.pk}:{application.pk}"},
-    ]]
-    return send_telegram(
-        f"Slot paid: {application.school_name}\n"
-        f"Alert #{alert.pk}: {_alert_line(alert)}\n"
-        f"Next: approve it in the admin to create the school.\n"
-        f"Places left: {places_left()}",
-        buttons,
-    )
-
-
-# --- Start setup: going live --------------------------------------------
+    """Ask you whether a near-match payment is this school's pass."""
+    return send_go_live_near(alert, candidate)
 
 
 def _reasons(candidate) -> str:
@@ -284,20 +234,14 @@ def send_go_live(go_live, alert, *, full: bool) -> bool:
 
 
 def _live_email_body(go_live, link: str) -> str:
-    if go_live.pass_kind:
-        until = go_live.school.paid_until
-        return (
-            f"Your payment of {naira(go_live.due)} has arrived and {go_live.school.name} is live.\n\n"
-            f"{go_live.get_pass_kind_display()} pass"
-            + (f", until {timezone.localtime(until, LAGOS):%-d %B %Y}" if until else "")
-            + ".\nYou can now see and confirm parents' payments, record payments and send receipts.\n"
-            + (f"\n{link}\n" if link else "")
-        )
+    until = go_live.school.paid_until
+    paid = f"Your payment of {naira(go_live.due)}" if go_live.due else "Your payment"
+    pass_line = f"{go_live.get_pass_kind_display()} pass" if go_live.pass_kind else "Your pass"
     return (
-        f"Your payment of {naira(go_live.slot_fee)} has arrived and {go_live.school.name} is live.\n\n"
-        "You can now take fees from parents, send receipts and send reminders.\n"
-        f"Your price, {naira(go_live.term_price)} a term, is held for {go_live.price_hold_terms} terms. "
-        f"The {naira(go_live.slot_fee)} comes off your first term.\n"
+        f"{paid} has arrived and {go_live.school.name} is live.\n\n"
+        + pass_line
+        + (f", until {timezone.localtime(until, LAGOS):%-d %B %Y}" if until else "")
+        + ".\nYou can now see and confirm parents' payments, record payments and send receipts.\n"
         + (f"\n{link}\n" if link else "")
     )
 

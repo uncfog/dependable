@@ -16,7 +16,6 @@ class TierLike(Protocol):
     label: str
     fees_from: int
     term_price: int
-    slot_fee: int
 
 
 @dataclass(frozen=True)
@@ -25,7 +24,6 @@ class Tier:
     label: str
     fees_from: int
     term_price: int
-    slot_fee: int
 
 
 def tier_for(fees_per_term: int, tiers: Iterable[TierLike]) -> TierLike:
@@ -60,15 +58,6 @@ class Quote:
     def price(self) -> int:
         return self.tier.term_price
 
-    @property
-    def slot_fee(self) -> int:
-        return self.tier.slot_fee
-
-    @property
-    def first_term_balance(self) -> int:
-        """The first term's price, less the slot fee already paid."""
-        return self.tier.term_price - self.tier.slot_fee
-
 
 def current_tiers() -> list[TierLike]:
     from .models import PricingTier
@@ -77,7 +66,7 @@ def current_tiers() -> list[TierLike]:
 
 
 def quote(students: int, average_fee: int, tiers: Iterable[TierLike] | None = None) -> Quote:
-    """Tier, price and slot fee for ``students`` paying ``average_fee`` naira a term."""
+    """Tier and price for ``students`` paying ``average_fee`` naira a term."""
     if students < 0 or average_fee < 0:
         raise ValueError("Students and fees can't be negative.")
     fees = int(students) * int(average_fee)

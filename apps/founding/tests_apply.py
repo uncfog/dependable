@@ -109,18 +109,24 @@ class ApplyPageTests(TestCase):
         self.reopen()
         app = make_application(when=timezone.now())
         self.assertEqual(app.status, Status.QUOTED)
-        self.assertEqual((app.tier, app.term_price, app.slot_fee), (2, 60_000, 20_000))
+        self.assertEqual((app.tier, app.term_price, app.slot_fee), (2, 60_000, None))
         page = self.client.get(quote_path(app))
         for text in (
-            "Bright Future School", "₦60,000", "₦20,000", "₦40,000",  # price, slot fee, first-term balance
-            "It is credited against your first term.", "Free for the Founding School Cohort",
-            "What's included", "Free setup, in minutes",
-            app.quote_valid_until.strftime("%-d %B %Y"), "15 of 15",  # places left
-            config.REFUND_LINE.replace("'", "&#x27;"),
-            "Pay slot fee", "Send proof on WhatsApp",
+            "Bright Future School", "₦60,000", "40% off", "Week, month, term or three terms",
+            "What's included", "Free setup, in minutes", "15 of 15",  # places left
+            config.REFUND_LINE.replace("'", "&#x27;"), "Sign up · pick a pass",
         ):
             with self.subTest(text=text):
                 self.assertContains(page, text)
+        self.assertNotContains(page, "lot fee")
+
+    def test_an_older_paid_slot_fee_is_still_credited(self):
+        self.reopen()
+        app = make_application(when=timezone.now(), slot_fee=20_000, slot_paid_at=timezone.now())
+        page = self.client.get(quote_path(app))
+        self.assertContains(page, "Your place is held")
+        self.assertContains(page, "₦20,000 slot fee is credited when you go live")
+        self.assertNotContains(page, "Sign up · pick a pass")
 
     def test_no_quote_values_or_personal_data_in_urls(self):
         response = self.client.post(self.url, valid_data())
@@ -130,12 +136,6 @@ class ApplyPageTests(TestCase):
             self.assertNotIn(leaked, location)
         page = self.client.get(location)
         self.assertEqual(page["Referrer-Policy"], "no-referrer")
-        # The WhatsApp proof link, on an earlier quote, carries no name or amount either.
-        wa = config.WHATSAPP_PROOF_TEXT
-        self.assertNotIn("Bright", wa)
-        self.reopen()
-        quoted = self.client.get(quote_path(make_application(when=timezone.now())))
-        self.assertContains(quoted, "https://wa.me/2348135513401?text=")
 
     def test_a_forged_or_edited_token_is_a_404(self):
         app = make_application()
@@ -182,21 +182,14 @@ class ApplyPageTests(TestCase):
         self.assertEqual(School.all_objects.count(), 0)
         self.assertEqual(get_user_model().objects.count(), 0)
 
-    def test_bank_details_from_pioneer_settings(self):
+    def test_nothing_is_paid_from_a_quote(self):
+        """Paying is picking a pass after sign-up, so a quote shows no account to pay into."""
         s = PioneerSettings.load()
         s.bank_name, s.account_number, s.account_name = "Test Bank", "0011223344", "SchoolCord Ltd"
         s.save()
         self.reopen()
         page = self.client.get(quote_path(make_application(when=timezone.now())))
-        self.assertContains(page, "Test Bank")
-        self.assertContains(page, "0011223344")
-        self.assertContains(page, "SchoolCord Ltd")
-
-    @override_settings(BILLING_BANK_NAME="", BILLING_ACCOUNT_NUMBER="", BILLING_ACCOUNT_NAME="")
-    def test_without_bank_details_says_whatsapp(self):
-        self.reopen()
-        page = self.client.get(quote_path(make_application(when=timezone.now())))
-        self.assertContains(page, "We'll send you the account details on WhatsApp.")
+        self.assertNotContains(page, "0011223344")
 
 
 class ExpiredQuoteTests(TestCase):
@@ -206,7 +199,7 @@ class ExpiredQuoteTests(TestCase):
         page = self.client.get(url)
         self.assertContains(page, "This quote has expired")
         self.assertContains(page, "Get a fresh quote")
-        self.assertNotContains(page, "Pay slot fee")
+        self.assertNotContains(page, "Sign up · pick a pass")
         app.refresh_from_db()
         self.assertEqual(app.status, Status.EXPIRED)
 
@@ -216,7 +209,7 @@ class ExpiredQuoteTests(TestCase):
         app.refresh_from_db()
         self.assertEqual(app.status, Status.QUOTED)
         self.assertGreater(app.quote_valid_until, timezone.now() + timedelta(days=6))
-        self.assertContains(self.client.get(url), "Pay slot fee")
+        self.assertContains(self.client.get(url), "Sign up · pick a pass")
 
     def test_refresh_does_nothing_to_a_live_quote(self):
         app = make_application(when=timezone.now())

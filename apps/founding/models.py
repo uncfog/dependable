@@ -76,7 +76,9 @@ class PioneerApplication(models.Model):
 
     tier = models.PositiveSmallIntegerField(null=True, blank=True)
     term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
-    slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
+    #: Only on applications quoted before passes replaced the slot fee: what
+    #: they paid to hold a place, kept so it can be refunded.
+    slot_fee = models.PositiveIntegerField("slot fee paid, older quotes (₦)", null=True, blank=True)
     quote_valid_until = models.DateTimeField(null=True, blank=True)
     #: What the quote promised about the price, in words ("12 months", "3 terms"),
     #: saved when it was quoted so a later settings change never rewrites it.
@@ -124,12 +126,6 @@ class PioneerApplication(models.Model):
     def fees_per_term(self) -> int:
         return (self.number_of_students or 0) * (self.average_fee_per_student or 0)
 
-    @property
-    def first_term_balance(self) -> int | None:
-        if self.term_price is None or self.slot_fee is None:
-            return None
-        return self.term_price - self.slot_fee
-
     def quote_has_expired(self, now=None) -> bool:
         """A quote that is still open for payment, past its date."""
         from django.utils import timezone
@@ -164,7 +160,6 @@ class PricingTier(models.Model):
         help_text="The lowest fees collected per term in this tier, inclusive.",
     )
     term_price = models.PositiveIntegerField("price per term (₦)")
-    slot_fee = models.PositiveIntegerField("slot fee (₦)")
 
     class Meta:
         ordering = ["fees_from"]
@@ -274,8 +269,8 @@ class GoLive(models.Model):
     """A school that started setup itself, and its way to going live.
 
     Made when the school starts setup (sign-up with Start setup open). The Go
-    live screen prices it from what it imported, and a matched bank alert for
-    the slot fee takes a founding place and makes the school live. This is the
+    live screen prices it from what it imported, the owner picks a pass, and a
+    matched bank alert for that pass takes a founding place and makes the school live. This is the
     new way's approval: no person, unless the match is uncertain.
     """
 
@@ -287,7 +282,7 @@ class GoLive(models.Model):
     #: From the sign-up form, as the Founding School Cohort application asks.
     collects_fees = models.CharField("collects fees by", max_length=12, choices=CollectsFees.choices, blank=True)
     biggest_problem = models.TextField("biggest problem with fees", blank=True)
-    #: Asked on the Go live screen: the bank-alert reader matches the slot fee
+    #: Asked on the Go live screen: the bank-alert reader matches the payment
     #: by the payer's name. Blank means the school's and owner's names are tried.
     paying_account_name = models.CharField("name on the account you'll pay from", max_length=160, blank=True)
 
@@ -296,7 +291,6 @@ class GoLive(models.Model):
     fees_per_term = models.PositiveBigIntegerField("fees per term (₦)", default=0)
     tier = models.PositiveSmallIntegerField(null=True, blank=True)
     term_price = models.PositiveIntegerField("price per term (₦)", null=True, blank=True)
-    slot_fee = models.PositiveIntegerField("slot fee (₦)", null=True, blank=True)
     priced_at = models.DateTimeField("first saw its price", null=True, blank=True)
     #: The pass the owner picked, and its price: the amount a bank alert must match.
     pass_kind = models.CharField("pass", max_length=12, choices=PassKind.choices, blank=True)
@@ -327,12 +321,6 @@ class GoLive(models.Model):
         when = timezone.localtime(when or timezone.now())
         self.admin_note = f"{self.admin_note}\n[{when:%Y-%m-%d %H:%M}] {text}".strip()
 
-    @property
-    def first_term_balance(self) -> int | None:
-        if self.term_price is None or self.slot_fee is None:
-            return None
-        return self.term_price - self.slot_fee
-
     #: Set when the school first goes live: the end of its third term. Passes
     #: bought before then get the founding discount.
     founding_until = models.DateTimeField("founding price until", null=True, blank=True)
@@ -341,12 +329,12 @@ class GoLive(models.Model):
 
     @property
     def due(self) -> int | None:
-        """What the school transfers to go live: its pass, or the older slot fee."""
-        return self.amount_due if self.amount_due is not None else self.slot_fee
+        """What the school transfers to go live: the price of the pass it picked."""
+        return self.amount_due
 
     @property
     def payer_names(self) -> list[str]:
-        """Names the slot fee could arrive under: the name the owner gave on the
+        """Names the payment could arrive under: the name the owner gave on the
         Go live screen, the school's own account, the school, and its owner."""
         from django.contrib.auth import get_user_model
 

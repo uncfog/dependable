@@ -1,12 +1,14 @@
-"""Matching a credit alert to the application it pays for.
+"""Matching a credit alert to the school going live that it pays for.
 
-No reference codes. An alert pays an application when:
+No reference codes. An alert pays for a school's pass when:
 
-* the amount is exactly the slot fee quoted to that applicant;
+* the amount is exactly the price of the pass its owner picked;
 * the sender name is a close fuzzy match to the name they said they'd pay from
-  (or, if they left that blank, their own name or the school's);
-* the payment was made inside the quote's validity window
-  (from when they applied until the quote expires).
+  (or, if they left that blank, the school's or the owner's);
+* the payment was made inside the price's validity window.
+
+Pioneer applications no longer pay a slot fee, so new alerts are never matched
+to them; the resolve_* helpers for them stay for Telegram buttons already sent.
 
 One clear match marks the slot paid and sends you a one-tap Telegram check
 ("Looks right" or "Not theirs", which undoes it). Anything less certain (a near name, more
@@ -23,7 +25,6 @@ from datetime import datetime
 from difflib import SequenceMatcher
 
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from . import config
@@ -65,22 +66,10 @@ def name_score(given: str, alert: str) -> float:
     return round(max(whole, coverage), 3)
 
 
-def _in_window(application: PioneerApplication, when: datetime, has_time: bool, grace=None) -> bool:
-    start, end = application.created_at, application.quote_valid_until
-    if end is None:
-        return False
-    if grace:
-        end = end + grace
-    if has_time:
-        return start <= when <= end
-    local = timezone.localtime
-    return local(start).date() <= when.date() <= local(end).date()
-
-
 @dataclass(frozen=True)
 class Candidate:
-    """Something an alert could pay for: a Pioneer application's slot fee, or a
-    Start setup school's go-live payment (``go_live`` set, ``application`` None)."""
+    """Something an alert could pay for: a Start setup school's pass
+    (``go_live`` set). ``application`` is only set on older Telegram buttons."""
 
     application: PioneerApplication | None
     score: float
@@ -109,10 +98,9 @@ def go_live_candidates(alert: BankAlert) -> list[Candidate]:
     if alert.amount is None or alert.occurred_at is None:
         return []
     found = []
-    # The amount is the pass the owner picked, or the slot fee if they picked none.
-    due = Q(amount_due=alert.amount) | Q(amount_due__isnull=True, slot_fee=alert.amount)
+    # The amount is exactly the pass the owner picked.
     for go_live in GoLive.objects.select_related("school").filter(
-        due, status__in=(GoLiveStatus.SETUP, GoLiveStatus.LAPSED),
+        amount_due=alert.amount, status__in=(GoLiveStatus.SETUP, GoLiveStatus.LAPSED),
     ):
         score = max((name_score(n, alert.sender_name) for n in go_live.payer_names), default=0.0)
         if score < config.NEAR_NAME_SCORE:
@@ -125,22 +113,8 @@ def go_live_candidates(alert: BankAlert) -> list[Candidate]:
 
 
 def candidates(alert: BankAlert) -> list[Candidate]:
-    """Applications this alert could pay for, best first."""
-    if alert.amount is None or alert.occurred_at is None:
-        return []
-    found = []
-    for application in PioneerApplication.objects.filter(
-        status__in=(Status.QUOTED, Status.EXPIRED), slot_fee=alert.amount,
-    ):
-        score = max((name_score(n, alert.sender_name) for n in application.payer_names), default=0.0)
-        if score < config.NEAR_NAME_SCORE:
-            continue
-        if _in_window(application, alert.occurred_at, alert.has_time):
-            found.append(Candidate(application, score, late=False))
-        elif _in_window(application, alert.occurred_at, alert.has_time, grace=config.LATE_PAYMENT_GRACE):
-            found.append(Candidate(application, score, late=True))
-    found += go_live_candidates(alert)
-    return sorted(found, key=lambda c: (c.late, -c.score))
+    """Schools this alert could pay for, best first."""
+    return sorted(go_live_candidates(alert), key=lambda c: (c.late, -c.score))
 
 
 def mark_slot_paid(application: PioneerApplication, note: str, alert: BankAlert | None = None) -> bool:
@@ -167,7 +141,7 @@ def mark_slot_paid(application: PioneerApplication, note: str, alert: BankAlert 
 
 def match_alert(alert: BankAlert) -> str:
     """Match one new alert. Returns the alert's new status."""
-    from .notify import send_near_match, send_slot_paid
+    from .notify import send_near_match
 
     with transaction.atomic():
         alert = BankAlert.objects.select_for_update().get(pk=alert.pk)
@@ -177,21 +151,14 @@ def match_alert(alert: BankAlert) -> str:
         alert.best_score = found[0].score if found else None
         clear = [c for c in found if c.score >= config.CLEAR_NAME_SCORE and not c.late]
         if len(clear) == 1 and len([c for c in found if not c.late]) == 1:
+            from .golive import make_live
+
             alert.status = AlertStatus.MATCHED
             alert.save(update_fields=["status", "best_score"])
-            if clear[0].go_live is not None:
-                from .golive import make_live
-
-                make_live(
-                    clear[0].go_live.pk,
-                    f"Paid: bank alert #{alert.pk}, {alert.sender_name}, matched automatically.", alert,
-                )
-                return alert.status
-            application = clear[0].application
-            had_place = mark_slot_paid(
-                application, f"Slot paid: bank alert #{alert.pk}, {alert.sender_name}, matched automatically.", alert,
+            make_live(
+                clear[0].go_live.pk,
+                f"Paid: bank alert #{alert.pk}, {alert.sender_name}, matched automatically.", alert,
             )
-            transaction.on_commit(lambda: send_slot_paid(application, alert, full=not had_place))
             return alert.status
         if found:
             alert.status = AlertStatus.NEAR

@@ -9,7 +9,7 @@ class PricingPageTests(TestCase):
         page = self.client.get(reverse("pricing"))
         self.assertEqual(page.status_code, 200)
         for text in ("₦45,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000",
-                     "₦10,000", "₦20,000", "₦40,000", "₦75,000", "₦150,000",
+                     "Pick a pass", "40% off",
                      "Free setup, in minutes",
                      "One feature vote every term",
                      "Your price held for 3 terms, then increases capped at 15% a year",
@@ -18,6 +18,7 @@ class PricingPageTests(TestCase):
             with self.subTest(text=text):
                 self.assertContains(page, text)
         self.assertNotContains(page, "founder")
+        self.assertNotContains(page, "lot fee")
 
     def test_no_phone_number_for_search_engines(self):
         """The page is indexed, so the owner's own WhatsApp number stays off it."""
