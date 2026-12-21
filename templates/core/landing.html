@@ -47,9 +47,14 @@ never without script (then the page simply opens). It shows the logo and name fo
     <a class="sc-brand" href="{% url 'core:landing' %}">{% include "sc/_logo.html" with on_navy=True %}<span class="sc-wm">{{ product_name }}</span></a>
   </div>
   <div class="front-body">
-    <p class="front-eyebrow">School fees, handled</p>
-    <h1 class="front-hero">The school office, <em>made easy</em></h1>
-    <p class="front-sub">Fees, records and parent payments, all in one calm place, from the first term to the last.</p>
+    <p class="front-eyebrow">Fees and results</p>
+    <h1 class="front-hero front-hero-long">School fees and termly results, <em>finally all in one place.</em></h1>
+    <p class="front-sub">No more digging through WhatsApp for old bank tellers, or waiting until resumption for report cards.</p>
+    <ul class="front-points">
+      <li>Every transaction organised</li>
+      <li>Stress-free result checking</li>
+      <li>Built for busy parents and school admins</li>
+    </ul>
   </div>
   {% comment %}
   The page is for schools first: the price as the one big figure, the founding
@@ -59,7 +64,7 @@ never without script (then the page simply opens). It shows the logo and name fo
   {% endcomment %}
   <div class="front-stack">
     <section class="front-schools" aria-labelledby="front-schools">
-      <h2 id="front-schools" class="front-eyebrow">For schools</h2>
+      <h2 id="front-schools" class="front-eyebrow">For schools &middot; get started today</h2>
       {% if lowest_pass %}
         <div class="front-price">
           <p class="front-price-from">Small schools from</p>
@@ -72,7 +77,7 @@ never without script (then the page simply opens). It shows the logo and name fo
     </section>
     <div class="front-rule"></div>
     <a class="sc-pill front-parents" href="{% url 'parents:find_school' %}">Parents: pay school fees</a>
-    <p class="front-legal">Your payment goes straight to the school's account. The cord never holds the money.</p>
+    <p class="front-legal">Paid straight to the school&rsquo;s account.</p>
     <p class="front-legal front-foot">&copy; 2026 {{ product_name }} &middot; <a href="{% url 'core:privacy' %}">Privacy policy</a></p>
   </div>
 {% endblock %}

@@ -5846,6 +5846,18 @@ a.sc-row, button.sc-row { cursor: pointer; }
 }
 .front-hero em { font-style: italic; color: var(--c-green-light); }
 .front-sub { margin-top: 14px; font-size: 16px; line-height: 1.55; color: var(--c-on-navy-copy); }
+/* The longer headline: a step smaller so it stays four lines on a phone. */
+.front-hero-long { font-size: min(9.6cqi, 40px); line-height: 1.08; }
+.front-points { display: grid; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+.front-points li {
+  position: relative; padding-left: 26px; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--c-on-navy);
+}
+.front-points li::before {
+  content: ""; position: absolute; left: 2px; top: 0.4em; width: 14px; height: 8px;
+  border-left: 2.2px solid var(--c-green-light); border-bottom: 2.2px solid var(--c-green-light);
+  transform: rotate(-45deg); transform-origin: center;
+}
+.front-points b { font-weight: 700; color: var(--c-on-navy); }
 .front-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
 .front-pay { background: var(--c-cream); color: var(--c-navy); border-radius: var(--r-button); }
 .front-pay:hover { background: var(--c-white); }
@@ -6031,6 +6043,8 @@ a.sc-row, button.sc-row { cursor: pointer; }
   }
   .front-body { width: 100%; max-width: 760px; margin-top: auto; margin-bottom: 0; text-align: center; }
   .front-hero { font-size: clamp(48px, 5vw, 76px); }
+  .front-hero-long { font-size: clamp(40px, 4vw, 60px); }
+  .front-points { width: max-content; max-width: 100%; margin-inline: auto; text-align: left; }
   .front-hero em { display: block; }   /* "made easy" on its own line, as on a phone */
   .front-sub { max-width: 520px; margin-inline: auto; font-size: 18px; }
   .front-stack { width: 100%; max-width: 440px; margin-bottom: auto; }

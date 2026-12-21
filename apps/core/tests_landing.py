@@ -31,13 +31,14 @@ class SplashTestCase(TestCase):
 class SplashCopyTests(SplashTestCase):
     def test_the_prototype_copy_word_for_word(self):
         for text in (
-            "The school office, <em>made easy</em>",
-            "School fees, handled",
-            "Fees, records and parent payments, all in one calm place, from the first "
-            "term to the last.",
+            "School fees and termly results, <em>finally all in one place.</em>",
+            "Fees and results",
+            "No more digging through WhatsApp for old bank tellers",
+            "Every transaction organised",
+            "Stress-free result checking",
+            "Built for busy parents and school admins",
             "Run a school on SchoolCord?",
-            "Your payment goes straight to the school's account. The cord never holds "
-            "the money.",
+            "Paid straight to the school&rsquo;s account.",
             "&copy; 2026 SchoolCord &middot;",
         ):
             with self.subTest(text=text):
