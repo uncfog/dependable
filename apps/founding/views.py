@@ -116,16 +116,33 @@ def price_cards(user) -> dict:
     else:
         tap = "none"
     titles = [TITLES[kind] for kind in KINDS]
+    your_tier = go_live.tier if go_live else None
+    cards = [
+        {"tier": row.tier, "week": row.cells[0], "prices": list(zip(titles, row.cells))}
+        for row in price_rows(discount)
+    ]
+    # The owner's own tier leads; the rest keep their order.
+    cards.sort(key=lambda card: card["tier"].number != your_tier)
+    # One button under the cards: a visitor goes to sign-up, an owner who is
+    # not live yet to their Go live screen, anyone else gets none.
+    go_live_href = go_live_line = None
+    if tap == "signup":
+        front = button()
+        go_live_href, go_live_line = front["href"], front["line"]
+    elif tap == "checkout" and go_live is not None and go_live.status in PAYING:
+        go_live_href = reverse("founding:go_live")
     return {
         "free_in_setup": included.FREE_IN_SETUP,
         "with_a_pass": included.WITH_A_PASS,
         "same_features_line": included.SAME_FEATURES_LINE,
         "card_discount": discount,
         "card_tap": tap,
-        "your_tier": go_live.tier if go_live else None,
-        "tier_cards": [
-            {"tier": row.tier, "prices": list(zip(titles, row.cells))} for row in price_rows(discount)
-        ],
+        "your_tier": your_tier,
+        "hero_price": cards[0]["week"].founding,
+        "hero_is_yours": your_tier is not None and tap == "checkout",
+        "tier_cards": cards,
+        "go_live_href": go_live_href,
+        "go_live_line": go_live_line,
     }
 
 

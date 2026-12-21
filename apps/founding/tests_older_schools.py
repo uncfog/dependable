@@ -215,8 +215,8 @@ class PricePageTests(TestCase):
     def test_the_honest_line_and_what_is_free(self):
         page = self.client.get(reverse("pricing"))
         self.assertContains(page, "Every tier includes every feature. You pay by your school&#x27;s size.")
-        for text in ("Free while you set up", "Results and report cards",
-                     "Unlocked with a pass", "Record and confirm payments", "data-swipe-dots"):
+        for text in ("Free in setup", "Results and report cards",
+                     "With a pass", "Record and confirm payments", "data-swipe-dots"):
             self.assertContains(page, text)
         for n in range(1, 6):
             self.assertContains(page, f'id="tier-{n}"')
@@ -238,6 +238,16 @@ class PricePageTests(TestCase):
         checkout = self.client.get(reverse("founding:checkout", args=[4]))
         self.assertContains(checkout, "so these are Tier 2 prices")
 
+    def test_an_owner_sees_their_price_first_and_a_go_live_button(self):
+        _, owner, go_live = setup_school(students=100, fee=150_000)
+        golive.price(go_live)
+        self.client.force_login(owner)
+        html = self.client.get(reverse("pricing")).content.decode()
+        self.assertIn('<p class="price-hero-label">Your price</p>', html)
+        self.assertIn("<span>₦6,000</span><small>/week</small>", html)
+        self.assertLess(html.index('id="tier-2"'), html.index('id="tier-1"'))
+        self.assertIn(f'<a href="{reverse("founding:go_live")}" class="sc-pill sc-pill-mint price-go">Go live</a>', html)
+
     def test_other_staff_get_no_tap(self):
         school, _ = older_school()
         bursar = User.objects.create_user(
@@ -248,6 +258,7 @@ class PricePageTests(TestCase):
         self.assertNotContains(page, reverse("founding:checkout", args=[1]))
         self.assertNotContains(page, f'<a href="{reverse("core:signup")}" class="tier-plan')
         self.assertContains(page, "Ask your proprietor to pick a pass.")
+        self.assertNotContains(page, "price-go")
 
 
 class MigrationDateTests(TestCase):

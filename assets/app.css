@@ -5732,25 +5732,32 @@ form:has(select[name="bank_choice"] option[value="Other"]:checked) [data-other-b
 .price-dots i.is-on { width: 18px; background: var(--sc-ink); }
 @media (prefers-reduced-motion: reduce) { .price-dots i { transition: none; } }
 
-/* Sign-up step 1: the starting price, moved here from the front page. */
-.sc-price {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 18px;
-  padding: 16px; border: 1px solid var(--sc-line); border-radius: var(--sc-r-card);
-  background: var(--sc-surface); text-align: center; color: var(--sc-ink);
+/* Price first: the headline week price, then the cards, then a small strip. */
+.price-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 4px 0 16px; }
+.price-hero-eyebrow {
+  font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sc-grey);
 }
-.sc-price-from { font-size: 14px; color: var(--sc-grey); }
-.sc-price-figure { display: flex; align-items: baseline; gap: 4px; }
-.sc-price-figure .numeric { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-.sc-price-figure small { font-size: 15px; font-weight: 600; color: var(--sc-grey); }
-.sc-price-tags {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px;
-  margin-top: 6px; font-size: 14px;
+.price-hero-label { margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--sc-grey); }
+.price-hero-figure { display: flex; align-items: baseline; gap: 4px; color: var(--sc-ink); }
+.price-hero-figure span { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.price-hero-figure small { font-size: 17px; font-weight: 600; color: var(--sc-grey); }
+.price-hero .golive-chip { margin-top: 4px; }
+.price-hero .price-honest { margin: 8px 0 0; font-size: 14px; font-weight: 500; color: var(--sc-grey); }
+.price-card-week { display: flex; align-items: baseline; gap: 3px; margin: 2px 0 4px; }
+.price-card-week b { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.price-card-week small { font-size: 14px; font-weight: 600; color: var(--color-panel-muted); }
+.price-strip {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 4px 0 20px; padding: 16px;
+  border: 1px solid var(--sc-line); border-radius: var(--sc-r-card); background: var(--sc-surface); color: var(--sc-ink);
 }
-.sc-price-tags .sc-link { padding: 6px 2px; }
-.sc-price-chip {
-  padding: 3px 10px; border-radius: 999px; background: var(--sc-ok-soft); color: var(--sc-ok-ink);
-  font-size: 12.5px; font-weight: 700;
-}
+.price-strip-title { font-size: 14px; font-weight: 800; }
+.price-strip .price-list { gap: 6px; }
+.price-strip .price-list li { padding: 6px 0 0 20px; border-top-color: var(--sc-line); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.price-strip .price-list li::before { left: 1px; top: calc(6px + 0.3em); width: 10px; height: 6px; border-color: var(--color-mint-ink); }
+.price-strip .price-list.is-locked li::before { top: calc(6px + 0.45em); width: 10px; height: 8px; background: var(--sc-grey); }
+.price-strip .price-list.is-locked li::after { left: 3px; top: calc(6px + 0.45em - 5px); width: 6px; height: 6px; border-color: var(--sc-grey); }
+.price-go { margin-top: 4px; }
+
 .sc-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--sc-link); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
 .sc-tag {
   display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 600;
@@ -5949,16 +5956,6 @@ a.sc-row, button.sc-row { cursor: pointer; }
 }
 .front-parents:hover { background: rgb(251 250 246 / 0.1); border-color: var(--c-on-navy); }
 .front-schools .front-eyebrow { text-align: center; }
-.front-price { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.front-price-from { font-size: 14px; color: var(--c-on-navy-copy); }
-.front-price-figure { display: flex; align-items: baseline; gap: 4px; color: var(--c-on-navy); }
-.front-price-figure .numeric { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-.front-price-figure small { font-size: 15px; font-weight: 600; color: var(--c-on-navy-copy); }
-.front-price-tags {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px;
-  margin-top: 6px; font-size: 14px;
-}
-.front-price-tags a { color: var(--c-on-navy); font-weight: 600; text-decoration: underline; padding: 6px 2px; }
 .front-chip {
   padding: 3px 10px; border-radius: 999px; background: var(--c-green-light); color: var(--c-navy);
   font-size: 12.5px; font-weight: 700;

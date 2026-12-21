@@ -1,10 +1,11 @@
 {% extends "sc/base.html" %}
-{% load money founding %}
+{% load money %}
 {% comment %}
-The public price page (apps/founding). Swipe cards first: what is free while a
-school sets up, what a pass unlocks (apps/founding/included.py, kept in step
-with the setup lock), then one navy card per tier with its four passes
-(founding price bold, full price struck). A tier card leads an owner to the
+The public price page (apps/founding), price first: the headline week price
+(the owner's own, or the lowest), then one navy card per tier with its four
+passes (founding price bold, full price struck; the owner's tier first), then a
+small strip of what is free in setup and what a pass unlocks
+(apps/founding/included.py, kept in step with the setup lock), then Go live. A tier card leads an owner to the
 checkout (always at their own tier), a visitor to sign-up, and other staff
 nowhere. Every tier gets every feature: the line above the cards says so.
 On a laptop the cards sit in a grid and the column is wide (no aside).
@@ -15,24 +16,15 @@ On a laptop the cards sit in a grid and the column is wide (no aside).
   <div class="sc-top">
     {% url 'core:landing' as home %}{% include "sc/_back.html" with href=home %}
   </div>
-  <h1 class="sc-h">Pricing</h1>
-  <p class="price-honest">{{ same_features_line }}</p>
+  <header class="price-hero">
+    <h1 class="price-hero-eyebrow">Pricing</h1>
+    <p class="price-hero-label">{% if hero_is_yours %}Your price{% else %}From{% endif %}</p>
+    <p class="price-hero-figure"><span>{{ hero_price|naira }}</span><small>/week</small></p>
+    {% if card_discount %}<span class="golive-chip">{{ card_discount }}% off · founding schools</span>{% endif %}
+    <p class="price-honest">{{ same_features_line }}</p>
+  </header>
 
   <div class="price-swipe" data-swipe aria-label="Prices">
-    <section class="tier-plan price-card" aria-labelledby="card-free">
-      <h2 id="card-free" class="tier-plan-name">Free while you set up</h2>
-      <ul class="price-list">
-        {% for item in free_in_setup %}<li>{{ item }}</li>{% endfor %}
-      </ul>
-    </section>
-
-    <section class="tier-plan price-card" aria-labelledby="card-pass">
-      <h2 id="card-pass" class="tier-plan-name">Unlocked with a pass</h2>
-      <ul class="price-list is-locked">
-        {% for item in with_a_pass %}<li>{{ item }}</li>{% endfor %}
-      </ul>
-    </section>
-
     {% for plan in tier_cards %}
       {% if card_tap == "checkout" %}
         <a href="{% url 'founding:checkout' plan.tier.number %}" class="tier-plan price-card{% if plan.tier.number == your_tier %} is-yours{% endif %}" aria-labelledby="tier-{{ plan.tier.number }}">
@@ -46,6 +38,7 @@ On a laptop the cards sit in a grid and the column is wide (no aside).
           {% if plan.tier.number == your_tier %}<span class="tier-plan-tag">Your tier</span>{% elif card_discount %}<span class="tier-plan-tag is-founding">{{ card_discount }}% off</span>{% endif %}
         </div>
         <p class="tier-plan-for">{{ plan.tier.label }} in fees a term</p>
+        <p class="price-card-week"><b>{{ plan.week.founding|naira }}</b><small>/week</small></p>
         <dl class="tier-plan-prices">
           {% for title, cell in plan.prices %}
             <div>
@@ -67,38 +60,27 @@ On a laptop the cards sit in a grid and the column is wide (no aside).
     {% endfor %}
   </div>
   <div class="price-dots" data-swipe-dots aria-hidden="true">
-    <i></i><i></i>{% for plan in tier_cards %}<i></i>{% endfor %}
+    {% for plan in tier_cards %}<i></i>{% endfor %}
   </div>
 
-  <p class="sc-note">{{ founding.no_vacation_charge }}</p>
-
-  <div class="sc-card">
-    <b>Setup</b>
-    {% if founding.setup_fee %}
-      <div class="sc-kv"><span>Setup fee</span><b>{{ founding.setup_fee|naira }}</b></div>
-      <div class="sc-kv"><span>Founding School Cohort</span><b>Free (worth {{ founding.setup_fee|naira }})</b></div>
-    {% else %}
-      <div class="sc-kv"><span>Founding School Cohort</span><b>Free</b></div>
-    {% endif %}
-    <p class="sc-note">We set up your classes, fees and students with you on a call.</p>
+  <div class="price-strip">
+    <section aria-labelledby="card-free">
+      <h2 id="card-free" class="price-strip-title">Free in setup</h2>
+      <ul class="price-list">
+        {% for item in free_in_setup %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </section>
+    <section aria-labelledby="card-pass">
+      <h2 id="card-pass" class="price-strip-title">With a pass</h2>
+      <ul class="price-list is-locked">
+        {% for item in with_a_pass %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    </section>
   </div>
 
-  <div class="sc-card">
-    <b>Founding School Cohort</b>
-    <p class="sc-note">{{ founding.why_limited }} Only {{ founding.total_places }} schools this round. You get:</p>
-    <ul class="sc-lines">
-      {% for perk in founding.perks %}<li>{{ perk }}</li>{% endfor %}
-    </ul>
-  </div>
-
-  <div class="sc-card">
-    <b>Paying</b>
-    <p class="sc-note">Pick a pass: a week, a month, a term or three terms.{% if founding.founding_discount %} Founding schools get {{ founding.founding_discount }}% off for their first three terms.{% endif %} No auto-renew. {{ founding.refund_line }}</p>
-  </div>
-
-  {% if card_tap == "signup" %}
-    <div class="sc-gap"></div>
-    {% founding_button "sc-pill sc-pill-mint" "sc-note sc-center" %}
+  {% if go_live_href %}
+    <a href="{{ go_live_href }}" class="sc-pill sc-pill-mint price-go">Go live</a>
+    {% if go_live_line %}<p class="sc-note sc-center">{{ go_live_line }}</p>{% endif %}
   {% endif %}
   <div class="sc-gap"></div>
 {% endblock %}

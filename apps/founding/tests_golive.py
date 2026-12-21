@@ -126,7 +126,7 @@ class OneFrontDoorTests(TestCase):
     def test_signup_says_join_the_pioneers_with_places_left(self):
         open_setup()
         page = self.client.get(reverse("core:signup"))
-        self.assertContains(page, "Join the Founding School Cohort")
+        self.assertContains(page, '<p class="sc-eyebrow">Go live</p>')
         self.assertContains(page, "Only 15 schools this term")
 
     def test_full_group_keeps_the_form_as_the_waitlist(self):

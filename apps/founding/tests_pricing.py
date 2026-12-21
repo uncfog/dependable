@@ -1,39 +1,29 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from . import config
 
 
 class PricingPageTests(TestCase):
-    def test_tiers_setup_and_perks(self):
+    def test_price_first_and_only_the_price_cards(self):
         page = self.client.get(reverse("pricing"))
         self.assertEqual(page.status_code, 200)
-        for text in ("₦45,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000",
-                     "Pick a pass", "40% off",
-                     "Free setup, in minutes",
-                     "One feature vote every term",
-                     "Your price held for 3 terms, then increases capped at 15% a year",
-                     "Founding School Cohort status", "There is no charge for the long August and September vacation.",
-                     "Join the Founding School Cohort"):
+        for text in ("₦45,000", "₦60,000", "₦120,000", "₦250,000", "₦500,000", "40% off",
+                     '<p class="price-hero-label">From</p>',
+                     "<span>₦4,500</span><small>/week</small>",
+                     f'<a href="{reverse("core:signup")}" class="sc-pill sc-pill-mint price-go">Go live</a>',
+                     "Only 15 schools this term"):
             with self.subTest(text=text):
                 self.assertContains(page, text)
-        self.assertNotContains(page, "founder")
-        self.assertNotContains(page, "lot fee")
+        # The Setup, Founding School Cohort and Paying boxes are gone.
+        for text in ("Founding School Cohort", "<b>Setup</b>", "<b>Paying</b>", "founder", "lot fee"):
+            with self.subTest(text=text):
+                self.assertNotContains(page, text)
 
     def test_no_phone_number_for_search_engines(self):
         """The page is indexed, so the owner's own WhatsApp number stays off it."""
         page = self.client.get(reverse("pricing"))
         self.assertNotContains(page, "0813 551 3401")
         self.assertNotContains(page, "wa.me/")
-
-    def test_setup_fee_shown_when_set(self):
-        original = config.SETUP_FEE
-        config.SETUP_FEE = 150_000
-        try:
-            page = self.client.get(reverse("pricing"))
-        finally:
-            config.SETUP_FEE = original
-        self.assertContains(page, "Free (worth ₦150,000)")
 
     def test_linked_from_the_form(self):
         from .testing import close_group

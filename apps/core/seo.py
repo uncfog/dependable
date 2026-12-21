@@ -60,8 +60,8 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
     ),
     PublicPage(
         url_name="core:signup",
-        label="Join the Founding School Cohort",
-        title=f"Join the Founding School Cohort · {PRODUCT_NAME}",
+        label="Go live",
+        title=f"Go live · {PRODUCT_NAME}",
         description=(
             f"Be one of the first schools on {PRODUCT_NAME}. Create your school "
             "account, import your students and fees, see your price, and pay "
@@ -82,8 +82,8 @@ PUBLIC_PAGES: tuple[PublicPage, ...] = (
         label="Pricing",
         title=f"Pricing · {PRODUCT_NAME}",
         description=(
-            f"What {PRODUCT_NAME} costs a term, by how much your school collects in "
-            "fees, and what the Founding School Cohort gets: free setup and a price held for three terms."
+            f"What {PRODUCT_NAME} costs a week, a month or a term, by how much your "
+            "school collects in fees. Every tier includes every feature."
         ),
     ),
     PublicPage(
