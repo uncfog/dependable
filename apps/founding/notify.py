@@ -143,6 +143,20 @@ def send_owner_email(application) -> bool:
     return True
 
 
+def email_owner(subject: str, body: str) -> bool:
+    """A plain email to the platform owner. Skipped, and logged, when no address is set."""
+    to = _owner_email()
+    if not to:
+        logger.warning("Owner email %r not sent: no FOUNDING_NOTIFY_EMAIL or PLATFORM_OWNER_EMAIL.", subject)
+        return False
+    try:
+        EmailMultiAlternatives(subject=subject, body=body, to=[to]).send()
+    except Exception:
+        logger.exception("Owner email %r could not be sent", subject)
+        return False
+    return True
+
+
 def application_summary(application) -> str:
     """The Telegram line for a new application: school, tier, quote and phone."""
     waiting = application.status == Status.WAITING

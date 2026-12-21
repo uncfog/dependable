@@ -155,7 +155,14 @@ def read_request(pk: int) -> None:
             MigrationRequest.all_objects.filter(pk=pk).update(
                 busy_until=timezone.now() + HOLD
             )
-        finish(request)
+        try:
+            finish(request)
+        except Exception:
+            # Without this the page waits for ever, and every poll tries again.
+            log.exception("Preparing the list for request %s failed", pk)
+            request.refresh_from_db()
+            if request.status == HelpStatus.READING:
+                hand_to_team(request, "We couldn't prepare your list. The team has been told.")
     finally:
         MigrationRequest.all_objects.filter(pk=pk).update(busy_until=None)
 
@@ -381,12 +388,21 @@ def tell_team(request: MigrationRequest, why: str = "") -> None:
     from apps.notifications.models import Kind
 
     team = User.objects.filter(role=Role.PLATFORM_OWNER, is_active=True)
-    notify(
-        team, kind=Kind.IMPORT,
-        title=f"{request.school.name}: {request.get_kind_display()}",
-        body=why or "A school sent its records for the team to type in.",
-        url=reverse("records_help:detail", args=[request.pk]),
-    )
+    title = f"{request.school.name}: {request.get_kind_display()}"
+    body = why or "A school sent its records for the team to type in."
+    path = reverse("records_help:detail", args=[request.pk])
+    notify(team, kind=Kind.IMPORT, title=title, body=body, url=path)
+    email_team(title, body, path)
+
+
+def email_team(title: str, body: str, path: str) -> None:
+    """Tell the platform owner by email as well, so a request is never waiting unseen."""
+    from apps.core.emails import _site
+    from apps.founding.notify import email_owner
+
+    site = _site()
+    link = f"\n\nOpen it: {site[0]}{path}" if site else ""
+    email_owner(f"SchoolCord: {title}", f"{body}{link}\n")
 
 
 def tell_school(request: MigrationRequest) -> None:

@@ -7,6 +7,7 @@ from io import BytesIO, StringIO
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core import mail
 from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
@@ -365,6 +366,76 @@ class EditTheHardOnesTests(HelpTestCase):
         url = reverse("onboarding:help_file", args=[self.page.pk])
         self.assertIn("attachment", self.client.get(url)["Content-Disposition"])
         self.assertIn("inline", self.client.get(url + "?inline=1")["Content-Disposition"])
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key", PLATFORM_OWNER_EMAIL="owner@example.com",
+                   FOUNDING_NOTIFY_EMAIL="", PUBLIC_BASE_URL="https://example.com")
+class WhenPreparingTheListFailsTests(HelpTestCase):
+    def snap_with_a_storage_failure(self):
+        with mock.patch.object(reader, "_ask", return_value=[read_child()]), \
+                mock.patch("apps.onboarding.staging.stage", side_effect=OSError("bucket said no")):
+            self.snap()
+        return MigrationRequest.all_objects.get()
+
+    def test_the_request_goes_to_the_team_instead_of_waiting_for_ever(self):
+        help_request = self.snap_with_a_storage_failure()
+        self.assertEqual(help_request.status, HelpStatus.WITH_TEAM)
+        self.assertEqual(help_request.reader_note, "We couldn't prepare your list. The team has been told.")
+        self.assertIsNone(help_request.busy_until)
+        self.assertTrue(Notification.objects.filter(recipient=self.team).exists())
+        data = self.client.get(reverse("onboarding:help_progress", args=[help_request.pk])).json()
+        self.assertEqual(data["stage"], "team")  # the page stops polling
+        self.assertContains(self.client.get(help_request.get_absolute_url()), "With the SchoolCord team")
+
+    def test_the_platform_owner_is_emailed_with_a_link(self):
+        help_request = self.snap_with_a_storage_failure()
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["owner@example.com"])
+        self.assertIn(help_request.school.name, message.subject)
+        self.assertIn(f"https://example.com{reverse('records_help:detail', args=[help_request.pk])}", message.body)
+        self.assertIn("couldn't prepare your list", message.body)
+
+    @override_settings(PLATFORM_OWNER_EMAIL="", FOUNDING_NOTIFY_EMAIL="")
+    def test_no_address_means_no_email_and_no_crash(self):
+        self.snap_with_a_storage_failure()
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_request_sent_to_the_team_is_emailed_too(self):
+        self.client.post(reverse("onboarding:assist"), {
+            "contact_phone": "08035550000", "branch": self.north.pk, "pages": [photo()],
+        })
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Do it for us", mail.outbox[0].subject)
+
+    def test_the_file_types_the_app_takes_are_known_to_the_server(self):
+        import mimetypes
+
+        self.assertEqual(mimetypes.guess_type("list.xlsx")[0],
+                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.assertEqual(mimetypes.guess_type("IMG_1.heic")[0], "image/heic")
+        self.assertEqual(mimetypes.guess_type("a.csv")[0], "text/csv")
+        self.assertEqual(mimetypes.guess_type("scan.webp")[0], "image/webp")
+
+
+@override_settings(ANTHROPIC_API_KEY="test-key")
+class WhenSavingCorrectionsCannotRebuildTests(HelpTestCase):
+    def test_a_failed_rebuild_keeps_the_old_list_and_says_so(self):
+        with mock.patch.object(reader, "_ask", return_value=[read_child("Gare", "Ejiata", hard_to_read=True)]):
+            self.snap()
+        help_request = MigrationRequest.all_objects.get()
+        old = help_request.batch_id
+        page = help_request.files.get()
+        with mock.patch("apps.onboarding.staging.stage", side_effect=OSError("bucket said no")):
+            response = self.client.post(reverse("onboarding:help_review", args=[help_request.pk]), {
+                f"f{page.pk}-0-first_name": "Gary", f"f{page.pk}-0-last_name": "Ejiata",
+                f"f{page.pk}-0-class_name": "JSS 1", f"f{page.pk}-0-parent_phone": "",
+                f"f{page.pk}-0-amount_owed": "",
+            }, follow=True)
+        self.assertContains(response, "could not be rebuilt")
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.batch_id, old)
+        self.assertTrue(ImportBatch.objects.filter(pk=old).exists())
 
 
 class AssistTests(HelpTestCase):

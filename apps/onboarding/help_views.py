@@ -355,7 +355,12 @@ class HelpReviewView(ImportMixin, View):
                     changed = True
             if changed:
                 page.save(update_fields=["rows"])
-        reader.restage(help_request)
+        try:
+            reader.restage(help_request)
+        except Exception:
+            reader.log.exception("Saving corrections for request %s failed", help_request.pk)
+            messages.error(request, "Your changes are saved, but the list could not be rebuilt. Try again.")
+            return HttpResponseRedirect(help_request.get_absolute_url())
         messages.success(
             request, f"Saved. {len(cleaned)} pupil{'' if len(cleaned) == 1 else 's'} checked."
         )
