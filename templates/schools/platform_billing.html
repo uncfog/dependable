@@ -42,18 +42,26 @@ call apps.schools.billing.confirm_order.
             <span class="min-w-0">
               <a href="{% url 'core:platform_school' order.school.pk %}" class="block font-bold text-ink-900 hover:underline">{{ order.school.name }}</a>
               <span class="sub-line">
-                {{ order.get_plan_display }} &middot; <span class="tabular-nums">{{ order.amount_naira|naira }}</span> &middot;
+                {{ order.get_plan_display }} &middot; <span class="tabular-nums">{{ order.amount_due|naira }}</span> due &middot;
                 reference <span class="tabular-nums">{{ order.reference }}</span>
+                {% if order.amount_due != order.amount_naira %}
+                  <span class="block">Expired: placed at {{ order.amount_naira|naira }}, so a late payment needs today's price.</span>
+                {% endif %}
               </span>
             </span>
             <span class="flex items-center gap-3">
-              {% if order.status == "transfer_reported" %}
+              {% if order.expired %}
+                <span class="status-pill status-void">Expired</span>
+              {% elif order.status == "transfer_reported" %}
                 <span class="status-pill status-pending">Reported {{ order.transfer_reported_at|date:"j M" }}</span>
               {% else %}
                 <span class="status-pill status-partial">Not reported yet</span>
               {% endif %}
-              <form method="post" action="{% url 'core:platform_billing_confirm' order.pk %}">
+              <form method="post" action="{% url 'core:platform_billing_confirm' order.pk %}" class="flex items-center gap-2">
                 {% csrf_token %}
+                <label for="received-{{ order.pk }}" class="sr-only">Amount received for {{ order.reference }} (₦)</label>
+                <input id="received-{{ order.pk }}" name="amount_received" class="field-input w-32 tabular-nums"
+                       inputmode="numeric" autocomplete="off" required placeholder="₦ received">
                 <button type="submit" class="btn btn-lime btn-sm">Confirm received</button>
               </form>
             </span>
@@ -62,6 +70,7 @@ call apps.schools.billing.confirm_order.
       </ul>
       <p class="mt-3 text-xs text-ink-500">
         Confirm only once the money is in the account, with the reference on the narration.
+        Type the amount your bank shows for it: less than is due and nothing changes.
         Confirming switches the school to the plan and makes it active.
       </p>
     {% else %}

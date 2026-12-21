@@ -281,6 +281,9 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3  # three days
 BILLING_BANK_NAME = os.environ.get("BILLING_BANK_NAME", "")
 BILLING_ACCOUNT_NAME = os.environ.get("BILLING_ACCOUNT_NAME", "")
 BILLING_ACCOUNT_NUMBER = os.environ.get("BILLING_ACCOUNT_NUMBER", "")
+# How many days a plan order holds its price. After that an unreported order
+# expires and the checkout makes a new one at the current price.
+PLAN_ORDER_VALID_DAYS = int(os.environ.get("PLAN_ORDER_VALID_DAYS", "7"))
 
 # --- Join the Pioneers (apps/founding) ------------------------------------
 # "Join the Pioneers" leads straight to sign-up (/signup/): the school starts in

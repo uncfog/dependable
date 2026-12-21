@@ -1,6 +1,6 @@
 from collections import Counter
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db import transaction
 from django.utils import timezone
 from django.utils.html import format_html
@@ -192,6 +192,7 @@ class PlanOrderAdmin(admin.ModelAdmin):
         "school",
         "plan",
         "amount_naira",
+        "amount_received_naira",
         "status",
         "transfer_reported_at",
         "paid_at",
@@ -217,11 +218,34 @@ class PlanOrderAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def get_readonly_fields(self, request, obj=None):
+        # The amount received is the one thing typed here, and only while the order
+        # is open: it is what the confirm action checks against the amount due.
+        if obj is not None and obj.status in billing.OPEN_STATUSES:
+            return self.readonly_fields
+        return self.readonly_fields + ("amount_received_naira",)
+
     @admin.action(description="Confirm payment and switch the school to this plan")
     def mark_paid_and_activate(self, request, queryset):
-        # The same function the Plans & billing screen uses.
-        switched = sum(1 for order in queryset if billing.confirm_order(order))
+        # The same function the Plans & billing screen uses. A bulk action has no
+        # amount box, so it uses the amount received saved on each order first.
+        results = [
+            (order, billing.confirm_order(order, order.amount_received_naira))
+            for order in queryset
+        ]
+        switched = sum(1 for _, r in results if r is billing.ConfirmResult.CONFIRMED)
         self.message_user(request, f"{switched} school(s) switched to the plan they paid for.")
+        held = [
+            order.reference for order, r in results
+            if r in (billing.ConfirmResult.NO_AMOUNT, billing.ConfirmResult.SHORT)
+        ]
+        if held:
+            self.message_user(
+                request,
+                "Not confirmed, because no amount received is saved on the order or it "
+                f"is less than the amount due: {', '.join(held)}.",
+                level=messages.WARNING,
+            )
 
 
 

@@ -58,14 +58,15 @@ class PlatformBillingTests(TestCase):
     def test_confirming_switches_the_plan_once(self):
         self.client.force_login(self.platform)
         url = reverse("core:platform_billing_confirm", args=[self.order.pk])
-        self.client.post(url)
+        self.client.post(url, {"amount_received": "45,000"})
         self.order.refresh_from_db()
         self.school.refresh_from_db()
         self.assertEqual(self.order.status, PlanOrder.Status.PAID)
+        self.assertEqual(self.order.amount_received_naira, 45_000)
         self.assertEqual(self.school.plan, Plan.STARTER)
         self.assertEqual(self.school.status, SchoolStatus.ACTIVE)
         paid_at = self.order.paid_at
-        self.client.post(url)
+        self.client.post(url, {"amount_received": "45000"})
         self.order.refresh_from_db()
         self.assertEqual(self.order.paid_at, paid_at)
 
@@ -169,3 +170,52 @@ class EditablePriceTests(TestCase):
         self.post_prices(**{"starter-price_naira": "1"})
         self.assertEqual(PlanPrice.objects.get(plan=Plan.STARTER).price_naira, 45_000)
         self.assertFalse(PlanPriceChange.objects.exists())
+
+
+@override_settings(
+    BILLING_BANK_NAME="Test Bank", BILLING_ACCOUNT_NAME="Test Ltd", BILLING_ACCOUNT_NUMBER="0123456789"
+)
+class ConfirmAmountTests(TestCase):
+    """The platform owner types what arrived; less than is due changes nothing."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Riverbank", slug="riverbank", plan=Plan.TRIAL,
+                                            status=SchoolStatus.TRIALING)
+        self.platform = User.objects.create_user(
+            username="platform", password="x-pass-123!", role=Role.PLATFORM_OWNER
+        )
+        self.order = PlanOrder.all_objects.create(
+            school=self.school, plan=Plan.GROWTH, amount_naira=90_000, reference="PLN-T2",
+            status=PlanOrder.Status.TRANSFER_REPORTED,
+        )
+        self.client.force_login(self.platform)
+        self.url = reverse("core:platform_billing_confirm", args=[self.order.pk])
+
+    def assertNotConfirmed(self):
+        self.order.refresh_from_db()
+        self.school.refresh_from_db()
+        self.assertEqual(self.order.status, PlanOrder.Status.TRANSFER_REPORTED)
+        self.assertIsNone(self.order.amount_received_naira)
+        self.assertEqual(self.school.plan, Plan.TRIAL)
+
+    def test_a_short_payment_is_not_confirmed(self):
+        response = self.client.post(self.url, {"amount_received": "9000"}, follow=True)
+        self.assertNotConfirmed()
+        self.assertContains(response, "needs ₦90,000")
+
+    def test_no_amount_or_a_garbled_one_is_not_confirmed(self):
+        for value in (None, "", "ninety thousand", "-90000", "90000.50"):
+            data = {} if value is None else {"amount_received": value}
+            self.client.post(self.url, data)
+            self.assertNotConfirmed()
+
+    def test_the_full_amount_or_more_confirms(self):
+        self.client.post(self.url, {"amount_received": "₦90,000.00"})
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, PlanOrder.Status.PAID)
+        self.assertEqual(self.order.amount_received_naira, 90_000)
+
+    def test_the_screen_asks_for_the_amount_without_filling_it_in(self):
+        response = self.client.get(reverse("core:platform_billing"))
+        self.assertContains(response, 'name="amount_received"')
+        self.assertNotContains(response, 'value="90000"')

@@ -32,7 +32,9 @@ from apps.core.views import RoleDashboardMixin
 from .models import Plan, PlanOrder, PlanPrice, PlanPriceChange, School
 from .plans import offer_for, offers
 
-from .billing import OPEN_STATUSES, confirm_order
+from .billing import (
+    OPEN_STATUSES, ConfirmResult, amount_due, confirm_order, expires_at, is_expired,
+)
 
 
 def bank_details() -> dict[str, str]:
@@ -104,12 +106,19 @@ class PlanCheckoutView(ManagePlanMixin, TemplateView):
             )
             return redirect("billing:checkout")
 
-        # Reuse an open order for the same plan rather than stacking up duplicates.
+        # Reuse an open order for the same plan rather than stacking up duplicates,
+        # unless it has expired: then it is set aside, and the new order carries
+        # today's price.
         order = (
             PlanOrder.objects.filter(plan=offer.plan, status__in=OPEN_STATUSES)
             .order_by("-created_at")
             .first()
         )
+        if order is not None and is_expired(order):
+            if order.status == PlanOrder.Status.AWAITING_TRANSFER:
+                order.status = PlanOrder.Status.CANCELLED
+                order.save(update_fields=["status", "updated_at"])
+            order = None
         if order is None:
             order = PlanOrder.objects.create(
                 school=school,
@@ -131,6 +140,8 @@ class PlanOrderView(ManagePlanMixin, TemplateView):
             setup_pending=bool(self.request.session.get(SETUP_AFTER_PLAN)),
             order=order,
             offer=offer_for(order.plan),
+            expired=is_expired(order),
+            expires_at=expires_at(order),
             bank=bank_details(),
             bank_ready=bank_details_ready(),
             page_title="Pay for your plan",
@@ -143,7 +154,13 @@ class PlanOrderReportView(ManagePlanMixin, View):
 
     def post(self, request, reference):
         order = get_object_or_404(PlanOrder.objects, reference=reference)
-        if order.status == PlanOrder.Status.AWAITING_TRANSFER:
+        if is_expired(order):
+            messages.error(
+                request,
+                "This order has expired. Choose the plan again for a new order at "
+                "today's price before you pay.",
+            )
+        elif order.status == PlanOrder.Status.AWAITING_TRANSFER:
             order.status = PlanOrder.Status.TRANSFER_REPORTED
             order.transfer_reported_at = timezone.now()
             order.save(update_fields=["status", "transfer_reported_at", "updated_at"])
@@ -166,6 +183,13 @@ def plan_cards(counts: dict[str, int] | None = None) -> list[SimpleNamespace]:
     ]
 
 
+def _with_due(order: PlanOrder) -> PlanOrder:
+    """What the confirm row needs: the amount due now, and whether it expired."""
+    order.amount_due = amount_due(order)
+    order.expired = is_expired(order)
+    return order
+
+
 class PlatformBillingView(RoleDashboardMixin, TemplateView):
     """The platform owner's Plans & billing: the price list the landing page and the
     checkout share, the transfers waiting to be confirmed, and every school's plan."""
@@ -181,9 +205,10 @@ class PlatformBillingView(RoleDashboardMixin, TemplateView):
         orders = PlanOrder.all_objects.select_related("school")
         context.update(
             plan_offers=plan_cards(counts),
-            waiting=list(
-                orders.filter(status__in=OPEN_STATUSES).order_by("-status", "created_at")
-            ),
+            waiting=[
+                _with_due(order)
+                for order in orders.filter(status__in=OPEN_STATUSES).order_by("-status", "created_at")
+            ],
             recently_paid=list(orders.filter(status=PlanOrder.Status.PAID).order_by("-paid_at")[:10]),
             schools=list(School.objects.order_by("name")),
             unlisted_plans=[
@@ -202,14 +227,32 @@ class PlatformConfirmOrderView(RoleDashboardMixin, View):
 
     def post(self, request, pk):
         order = get_object_or_404(PlanOrder.all_objects.select_related("school"), pk=pk)
-        if confirm_order(order):
+        due = amount_due(order)
+        result = confirm_order(order, parse_naira(request.POST.get("amount_received", "")))
+        if result is ConfirmResult.CONFIRMED:
             messages.success(
                 request,
                 f"{order.school.name} is now on the {offer_for(order.plan).name} plan.",
             )
+        elif result is ConfirmResult.NO_AMOUNT:
+            messages.error(request, "Enter the amount that arrived in the bank to confirm.")
+        elif result is ConfirmResult.SHORT:
+            messages.error(
+                request,
+                f"Not confirmed: {order.reference} needs ₦{due:,} and less than that "
+                "arrived. The school stays on its current plan.",
+            )
         else:
             messages.info(request, "That order was already paid or cancelled.")
         return redirect("core:platform_billing")
+
+
+def parse_naira(text: str) -> int | None:
+    """``"90,000"`` or ``"₦90000"`` to 90000; anything else to ``None``."""
+    cleaned = text.replace(",", "").replace("₦", "").strip()
+    if cleaned.endswith(".00"):
+        cleaned = cleaned[:-3]
+    return int(cleaned) if cleaned.isdigit() else None
 
 
 class PlanPriceForm(forms.Form):

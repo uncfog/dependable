@@ -280,6 +280,9 @@ class PlanOrder(TimeStampedModel):
     )
     plan = models.CharField(max_length=20, choices=Plan.choices)
     amount_naira = models.PositiveIntegerField()
+    #: What actually arrived in the bank, as the platform owner entered it when
+    #: confirming. Blank until then. Confirming refuses less than is due.
+    amount_received_naira = models.PositiveIntegerField(null=True, blank=True)
     #: The narration the school puts on its transfer, so the payment can be matched.
     reference = models.CharField(max_length=24, unique=True)
     status = models.CharField(

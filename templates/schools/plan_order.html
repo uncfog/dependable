@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% comment %}
 One bank-transfer order: the amount, where to pay, the reference to put on the
@@ -28,10 +29,12 @@ transfer, and what happens next. Nothing here moves money.
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="pay-heading" class="text-sm font-semibold text-ink-600">Amount to pay</h2>
-        <p class="mt-1 text-4xl font-extrabold tabular-nums text-ink-900">{{ offer.price_display }}</p>
+        <p class="mt-1 text-4xl font-extrabold tabular-nums text-ink-900">{{ order.amount_naira|naira }}</p>
         <p class="text-sm text-ink-600">per term, {{ offer.students|lower }}</p>
       </div>
-      {% if order.status == "paid" %}
+      {% if expired %}
+        <span class="status-pill status-void">Expired</span>
+      {% elif order.status == "paid" %}
         <span class="status-pill status-paid">{{ order.get_status_display }}</span>
       {% elif order.status == "cancelled" %}
         <span class="status-pill status-void">{{ order.get_status_display }}</span>
@@ -42,7 +45,13 @@ transfer, and what happens next. Nothing here moves money.
       {% endif %}
     </div>
 
-    {% if order.status == "awaiting_transfer" or order.status == "transfer_reported" %}
+    {% if expired %}
+      <p class="mt-6 text-sm text-ink-700">
+        This order expired on {{ expires_at|date:"j M Y" }}, so don't pay it.
+        <a class="font-medium text-brand-800 underline" href="{% url 'billing:checkout' %}">Choose the plan again</a>
+        for a new order at today's price.
+      </p>
+    {% elif order.status == "awaiting_transfer" or order.status == "transfer_reported" %}
       <h3 class="mt-6 text-base font-extrabold text-ink-900">Pay this amount to</h3>
       {% if bank_ready %}
         <dl class="mt-2">
@@ -51,7 +60,10 @@ transfer, and what happens next. Nothing here moves money.
           <div class="kv-row"><dt>Account number</dt><dd class="font-bold tabular-nums">{{ bank.account_number }}</dd></div>
           <div class="kv-row kv-row-total"><dt>Reference</dt><dd class="tabular-nums">{{ order.reference }}</dd></div>
         </dl>
-        <p class="mt-2 text-sm text-ink-600">Put the reference in the transfer's narration, so we can match your payment.</p>
+        <p class="mt-2 text-sm text-ink-600">Put the reference in the transfer's narration, so we can match your payment. Pay the full amount: we switch your plan on only once all of it has arrived.</p>
+        {% if order.status == "awaiting_transfer" %}
+          <p class="mt-2 text-sm text-ink-600">This price holds until {{ expires_at|date:"j M Y" }}. Pay and tell us by then.</p>
+        {% endif %}
       {% else %}
         <p class="mt-2 text-sm text-ink-700">Bank details aren't set up yet. Contact support before you pay.</p>
       {% endif %}
@@ -60,7 +72,12 @@ transfer, and what happens next. Nothing here moves money.
 
   <section class="card card-pad" aria-labelledby="next-heading">
     <h2 id="next-heading" class="card-heading">What happens next</h2>
-    {% if order.status == "awaiting_transfer" %}
+    {% if expired %}
+      <p class="text-sm text-ink-700">
+        Nothing to do on this order.
+        <a class="font-medium text-brand-800 underline" href="{% url 'billing:checkout' %}">Choose a plan</a> to start again.
+      </p>
+    {% elif order.status == "awaiting_transfer" %}
       <p class="text-sm text-ink-700">After you send the transfer, tell us so we know to look for it.</p>
       <form method="post" action="{% url 'billing:order_reported' order.reference %}" class="mt-4">
         {% csrf_token %}
