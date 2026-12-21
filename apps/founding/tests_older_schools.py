@@ -202,3 +202,31 @@ class MigrationDateTests(TestCase):
 
         migration = import_module("apps.founding.migrations.0016_passes_for_every_school")
         self.assertEqual(migration.FIRST_DAY_TO_PAY, datetime.date(2027, 1, 11))
+
+
+class MePlansTests(ForgetTheDate, TestCase):
+    def test_every_owner_sees_every_tier_on_me(self):
+        open_setup()
+        school, owner = older_school()
+        School.all_objects.filter(pk=school.pk).update(passes_on=False)  # even free on purpose
+        self.client.force_login(owner)
+        page = self.client.get(reverse("core:me"))
+        self.assertContains(page, 'id="plans"')
+        for text in ("Tier 1", "Tier 5", "1 Week", "1 Month", "1 Term", "3 Terms", "₦4,500", "<s>₦7,500</s>"):
+            self.assertContains(page, text)
+
+    def test_the_school_tier_is_marked(self):
+        open_setup()
+        _, owner, go_live = setup_school(students=100, fee=150_000)
+        golive.price(go_live)
+        self.client.force_login(owner)
+        self.assertContains(self.client.get(reverse("core:me")), "Your tier")
+
+    def test_other_staff_see_no_plans(self):
+        open_setup()
+        school, _ = older_school()
+        bursar = User.objects.create_user(
+            "bursar-plans", password="pw-long-enough-123", role=Role.BURSAR, school=school,
+        )
+        self.client.force_login(bursar)
+        self.assertNotContains(self.client.get(reverse("core:me")), 'id="plans"')

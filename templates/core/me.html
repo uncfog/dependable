@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 
 {% comment %}
 Me: the bottom bar's last item. Who is signed in, the school's settings this
@@ -35,6 +36,33 @@ nothing appears here that the sidebar would not offer.
           </span>
         </div>
       </div>
+    </section>
+  {% endif %}
+
+  {% if tier_plans %}
+    {# Every tier, always, like an app's plans in its settings. #}
+    <section id="plans" aria-labelledby="me-plans" class="scroll-mt-20 space-y-2">
+      <h2 id="me-plans" class="section-label">Plans</h2>
+      <div class="tier-plans" role="list">
+        {% for plan in tier_plans.tiers %}
+          <article class="tier-plan{% if plan.tier.number == tier_plans.yours %} is-yours{% endif %}" role="listitem" aria-labelledby="tier-{{ plan.tier.number }}">
+            <div class="tier-plan-head">
+              <h3 id="tier-{{ plan.tier.number }}" class="tier-plan-name">Tier {{ plan.tier.number }}</h3>
+              {% if plan.tier.number == tier_plans.yours %}<span class="tier-plan-tag">Your tier</span>{% elif tier_plans.discount %}<span class="tier-plan-tag is-founding">{{ tier_plans.discount }}% off</span>{% endif %}
+            </div>
+            <p class="tier-plan-for">{{ plan.tier.label }} in fees a term</p>
+            <dl class="tier-plan-prices">
+              {% for title, cell in plan.prices %}
+                <div>
+                  <dt>{{ title }}</dt>
+                  <dd>{% if cell.founding != cell.full %}<s>{{ cell.full|naira }}</s> {% endif %}<b>{{ cell.founding|naira }}</b></dd>
+                </div>
+              {% endfor %}
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+      <a class="row-meta inline-block underline" href="{% url 'pricing' %}">How tiers work</a>
     </section>
   {% endif %}
 

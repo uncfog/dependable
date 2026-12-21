@@ -115,6 +115,32 @@ def _pass_row(school, user) -> dict | None:
     return {"title": f"{titles.get(kind, 'Pass')} pass", "until": school.paid_until}
 
 
+def _tier_plans(school, user) -> dict | None:
+    """Every tier and what its passes cost, for an owner's Me tab, always: like
+    an app's plans in its settings. The school's own tier is marked."""
+    if school is None or user.role != Role.SCHOOL_OWNER:
+        return None
+    from apps.founding.models import GoLive, PioneerSettings
+    from apps.founding.overview import KINDS, TITLES, price_rows
+    from apps.founding.passes import discount_for
+
+    settings = PioneerSettings.load()
+    go_live = GoLive.objects.filter(school=school).first()
+    discount = discount_for(go_live, settings=settings) if go_live else settings.founding_discount_percent
+    rows = price_rows(discount)
+    if not rows:
+        return None
+    titles = [TITLES[kind] for kind in KINDS]
+    return {
+        "discount": discount,
+        "yours": go_live.tier if go_live else None,
+        "tiers": [
+            {"tier": row.tier, "prices": list(zip(titles, row.cells))}
+            for row in rows
+        ],
+    }
+
+
 class MeView(LoginRequiredMixin, TemplateView):
     """The account's own page: who you are, your school's settings, your settings."""
 
@@ -188,6 +214,7 @@ class MeView(LoginRequiredMixin, TemplateView):
         context["initials"] = "".join(part[0] for part in full_name.split()[:2]).upper()
         context["school_name"] = school.name if school else ""
         context["pass_row"] = _pass_row(school, user)
+        context["tier_plans"] = _tier_plans(school, user)
         context["page_title"] = "Me"
         return context
 

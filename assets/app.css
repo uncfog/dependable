@@ -3926,6 +3926,38 @@ a.lock-cue:hover { border-color: var(--color-ink-300); }
 /* The plan picker: a bottom sheet on a phone, a centred card from sm up. */
 /* The pass paywall: navy, cards side by side that scroll on a phone, a mint
    Continue. In full on the Me tab and in step 2 of Go live. */
+/* Me tab: every tier, always, in a row of navy cards (an app's plans in settings). */
+.tier-plans {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 82%); gap: 0.75rem;
+  margin: 0 -1rem; padding: 0.25rem 1rem 0.5rem; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; scrollbar-width: none;
+}
+.tier-plans::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .tier-plans { grid-auto-columns: minmax(15rem, 46%); } }
+.tier-plan {
+  display: flex; flex-direction: column; gap: 0.5rem; padding: 1.125rem 1.125rem 1rem;
+  border: 2px solid transparent; border-radius: 22px; background-color: var(--color-panel);
+  color: var(--c-white); scroll-snap-align: start;
+}
+.tier-plan.is-yours { border-color: var(--color-mint); }
+.tier-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.tier-plan-name { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+.tier-plan-tag {
+  padding: 0.125rem 0.5rem; border-radius: 999px; background-color: var(--color-mint);
+  color: var(--color-on-mint); font-size: 0.6875rem; font-weight: 800; white-space: nowrap;
+}
+.tier-plan-tag.is-founding { background-color: rgb(255 255 255 / 0.12); color: var(--c-white); }
+.tier-plan-for { font-size: 0.8125rem; color: var(--color-panel-muted); }
+.tier-plan-prices { display: grid; gap: 0.375rem; margin-top: 0.25rem; }
+.tier-plan-prices > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+  padding-top: 0.375rem; border-top: 1px solid rgb(255 255 255 / 0.1); font-size: 0.875rem;
+}
+.tier-plan-prices dt { color: var(--color-panel-muted); }
+.tier-plan-prices dd { font-variant-numeric: tabular-nums; }
+.tier-plan-prices s { margin-right: 0.25rem; font-size: 0.75rem; color: var(--color-panel-muted); }
+.tier-plan-prices b { font-weight: 800; }
+
 .paywall-top { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0 1.25rem; }
 .paywall-title { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 700; color: var(--color-panel-muted); }
 .paywall-close {
