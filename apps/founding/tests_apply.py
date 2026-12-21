@@ -97,7 +97,7 @@ class ApplyPageTests(TestCase):
         self.reopen()
         page = self.client.get(reverse("core:landing"))
         self.assertContains(page, "Join the Founding School Cohort")
-        self.assertContains(page, "Only 10 schools this term · set up in minutes")
+        self.assertContains(page, "Only 15 schools this term · set up in minutes")
 
     def test_submit_joins_the_waitlist(self):
         response = self.client.post(self.url, valid_data())
@@ -115,7 +115,7 @@ class ApplyPageTests(TestCase):
             "Bright Future School", "₦60,000", "₦20,000", "₦40,000",  # price, slot fee, first-term balance
             "It is credited against your first term.", "Free for the Founding School Cohort",
             "What's included", "Free setup, in minutes",
-            app.quote_valid_until.strftime("%-d %B %Y"), "10 of 10",  # places left
+            app.quote_valid_until.strftime("%-d %B %Y"), "15 of 15",  # places left
             config.REFUND_LINE.replace("'", "&#x27;"),
             "Pay slot fee", "Send proof on WhatsApp",
         ):

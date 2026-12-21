@@ -66,7 +66,7 @@ class TierConfigTests(TestCase):
     def test_settings_defaults(self):
         s = PioneerSettings.load()
         self.assertEqual((s.total_places, s.quote_valid_days, s.price_hold_terms, s.increase_cap_percent),
-                         (10, 7, 3, 15))
+                         (15, 7, 3, 15))
         self.assertEqual(s.price_lock_words, "3 terms")
         self.assertEqual(PioneerSettings.objects.count(), 1)
         PioneerSettings(total_places=12).save()  # always the one row

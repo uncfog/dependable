@@ -178,7 +178,7 @@ class PioneerSettings(models.Model):
     Credentials stay in environment variables; nothing secret is stored here.
     """
 
-    total_places = models.PositiveSmallIntegerField("Founding School Cohort places", default=10)
+    total_places = models.PositiveSmallIntegerField("Founding School Cohort places", default=15)
     quote_valid_days = models.PositiveSmallIntegerField("quote valid for (days)", default=7)
     price_hold_terms = models.PositiveSmallIntegerField("price held for (terms)", default=3)
     increase_cap_percent = models.PositiveSmallIntegerField("yearly increase cap after that (%)", default=15)

@@ -39,7 +39,7 @@ class AdminActionTests(TestCase):
         page = self.client.get(self.url + "?status__exact=quoted")
         self.assertContains(page, "Bright Future School")
         self.assertNotContains(self.client.get(self.url + "?status__exact=declined"), "Bright Future School")
-        self.assertContains(page, "Founding School Cohort places left: 10")
+        self.assertContains(page, "Founding School Cohort places left: 15")
 
     def test_no_add_button(self):
         self.assertEqual(self.client.get(reverse("admin:founding_pioneerapplication_add")).status_code, 403)
@@ -48,7 +48,7 @@ class AdminActionTests(TestCase):
         self.act("mark_paid")
         self.assertEqual(self.app.status, Status.SLOT_PAID)
         self.assertIn("Paid in cash at the office", self.app.admin_note)
-        self.assertEqual(places_left(), 9)  # paying takes the place; approval doesn't take another
+        self.assertEqual(places_left(), 14)  # paying takes the place; approval doesn't take another
 
         self.act("approve_application", "Setup call booked")
         self.assertEqual(self.app.status, Status.ONBOARDED)
@@ -61,7 +61,7 @@ class AdminActionTests(TestCase):
         owner = User.objects.get(email="ada@example.com")
         self.assertEqual((owner.school, owner.role, owner.first_name, owner.last_name),
                          (school, "school_owner", "Ada", "Obi"))
-        self.assertEqual(places_left(), 9)
+        self.assertEqual(places_left(), 14)
         self.assertIsNotNone(self.app.approved_at)
         self.assertIsNotNone(self.app.onboarded_at)
 
@@ -102,7 +102,7 @@ class AdminActionTests(TestCase):
         self.assertEqual(self.app.status, Status.SLOT_PAID)
 
     def test_paying_with_no_places_left_goes_to_the_waiting_list(self):
-        for _ in range(10):
+        for _ in range(15):
             make_application(status=Status.ONBOARDED)
         self.act("mark_paid")
         self.assertEqual(self.app.status, Status.WAITING)

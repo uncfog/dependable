@@ -89,7 +89,7 @@ class StartSetupSignupTests(TestCase):
         self.assertEqual(school.town, "Uvwie, Delta State")
         self.assertIsNotNone(school.go_live.agreed_at)
         self.assertEqual(FoundingEvent.objects.filter(kind=EventKind.SETUP_STARTED).count(), 1)
-        self.assertEqual(places_left(), 10)  # starting setup takes no place
+        self.assertEqual(places_left(), 15)  # starting setup takes no place
 
     def test_the_feedback_box_is_required(self):
         open_setup()
@@ -109,7 +109,7 @@ class ButtonTests(TestCase):
         open_setup()
         b = button()
         self.assertEqual((b["label"], b["href"]), ("Join the Founding School Cohort", reverse("core:signup")))
-        self.assertEqual(b["line"], "Only 10 schools this term · set up in minutes")
+        self.assertEqual(b["line"], "Only 15 schools this term · set up in minutes")
 
 
 
@@ -127,7 +127,7 @@ class OneFrontDoorTests(TestCase):
         open_setup()
         page = self.client.get(reverse("core:signup"))
         self.assertContains(page, "Join the Founding School Cohort")
-        self.assertContains(page, "Only 10 schools this term")
+        self.assertContains(page, "Only 15 schools this term")
 
     def test_full_group_keeps_the_form_as_the_waitlist(self):
         open_setup(total_places=0)
@@ -219,7 +219,7 @@ class GoLivePaymentTests(TestCase):
         self.assertEqual(go_live.status, GoLiveStatus.LIVE)
         self.assertEqual(school.status, SchoolStatus.ACTIVE)
         self.assertEqual((go_live.price_hold_terms, go_live.increase_cap_percent), (3, 15))
-        self.assertEqual(places_left(), 9)
+        self.assertEqual(places_left(), 14)
         self.assertEqual(FoundingEvent.objects.filter(kind=EventKind.DEPOSIT_PAID).count(), 1)
 
     def test_the_wrong_amount_does_nothing(self):
@@ -248,7 +248,7 @@ class GoLivePaymentTests(TestCase):
         go_live.refresh_from_db()
         school.refresh_from_db()
         self.assertEqual((go_live.status, school.status), (GoLiveStatus.SETUP, SchoolStatus.SETUP))
-        self.assertEqual(places_left(), 10)
+        self.assertEqual(places_left(), 15)
 
     def test_a_payment_before_the_price_was_seen_is_not_matched(self):
         open_setup()
