@@ -33,7 +33,6 @@ class SplashCopyTests(SplashTestCase):
         for text in (
             "School fees and termly results, <em>finally all in one place.</em>",
             "Fees and results",
-            "No more digging through WhatsApp for old bank tellers",
             "Every transaction organised",
             "Stress-free result checking",
             "Built for busy parents and school admins",
