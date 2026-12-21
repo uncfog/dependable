@@ -191,7 +191,7 @@ class LandingPriceTests(TestCase):
     def test_the_front_page_shows_the_lowest_pass(self):
         open_setup()
         page = self.client.get(reverse("core:landing"))
-        self.assertContains(page, "a week")
+        self.assertContains(page, "<small>/week</small>")
         self.assertContains(page, "Small schools from")
         self.assertContains(page, "40% off for founding schools")
         self.assertContains(page, reverse("pricing"))
