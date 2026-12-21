@@ -63,10 +63,6 @@
                 <label for="{{ pupil.key }}-parent_phone" class="field-label">Parent phone</label>
                 <input id="{{ pupil.key }}-parent_phone" name="{{ pupil.key }}-parent_phone" value="{{ pupil.values.parent_phone }}" class="field-input" inputmode="tel" autocomplete="off">
               </div>
-              <div>
-                <label for="{{ pupil.key }}-amount_owed" class="field-label">Owes (&#8358;)</label>
-                <input id="{{ pupil.key }}-amount_owed" name="{{ pupil.key }}-amount_owed" value="{{ pupil.values.amount_owed }}" class="field-input" inputmode="decimal" autocomplete="off">
-              </div>
             </div>
             {% if pupil.error %}<p class="field-error" role="alert">{{ pupil.error }}</p>{% endif %}
           </section>

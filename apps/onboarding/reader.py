@@ -1,7 +1,7 @@
 """Snap your notebook: photos of a school's register read into rows it then checks.
 
 Each photo is sent to Anthropic's Claude, which copies out the children it can
-see: name, class, parent, phone, and what is owed. Nothing is added to the
+see: name, class, parent and phone. Nothing is added to the
 school from here. The rows become an ordinary workbook, staged as a draft
 :class:`ImportBatch`, and the school checks every row on the review screen
 before anything is imported.
@@ -47,7 +47,7 @@ _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="notebook")
 
 FIELDS = (
     "admission_number", "first_name", "last_name", "other_names", "sex", "class_name",
-    "parent_name", "parent_phone", "parent_phone_alt", "amount_owed",
+    "parent_name", "parent_phone", "parent_phone_alt",
 )
 
 SCHEMA = {
@@ -72,7 +72,7 @@ SCHEMA = {
 }
 
 SYSTEM = """You copy pupils' details from photos of a Nigerian school's own records:
-class registers, admission books and fee notebooks, usually handwritten.
+class registers and admission books, usually handwritten.
 
 For every pupil on the page, return one entry:
 - first_name, last_name (surname), other_names: as written. Registers often put the
@@ -82,8 +82,6 @@ For every pupil on the page, return one entry:
 - class_name: the pupil's class. If it is clearly one of the school's classes listed
   below, use that exact spelling. Otherwise copy what the page says.
 - parent_name, parent_phone, parent_phone_alt: as written. Phone numbers digits only.
-- amount_owed: what the pupil still owes this term, in naira, digits only, if the
-  page shows it. Otherwise "".
 - hard_to_read: true if you were unsure of any part of this pupil's entry.
 
 Rules:
@@ -336,17 +334,16 @@ def restage(request: MigrationRequest) -> None:
 
 
 def build_workbook(request: MigrationRequest, children: list[dict]) -> bytes:
-    """The pupils as an onboarding workbook: a Students sheet, and opening balances."""
+    """The pupils as an onboarding workbook: a Students sheet only.
+
+    A notebook is a list of pupils, not of money. Each pupil is charged their
+    class's fees for the term by being in the class; nothing the pages say a
+    child owes or has paid is recorded from here.
+    """
     from openpyxl import Workbook
 
-    from apps.fees.models import Term
+    from .sheets import STUDENTS
 
-    from .sheets import FEES, STUDENTS
-
-    terms = Term.all_objects.filter(branch__school_id=request.school_id, is_current=True)
-    if request.branch_id:
-        terms = terms.filter(branch_id=request.branch_id)
-    term = terms.order_by("branch_id").first()
     campus = request.branch.name if request.branch_id else ""
     workbook = Workbook()
     students = workbook.active
@@ -355,11 +352,6 @@ def build_workbook(request: MigrationRequest, children: list[dict]) -> bytes:
     order = ("campus", "admission_number", "first_name", "last_name", "other_names", "sex",
              "school_class", "parent_name", "parent_phone", "parent_phone_alt")
     students.append([headings[key] for key in order])
-    fees = workbook.create_sheet(FEES.name) if term else None
-    if fees is not None:
-        fee_headings = {column.key: column.label for column in FEES.columns}
-        fees.append([fee_headings[key] for key in ("admission_number", "campus", "term", "kind",
-                                                   "amount", "description")])
     numbers = admission_numbers(request, children)
     default_class = request.school_class.display_name if request.school_class_id else ""
     for child, admission in zip(children, numbers):
@@ -367,45 +359,9 @@ def build_workbook(request: MigrationRequest, children: list[dict]) -> bytes:
                   "school_class": (child.get("class_name") or "").strip() or default_class,
                   "campus": campus}
         students.append([values.get(key, "") for key in order])
-        owed = _beyond_class_fee(child.get("amount_owed", ""), values["school_class"], term)
-        if fees is not None and owed > 0:
-            fees.append([admission, campus, term.name, "Opening balance", f"{owed.normalize():f}",
-                         "Owed when the records came to SchoolCord"])
     out = BytesIO()
     workbook.save(out)
     return out.getvalue()
-
-
-def _beyond_class_fee(text: str, class_name: str, term):
-    """What a pupil owes on top of their class's fees for this term.
-
-    A pupil is charged their class's fee total for the term by being in the
-    class, so the notebook's "still owes" is not added on top of it: only what
-    is more than the class total (money left from an earlier term) becomes an
-    opening balance. A class with no fees set for the term charges nothing, so
-    there the whole amount is the opening balance, as before.
-    """
-    from decimal import Decimal, InvalidOperation
-
-    from apps.academics.lookup import ClassIndex
-    from apps.fees.models import FeeStructure
-
-    digits = "".join(ch for ch in (text or "") if ch.isdigit() or ch == ".")
-    try:
-        owed = Decimal(digits) if digits else Decimal("0")
-    except InvalidOperation:
-        return Decimal("0")
-    if owed <= 0 or term is None or not class_name:
-        return max(owed, Decimal("0"))
-    klass, _ = ClassIndex(term.branch).resolve(class_name)
-    structure = (
-        FeeStructure.all_objects.filter(school_class=klass, term=term)
-        .prefetch_related("components").first()
-        if klass is not None else None
-    )
-    if structure is None:
-        return owed
-    return max(owed - structure.total, Decimal("0"))
 
 
 def admission_numbers(request: MigrationRequest, children: list[dict]) -> list[str]:

@@ -137,8 +137,7 @@ class SnapWithoutTheReaderTests(HelpTestCase):
 class SnapWithTheReaderTests(HelpTestCase):
     def test_pages_are_read_into_a_batch_the_school_checks(self):
         children = [
-            # JSS 1 is ₦50,000 this term: only what is beyond that is carried over.
-            read_child(amount_owed="₦65,000"),
+            read_child(),
             read_child("Tobi", "Ade", hard_to_read=True),
         ]
         with mock.patch.object(reader, "_ask", return_value=children) as ask:
@@ -155,9 +154,8 @@ class SnapWithTheReaderTests(HelpTestCase):
         year = timezone.localdate().year
         self.assertEqual(first["admission_number"], f"ALP/{year}/001")
         self.assertEqual(students[1].raw["admission_number"], f"ALP/{year}/002")
-        fee = batch.rows.get(sheet="fees").raw
-        self.assertEqual(fee["amount"], "15000")
-        self.assertEqual(fee["kind"], "Opening balance")
+        # A notebook is a list of pupils: no amounts are recorded from it.
+        self.assertFalse(batch.rows.exclude(sheet="students").exists())
         # Nothing is on the roll until the school imports it.
         self.assertFalse(Student.all_objects.filter(first_name="Ejiro").exists())
         self.assertTrue(Notification.objects.filter(recipient=self.owner).exists())
@@ -261,14 +259,13 @@ class NotebookPupilsTests(HelpTestCase):
 
     def test_the_class_chosen_fills_pupils_with_none_and_its_fees_are_charged(self):
         help_request = self.read(
-            [read_child("Joy", "Godfrey", class_name="", amount_owed="20000")],
+            [read_child("Joy", "Godfrey", class_name="")],
             school_class=self.n_class.pk,
         )
         self.assertEqual(help_request.school_class, self.n_class)
         batch = help_request.batch
         self.assertEqual(batch.rows.get(sheet="students").raw["school_class"], "JSS 1")
-        # ₦20,000 owed is within the class's ₦50,000: not charged on top of it.
-        self.assertFalse(batch.rows.filter(sheet="fees").exists())
+        self.assertFalse(batch.rows.exclude(sheet="students").exists())
         self.client.post(reverse("onboarding:commit", args=[batch.pk]))
         child = Student.all_objects.get(first_name="Joy")
         from apps.students import fees
@@ -380,7 +377,7 @@ class EditTheHardOnesTests(HelpTestCase):
         children = [
             read_child("Ejiro", "Okafor"),
             read_child("Gare", "Ejiata", hard_to_read=True),
-            read_child("Emmanuela", "Lucky", hard_to_read=True, amount_owed="9000"),
+            read_child("Emmanuela", "Lucky", hard_to_read=True),
         ]
         with mock.patch.object(reader, "_ask", return_value=children):
             self.snap()
@@ -392,7 +389,7 @@ class EditTheHardOnesTests(HelpTestCase):
         """Post the form as drawn, with the given fields changed."""
         data = {}
         for item in self.items:
-            for field in ("first_name", "last_name", "class_name", "parent_phone", "amount_owed"):
+            for field in ("first_name", "last_name", "class_name", "parent_phone"):
                 data[f"{item}-{field}"] = values.get(f"{item}-{field}", self.page.rows[int(item.split('-')[1])][field])
         return self.client.post(self.url, data)
 
@@ -444,10 +441,6 @@ class EditTheHardOnesTests(HelpTestCase):
         self.assertEqual(self.page.rows[1]["first_name"], "Gare")
         self.assertTrue(self.page.rows[1]["hard_to_read"])
         self.assertEqual(self.help.batch_id, MigrationRequest.all_objects.get().batch_id)
-
-    def test_an_amount_must_be_digits(self):
-        response = self.post(**{f"{self.items[1]}-amount_owed": "plenty"})
-        self.assertContains(response, "Write what is owed in digits")
 
     def test_a_started_import_cannot_be_edited(self):
         ImportBatch.objects.filter(pk=self.help.batch_id).update(status=BatchStatus.COMMITTED)
@@ -539,7 +532,6 @@ class WhenSavingCorrectionsCannotRebuildTests(HelpTestCase):
             response = self.client.post(reverse("onboarding:help_review", args=[help_request.pk]), {
                 f"f{page.pk}-0-first_name": "Gary", f"f{page.pk}-0-last_name": "Ejiata",
                 f"f{page.pk}-0-class_name": "JSS 1", f"f{page.pk}-0-parent_phone": "",
-                f"f{page.pk}-0-amount_owed": "",
             }, follow=True)
         self.assertContains(response, "could not be rebuilt")
         help_request.refresh_from_db()

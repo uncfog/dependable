@@ -212,7 +212,7 @@ class AssistView(_SendView):
 
 
 #: What a school may correct on a pupil the AI read.
-EDITABLE = ("first_name", "last_name", "class_name", "parent_phone", "amount_owed")
+EDITABLE = ("first_name", "last_name", "class_name", "parent_phone")
 
 #: The steps a school watches while its pages are read, in order.
 STEPS = (
@@ -289,10 +289,6 @@ def _clean(values: dict) -> tuple[dict, str]:
         if len(phone) != 11 or not phone.startswith("0"):
             return out, "Write the phone like 08031234567, or leave it empty."
         out["parent_phone"] = phone
-    owed = out["amount_owed"].replace(",", "").replace("\u20a6", "").replace(" ", "")
-    if owed and not owed.replace(".", "", 1).isdigit():
-        return out, "Write what is owed in digits, for example 25000, or leave it empty."
-    out["amount_owed"] = owed
     return out, ""
 
 
