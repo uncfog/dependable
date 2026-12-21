@@ -15,6 +15,7 @@ from django.urls import NoReverseMatch, reverse
 from django.views.generic import TemplateView
 
 from .navigation import ICONS
+from .roles import Role
 
 #: Outline glyphs for the rows that are not sidebar entries, on the 24px grid.
 EXTRA_ICONS = {
@@ -102,6 +103,18 @@ def class_collection_tile(allowed: dict) -> dict | None:
     return _extra("Fees by class", "reports:by_class", "classes")
 
 
+def _pass_row(school, user) -> dict | None:
+    """The owner's live pass, for the Me tab: which one and when it ends."""
+    if school is None or school.paid_until is None or user.role != Role.SCHOOL_OWNER:
+        return None
+    from apps.founding.models import GoLive, PassKind
+
+    kind = GoLive.objects.filter(school=school).values_list("pass_kind", flat=True).first()
+    titles = {PassKind.WEEK: "1 Week", PassKind.MONTH: "1 Month", PassKind.TERM: "1 Term",
+              PassKind.THREE_TERMS: "3 Terms"}
+    return {"title": f"{titles.get(kind, 'Pass')} pass", "until": school.paid_until}
+
+
 class MeView(LoginRequiredMixin, TemplateView):
     """The account's own page: who you are, your school's settings, your settings."""
 
@@ -174,6 +187,7 @@ class MeView(LoginRequiredMixin, TemplateView):
         context["display_name"] = full_name
         context["initials"] = "".join(part[0] for part in full_name.split()[:2]).upper()
         context["school_name"] = school.name if school else ""
+        context["pass_row"] = _pass_row(school, user)
         context["page_title"] = "Me"
         return context
 

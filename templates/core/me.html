@@ -17,6 +17,27 @@ nothing appears here that the sidebar would not offer.
     </span>
   </section>
 
+  {% if plan_picker %}
+    {# Before go-live, or once a pass ends: the passes, in full. #}
+    <section id="pass" aria-labelledby="me-pass" class="scroll-mt-20 space-y-2">
+      <h2 id="me-pass" class="section-label">{% if plan_picker.go_live.status == "lapsed" %}Renew your pass{% else %}Go live{% endif %}</h2>
+      {% include "founding/_pass_picker.html" with passes=plan_picker.passes go_live=plan_picker.go_live heading=True %}
+    </section>
+  {% elif pass_row %}
+    <section aria-labelledby="me-pass" class="space-y-2">
+      <h2 id="me-pass" class="section-label">Your pass</h2>
+      <div class="list-card">
+        <div class="list-row">
+          <span class="tile-icon" aria-hidden="true">{% include "partials/_check_glyph.html" with cls="size-5" %}</span>
+          <span class="min-w-0 flex-1">
+            <span class="row-title">{{ pass_row.title }}</span>
+            <span class="row-meta">Live to {{ pass_row.until|date:"j M Y" }}</span>
+          </span>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
   {% for group in groups %}
     <section aria-labelledby="me-{{ forloop.counter }}" class="space-y-2">
       <h2 id="me-{{ forloop.counter }}" class="section-label">{{ group.name }}</h2>

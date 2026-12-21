@@ -176,9 +176,26 @@ class PlanPickerTests(TestCase):
         self.assertContains(page, 'id="plan-picker"')
         self.assertContains(page, reverse("payments:record"))
         self.assertContains(page, reverse("founding:choose_pass"))
-        # Founding prices, with the full ones struck through.
-        for price in ("₦6,000", "₦14,400", "₦36,000", "₦96,000", "<s", "₦160,000"):
+        # Founding prices, with the full ones struck through. The pop-up keeps
+        # to three passes; the Week pass is on the Me tab.
+        for price in ("₦14,400", "₦36,000", "₦96,000", "<s", "₦160,000", "Most popular", "No thanks"):
             self.assertContains(page, price)
+        self.assertNotContains(page, "₦6,000")
+
+    def test_the_me_tab_has_every_pass(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("core:me"))
+        self.assertContains(page, 'id="pass"')
+        for price in ("₦6,000", "₦14,400", "₦36,000", "₦96,000", "Save 69%", "Best value"):
+            self.assertContains(page, price)
+
+    def test_the_me_tab_shows_the_live_pass(self):
+        golive.choose_pass(self.go_live, "term")
+        golive.make_live(self.go_live.pk, "test")
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("core:me"))
+        self.assertContains(page, "1 Term pass")
+        self.assertNotContains(page, 'id="pass"')
 
     def test_other_staff_get_no_picker(self):
         bursar = User.objects.create_user(

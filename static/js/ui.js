@@ -1941,11 +1941,21 @@
       if (onGoLive && url.pathname.indexOf('/go-live/') !== -1) return;
       event.preventDefault();
       dialog.showModal();
-      // Bring the picked pass into view: on a phone the cards scroll sideways.
-      var picked = dialog.querySelector('input[name="pass"]:checked');
-      var card = picked && picked.closest('.paywall-card');
-      if (card && card.parentNode) card.parentNode.scrollLeft = card.offsetLeft - card.parentNode.offsetLeft - 20;
+      // Open on what the tapped button unlocks.
+      var slides = dialog.querySelector('[data-popup-slides]');
+      var slide = slides && slides.querySelector('[data-unlock-path="' + url.pathname + '"]');
+      if (slides) slides.scrollLeft = slide ? slide.offsetLeft - slides.offsetLeft : 0;
+      syncDots();
     });
+    var track = dialog.querySelector('[data-popup-slides]');
+    var dots = dialog.querySelectorAll('.popup-dots i');
+    function syncDots() {
+      if (!track || !dots.length) return;
+      var at = Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
+      for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('is-on', i === at);
+    }
+    if (track) track.addEventListener('scroll', syncDots, { passive: true });
+
     dialog.addEventListener('click', function (event) {
       // A tap on the backdrop (the dialog box itself, outside its content) closes it.
       if (event.target === dialog || event.target.closest('[data-plans-close]')) dialog.close();
@@ -1954,6 +1964,13 @@
 
   // The pass paywall: keep the total on Continue in step with the picked card.
   function initPaywalls() {
+    // On a phone the cards scroll sideways: bring the picked one into view.
+    var rows = document.querySelectorAll('[data-paywall] .paywall-cards');
+    for (var i = 0; i < rows.length; i++) {
+      var picked = rows[i].querySelector('input:checked');
+      var card = picked && picked.closest('.paywall-card');
+      if (card) rows[i].scrollLeft = card.offsetLeft - rows[i].offsetLeft - 20;
+    }
     document.addEventListener('change', function (event) {
       var input = event.target;
       if (!input || input.name !== 'pass' || !input.closest) return;

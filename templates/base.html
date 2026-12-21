@@ -226,14 +226,8 @@
 
 {% if plan_picker %}
   {# Before go-live, the owner's locked buttons open this: pick a pass, then pay. #}
-  <dialog id="plan-picker" class="plan-sheet" aria-labelledby="plan-picker-title" data-locked-paths="{{ plan_picker.locked_paths|join:' ' }}">
-    <div class="paywall-top">
-      <span id="plan-picker-title" class="paywall-title">{% if plan_picker.go_live.status == "lapsed" %}Renew to unlock{% else %}Go live to unlock{% endif %}</span>
-      <button type="button" class="paywall-close" data-plans-close aria-label="Close">
-        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    {% include "founding/_pass_picker.html" with passes=plan_picker.passes go_live=plan_picker.go_live heading=True %}
+  <dialog id="plan-picker" class="popup-sheet" aria-labelledby="plan-picker-title" data-locked-paths="{{ plan_picker.locked_paths|join:' ' }}">
+    {% include "founding/_pass_popup.html" %}
   </dialog>
 {% endif %}
 
