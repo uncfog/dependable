@@ -188,16 +188,66 @@ class SwitchTests(ForgetTheDate, TestCase):
 
 
 class LandingPriceTests(TestCase):
-    def test_the_price_is_on_sign_up_not_the_front_page(self):
+    def test_the_price_is_on_go_live_not_sign_up_or_the_front_page(self):
         open_setup()
         front = self.client.get(reverse("core:landing"))
-        self.assertNotContains(front, "Small schools from")
+        self.assertNotContains(front, "<small>/week</small>")
         self.assertNotContains(front, "Starter")
-        page = self.client.get(reverse("core:signup"))
-        self.assertContains(page, "Small schools from")
-        self.assertContains(page, "<small>/week</small>")
+        signup = self.client.get(reverse("core:signup"))
+        self.assertNotContains(signup, "<small>/week</small>")
+        self.assertNotContains(signup, "Small schools from")
+
+        # Go live shows the school's own tier, not the general starting price.
+        _, owner, go_live = setup_school(students=100, fee=300_000)  # ₦30M a term: tier 2
+        golive.price(go_live)
+        self.client.force_login(owner)
+        page = self.client.get(reverse("founding:go_live"))
+        self.assertContains(page, "Tier 2 &middot; set by your school&rsquo;s fees")
+        self.assertContains(page, "₦6,000</span><small>/week</small>")  # tier 2 week, 40% off
         self.assertContains(page, "40% off for founding schools")
-        self.assertContains(page, reverse("pricing"))
+        self.assertContains(page, f'href="{reverse("pricing")}"')
+
+
+class PricePageTests(TestCase):
+    def setUp(self):
+        open_setup()
+
+    def test_the_honest_line_and_what_is_free(self):
+        page = self.client.get(reverse("pricing"))
+        self.assertContains(page, "Every tier includes every feature. You pay by your school&#x27;s size.")
+        for text in ("Free while you set up", "Results and report cards",
+                     "Unlocked with a pass", "Record and confirm payments", "data-swipe-dots"):
+            self.assertContains(page, text)
+        for n in range(1, 6):
+            self.assertContains(page, f'id="tier-{n}"')
+
+    def test_a_visitor_taps_through_to_sign_up(self):
+        page = self.client.get(reverse("pricing"))
+        self.assertContains(page, f'<a href="{reverse("core:signup")}" class="tier-plan price-card"', count=5)
+        self.assertNotContains(page, reverse("founding:checkout", args=[1]))
+
+    def test_an_owner_taps_through_to_checkout_and_sees_their_tier(self):
+        _, owner, go_live = setup_school(students=100, fee=150_000)
+        golive.price(go_live)
+        self.client.force_login(owner)
+        page = self.client.get(reverse("pricing"))
+        for n in range(1, 6):
+            self.assertContains(page, f'href="{reverse("founding:checkout", args=[n])}"')
+        self.assertContains(page, "Your tier", count=1)
+        # The tap lands on the checkout at the school's own tier.
+        checkout = self.client.get(reverse("founding:checkout", args=[4]))
+        self.assertContains(checkout, "so these are Tier 2 prices")
+
+    def test_other_staff_get_no_tap(self):
+        school, _ = older_school()
+        bursar = User.objects.create_user(
+            "bursar-prices", password="pw-long-enough-123", role=Role.BURSAR, school=school,
+        )
+        self.client.force_login(bursar)
+        page = self.client.get(reverse("pricing"))
+        self.assertNotContains(page, reverse("founding:checkout", args=[1]))
+        self.assertNotContains(page, f'<a href="{reverse("core:signup")}" class="tier-plan')
+        self.assertContains(page, "Ask your proprietor to pick a pass.")
 
 
 class MigrationDateTests(TestCase):

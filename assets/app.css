@@ -5688,6 +5688,50 @@ form:has(select[name="bank_choice"] option[value="Other"]:checked) [data-other-b
 .sc-center { text-align: center; }
 .sc-err { color: var(--sc-err); font-size: 13.5px; min-height: 20px; margin-top: 10px; font-weight: 500; }
 .sc-err:empty { min-height: 0; margin: 0; }
+/* Go live: the school's own price, from its tier. */
+.golive-price { display: flex; flex-direction: column; gap: 2px; }
+.golive-price-figure { display: flex; align-items: baseline; gap: 4px; color: var(--color-ink-900); }
+.golive-price-figure .numeric { font-size: 1.875rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.golive-price-figure small { font-size: 0.875rem; font-weight: 600; color: var(--color-ink-600); }
+.golive-price-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.golive-chip {
+  padding: 2px 10px; border-radius: 999px; background-color: var(--color-mint-soft);
+  color: var(--color-mint-ink); font-size: 0.75rem; font-weight: 700;
+}
+
+/* The price page: swipe cards (the Me tab's navy .tier-plan), dots under them. */
+.price-honest { margin: 2px 0 14px; font-size: 15px; font-weight: 600; color: var(--sc-ink); }
+.price-swipe {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 86%; gap: 12px;
+  margin: 0 -22px; padding: 4px 22px 8px; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 22px; scrollbar-width: none;
+}
+.price-swipe::-webkit-scrollbar { display: none; }
+.price-card { min-height: 100%; }
+.price-list { display: grid; gap: 10px; margin-top: 6px; padding: 0; list-style: none; }
+.price-list li {
+  position: relative; padding: 8px 0 0 26px; border-top: 1px solid rgb(255 255 255 / 0.1);
+  font-size: 15px; font-weight: 600;
+}
+.price-list li::before {
+  content: ""; position: absolute; left: 2px; top: calc(8px + 0.35em); width: 12px; height: 7px;
+  border-left: 2.2px solid var(--color-mint); border-bottom: 2.2px solid var(--color-mint);
+  transform: rotate(-45deg);
+}
+/* A small padlock, drawn in CSS: what a pass opens. */
+.price-list.is-locked li::before {
+  top: calc(8px + 0.45em); width: 12px; height: 9px; border: 0; border-radius: 2px;
+  background: var(--color-mint); transform: none;
+}
+.price-list.is-locked li::after {
+  content: ""; position: absolute; left: 4.5px; top: calc(8px + 0.45em - 6px); width: 7px; height: 7px;
+  border: 2px solid var(--color-mint); border-bottom: 0; border-radius: 5px 5px 0 0;
+}
+.price-dots { display: flex; justify-content: center; gap: 6px; margin: 6px 0 18px; }
+.price-dots i { width: 7px; height: 7px; border-radius: 999px; background: var(--sc-line); transition: width 0.2s ease, background 0.2s ease; }
+.price-dots i.is-on { width: 18px; background: var(--sc-ink); }
+@media (prefers-reduced-motion: reduce) { .price-dots i { transition: none; } }
+
 /* Sign-up step 1: the starting price, moved here from the front page. */
 .sc-price {
   display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 18px;
@@ -6067,6 +6111,15 @@ a.sc-row, button.sc-row { cursor: pointer; }
   .front-hero em { display: block; }   /* "made easy" on its own line, as on a phone */
   .front-sub { max-width: 520px; margin-inline: auto; font-size: 18px; }
   .front-stack { width: 100%; max-width: 440px; margin-bottom: auto; }
+
+  /* The price page: the whole window, the cards in a grid, no dots. */
+  .sc-stage:has(> .pricing-page) { grid-template-columns: minmax(0, 1fr); }
+  .pricing-page .sc-screen { max-width: 1120px; }
+  .price-swipe {
+    grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    margin: 0; padding: 4px 0 8px; overflow: visible;
+  }
+  .price-dots { display: none; }
 }
 
 @media print {

@@ -91,4 +91,22 @@
     cityEl.addEventListener('change', showOther);
     fill();
   });
+  // The price page's swipe cards: the dot under the card in view lights up.
+  Array.prototype.forEach.call(document.querySelectorAll('[data-swipe]'), function (track) {
+    var dots = track.parentNode.querySelector('[data-swipe-dots]');
+    if (!dots) return;
+    var marks = dots.querySelectorAll('i');
+    var cards = track.children;
+    var sync = function () {
+      var left = track.getBoundingClientRect().left;
+      var best = 0, gap = Infinity;
+      for (var n = 0; n < cards.length; n++) {
+        var off = Math.abs(cards[n].getBoundingClientRect().left - left - 22);
+        if (off < gap) { gap = off; best = n; }
+      }
+      for (var m = 0; m < marks.length; m++) marks[m].classList.toggle('is-on', m === best);
+    };
+    track.addEventListener('scroll', function () { window.requestAnimationFrame(sync); }, { passive: true });
+    sync();
+  });
 })();

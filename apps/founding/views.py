@@ -87,9 +87,46 @@ class PricingView(View):
         FoundingEvent.objects.create(kind=EventKind.PRICING_VIEW)
         return render(request, "founding/pricing.html", {
             **page_context(),
+            **price_cards(request.user),
             "public_preview": True,
             "page_title": "Pricing",
         })
+
+
+def price_cards(user) -> dict:
+    """The price page's swipe cards: what is free, what a pass opens, and one
+    card per tier. Who is looking decides where a tier card leads: an owner to
+    the checkout (always at their own tier), a visitor to sign-up, other staff
+    nowhere."""
+    from apps.core.roles import Role
+
+    from . import included
+    from .models import GoLive
+    from .overview import KINDS, TITLES, price_rows
+    from .passes import discount_for
+
+    settings = PioneerSettings.load()
+    school = getattr(user, "school", None) if user.is_authenticated else None
+    go_live = GoLive.objects.filter(school=school).first() if school else None
+    discount = discount_for(go_live, settings=settings) if go_live else settings.founding_discount_percent
+    if not user.is_authenticated:
+        tap = "signup"
+    elif school is not None and user.role == Role.SCHOOL_OWNER:
+        tap = "checkout"
+    else:
+        tap = "none"
+    titles = [TITLES[kind] for kind in KINDS]
+    return {
+        "free_in_setup": included.FREE_IN_SETUP,
+        "with_a_pass": included.WITH_A_PASS,
+        "same_features_line": included.SAME_FEATURES_LINE,
+        "card_discount": discount,
+        "card_tap": tap,
+        "your_tier": go_live.tier if go_live else None,
+        "tier_cards": [
+            {"tier": row.tier, "prices": list(zip(titles, row.cells))} for row in price_rows(discount)
+        ],
+    }
 
 
 #: Go-live statuses that can pick a pass and pay: in setup, lapsed, or paid
@@ -308,6 +345,7 @@ class GoLiveView(View):
             return redirect(home_url_for(user))
         price(go_live)
         settings = PioneerSettings.load()
+        from . import passes
         from .passes import passes_for
 
         # The screen is four steps: import, pick a pass, transfer, live. The
@@ -323,10 +361,14 @@ class GoLiveView(View):
             step = 4
         else:
             step = 3
+        found = passes_for(go_live.term_price, go_live)
         return render(request, self.template_name, {
             "step": step,
+            # The school's own starting price: its tier's week pass.
+            "own_from": found[0] if found else None,
+            "founding_discount": passes.discount_for(go_live, settings=settings) if found else 0,
             "imported": imported,
-            "passes": passes_for(go_live.term_price, go_live),
+            "passes": found,
             "renewing": go_live.status == GoLiveStatus.LAPSED,
             "needs_place": go_live.status != GoLiveStatus.LAPSED and not go_live.joined_before_passes,
             "saved_name": request.GET.get("saved") == "1",

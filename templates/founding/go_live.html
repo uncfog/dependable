@@ -30,6 +30,15 @@ The school goes live by itself when the transfer is matched
     </section>
   {% else %}
 
+  {% if own_from %}
+    {# The school's own price, from its tier: not the general starting price. #}
+    <section class="card card-pad golive-price" aria-label="Your price">
+      <p class="row-meta">Tier {{ go_live.tier }} &middot; set by your school&rsquo;s fees</p>
+      <p class="golive-price-figure"><span class="numeric">{{ own_from.price|naira }}</span><small>/week</small></p>
+      <p class="golive-price-tags">{% if founding_discount %}<span class="golive-chip">{{ founding_discount }}% off for founding schools</span>{% endif %}<a class="auth-link text-sm font-semibold" href="{% url 'pricing' %}">See prices</a></p>
+    </section>
+  {% endif %}
+
   <ol class="space-y-3">
     {# 1. Import #}
     <li class="pay-step{% if step > 1 %} is-done{% else %} is-current{% endif %}" aria-current="{% if step == 1 %}step{% else %}false{% endif %}">

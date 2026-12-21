@@ -118,26 +118,7 @@ class LandingView(TemplateView):
         context["structured_data"] = structured_data(self.request)
         context["hero_image"] = self.HERO_IMAGE
         context["public_preview"] = self.request.user.is_authenticated
-        context["lowest_pass"] = lowest_pass()
         return context
-
-
-def lowest_pass() -> dict | None:
-    """The cheapest way in, for the front page: tier 1's week pass, founding price."""
-    from apps.founding.models import PioneerSettings
-    from apps.founding.passes import price_of
-    from apps.founding.quote import current_tiers
-
-    tiers = [tier for tier in current_tiers() if tier.term_price]
-    if not tiers:
-        return None
-    term_price = min(tier.term_price for tier in tiers)
-    discount = PioneerSettings.load().founding_discount_percent
-    return {
-        "week": price_of("week", term_price, discount),
-        "term": price_of("term", term_price, discount),
-        "discount": discount,
-    }
 
 
 class PrivacyView(TemplateView):
@@ -402,7 +383,6 @@ class SignupView(FormView):
         from apps.founding.places import button
 
         context["pioneers"] = button()
-        context["lowest_pass"] = lowest_pass()
         # Imported here rather than at module scope: core importing the auth
         # form at load time would have core and django.contrib.auth reaching
         # into each other before either app registry is ready.

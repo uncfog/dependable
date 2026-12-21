@@ -1,4 +1,3 @@
-{% load money %}
 {% comment %}
 The sign-up panel, as the redesign draws it: one form in three steps, then the bank
 step (core:payment_account) once the account exists.
@@ -45,14 +44,6 @@ button submits. After a failed POST the page opens on the first step with an err
       <h1 class="sc-h">Register your school</h1>
       {% if pioneers %}<p class="sc-strap">{{ pioneers.line }}</p>{% endif %}
       <p class="sc-lede">{{ product_tagline }} Takes about 3 minutes.</p>
-      {% if lowest_pass %}
-        {# The starting price, moved here from the front page. #}
-        <div class="sc-price">
-          <p class="sc-price-from">Small schools from</p>
-          <p class="sc-price-figure"><span class="numeric">{{ lowest_pass.week|naira }}</span><small>/week</small></p>
-          <p class="sc-price-tags">{% if lowest_pass.discount %}<span class="sc-price-chip">{{ lowest_pass.discount }}% off for founding schools</span>{% endif %}<a class="sc-link" href="{% url 'pricing' %}" target="_blank" rel="noopener">See prices</a></p>
-        </div>
-      {% endif %}
 
       {% include "sc/_form_field.html" with field=form.email %}
 
