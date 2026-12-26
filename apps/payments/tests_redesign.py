@@ -148,7 +148,12 @@ class PhoneHomeTests(PaymentsTestCase):
         # The prototype's dashboard header replaced the hero card.
         self.assertContains(response, 'class="sc-dhead sc-home-head"')
         self.assertContains(response, "You see the whole term")
-        self.assertContains(response, "Who still owes")
+        # "Who still owes" moved to Students; the phone's own copy of it (not
+        # the laptop's who-owes-wide, still there in the same response) is
+        # gone, and "Today" -- the prototype's name for this spot -- replaced it.
+        self.assertNotContains(response, 'id="who-owes"')
+        self.assertContains(response, 'id="who-owes-wide"')
+        self.assertContains(response, "Today")
         self.assertContains(response, f'href="{reverse("payments:record")}" data-tour="record-phone">Record a payment')
         # No navigation tiles on the home: the bottom bar and Me reach every page.
         self.assertNotIn("phone_actions", response.context)
@@ -176,7 +181,8 @@ class PhoneHomeTests(PaymentsTestCase):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(reverse(name))
-                self.assertContains(response, "Who still owes")
+                self.assertNotContains(response, 'id="who-owes"')
+                self.assertContains(response, "Today")
                 self.assertContains(response, 'data-tour="record-phone"')
                 self.assertNotContains(response, 'class="action-card"')
                 self.assertIn("owing_count", response.context)

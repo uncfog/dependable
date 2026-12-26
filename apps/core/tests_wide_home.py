@@ -1,6 +1,10 @@
 """The home from lg up shows the phone home's content (19 Dec): the band says the
 term and what is still owed, the count tiles open filtered lists, Who still owes
-is on the left, and there is no Quick access."""
+is on the left, and there is no Quick access.
+
+26 Dec: Who still owes moved off the phone (core/_today.html took its spot
+there), so it's now a wide-only card -- there was room for it alongside Today
+on the left."""
 
 from __future__ import annotations
 
@@ -34,7 +38,7 @@ class WideHomeTests(WideHomeTestCase):
     def test_who_still_owes_is_on_the_wide_home_with_its_own_anchor(self):
         response = self.home()
         self.assertContains(response, 'id="who-owes-wide"')
-        self.assertContains(response, 'id="who-owes"')  # the phone's copy
+        self.assertNotContains(response, 'id="who-owes"')  # the phone shows Today instead
         self.assertContains(response, 'href="?who=paid#who-owes-wide"')
 
     def test_there_is_no_quick_access(self):

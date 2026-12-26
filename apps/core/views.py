@@ -1008,6 +1008,27 @@ def recent_payments(request) -> list:
     )
 
 
+def today_payments(request) -> list:
+    """What came in today, for the phone home's "Today" (core.views.phone_home).
+
+    Same scope, ordering and void-exclusion as `recent_payments`, above, just
+    narrowed to the day the bursar is looking at it -- the prototype's own
+    name for this card. The laptop keeps the undated "Recent payments" feed
+    (there is room there for a date on each row); the phone, where "Who still
+    owes" already covers browsing balances, shows this instead.
+    """
+    if not has_capability(request.user, Capability.VIEW_PAYMENTS):
+        return []
+    from apps.payments.models import Payment, PaymentStatus
+
+    return list(
+        Payment.objects.exclude(status=PaymentStatus.VOID)
+        .filter(date_paid=timezone.localdate())
+        .select_related("student", "student__school_class")
+        .order_by("-id")[:RECENT_PAYMENTS_LIMIT]
+    )
+
+
 #: How many receipts the owner's "Waiting for you" list names. The full count is in
 #: the header; this is the few a reader can act on without opening the queue.
 WAITING_RECEIPTS_LIMIT = 3
@@ -1086,6 +1107,7 @@ def phone_home(request, status=None) -> dict:
         "quick_record_href": reverse("payments:record") if "record_payments" in capabilities else None,
         # Charge on POS shows only once card payments through SchoolCord exist.
         "pos_charge_href": None,
+        "today_payments": today_payments(request),
         **who_owes(request, capabilities),
         **term_heading(),
         **home_for_role(request, capabilities),
