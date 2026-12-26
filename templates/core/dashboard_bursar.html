@@ -28,6 +28,7 @@ The bursar's Overview: what the term is worth, how much is in, and what is waiti
        data-tour="record-payment">
       Record a payment
     </a>
+    {% include "partials/_ios_record_fab.html" %}
   {% endif %}
   {# The bursar's core outbound job, one click from the figures that prompt it. #}
   {% if "send_messages" in capabilities %}

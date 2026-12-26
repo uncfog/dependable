@@ -77,38 +77,29 @@ class BottomNavTests(ResponsiveTestCase):
     def test_each_role_gets_the_screens_it_lives_on(self):
         for role in (Role.BURSAR, Role.SCHOOL_OWNER, Role.PRINCIPAL):
             with self.subTest(role=role):
-                self.assertEqual(
-                    self.labels(role), ["Home", "Students", "Fees", "Reports", "Me"]
-                )
+                self.assertEqual(self.labels(role), ["Home", "Students", "Payments"])
 
     def test_a_platform_account_gets_its_own_screens(self):
         labels = self.labels(Role.PLATFORM_OWNER, capabilities={"view_staff"})
 
-        self.assertEqual(labels, ["Home", "Schools", "Users", "Students", "Me"])
+        self.assertEqual(labels, ["Home", "Students", "Payments"])
+
+    def test_a_teacher_only_has_home(self):
+        # No students or payments of their own -- their whole day is their
+        # classes' marks (Home) and their own account, both tiles on Home.
+        self.assertEqual(self.labels(Role.TEACHER), ["Home"])
 
     def test_it_never_offers_what_the_sidebar_does_not(self):
-        """A shortcut has to pass the same gates, or it is a door that slams.
-
-        Me is the one exception: every signed-in account has its own page. Fees
-        (Fees by class) rides on the Reports entry, as the report's own view."""
-        me = reverse("core:me")
-        fees, report = reverse("reports:by_class"), reverse("reports:index")
+        """Every tab button has to pass the same gates the sidebar did, or it is
+        a door that slams. A tab's button opens its hub page even when that
+        page has no row of its own in the sidebar (Students, Payments)."""
+        hub_pages = {reverse("students:student_list"), reverse("payments:index")}
         for role in Role.values:
             sections = nav_for(role, "", frozenset(), frozenset())
             hrefs = {item.href for section in sections for item in section.items}
             for item in bottom_nav_for(role, sections):
-                if item.href == fees:
-                    self.assertIn(report, hrefs)
-                elif item.href != me:
+                if item.href not in hub_pages:
                     self.assertIn(item.href, hrefs)
-
-    def test_fees_opens_fees_by_class_and_lights_alone(self):
-        sections = nav_for(Role.SCHOOL_OWNER, "/reports/classes/", frozenset(), frozenset())
-        bar = {item.label: item for item in bottom_nav_for(
-            Role.SCHOOL_OWNER, sections, "/reports/classes/")}
-        self.assertEqual(bar["Fees"].href, reverse("reports:by_class"))
-        self.assertTrue(bar["Fees"].active)
-        self.assertFalse(bar["Reports"].active)
 
     def test_no_role_no_bar(self):
         self.assertEqual(bottom_nav_for(None, []), [])
@@ -118,8 +109,10 @@ class BottomNavTests(ResponsiveTestCase):
         response = self.client.get(reverse("core:bursar_dashboard"))
 
         self.assertContains(response, 'class="bottom-nav')
-        # No side menu on a phone: Me leads to the Menu.
         self.assertNotContains(response, 'id="mobile-nav')
+        # Nothing the sidebar offers is missing from a tab: Account settings
+        # (Settings section) and Me (always) both still open from Home's tiles.
+        self.assertContains(response, f'href="{reverse("accounts:settings")}"')
         self.assertContains(response, f'href="{reverse("core:me")}"')
 
     def test_the_current_screen_is_marked(self):
@@ -129,13 +122,22 @@ class BottomNavTests(ResponsiveTestCase):
         active = [i.label for i in response.context["bottom_nav"] if i.active]
         self.assertEqual(active, ["Students"])
 
-    def test_me_is_marked_on_me_and_all_services(self):
+    def test_a_tab_stays_lit_on_its_other_pages(self):
+        # Fees by class lives under /reports/, which Payments' Reports tile
+        # covers -- the Payments tab stays lit, not just on /payments/ itself.
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("reports:by_class"))
+
+        active = [i.label for i in response.context["bottom_nav"] if i.active]
+        self.assertEqual(active, ["Payments"])
+
+    def test_me_tiles_into_home(self):
         self.client.force_login(self.bursar)
         for name in ("core:me", "core:services"):
             with self.subTest(page=name):
                 response = self.client.get(reverse(name))
                 active = [i.label for i in response.context["bottom_nav"] if i.active]
-                self.assertEqual(active, ["Me"])
+                self.assertEqual(active, ["Home"])
 
     def test_fee_structures_are_reached_from_me(self):
         # Me has one "Session, terms & fees" row; fees are set from the terms.

@@ -6,7 +6,7 @@ from django.apps import apps as django_apps
 from django.urls import reverse
 
 from .modules import enabled_for_user
-from .navigation import bottom_nav_for, home_url_name, nav_for
+from .navigation import home_url_name, nav_for, tab_context
 from .permissions import capabilities_of
 from .roles import Role, scope_for
 
@@ -97,6 +97,7 @@ def tenancy(request):
     # the middleware will give, or the sidebar offers a link that 403s. See
     # navigation.nav_for.
     sections = nav_for(role, request.path, capabilities, modules)
+    tabs = tab_context(role, sections, request.path)
     return {
         "nav_sections": sections,
         # The pages this account may open, for a template that links to one only
@@ -104,7 +105,10 @@ def tenancy(request):
         "nav_hrefs": frozenset(
             item.href for section in sections for item in section.items if item.available
         ),
-        "bottom_nav": bottom_nav_for(role, sections, request.path),
+        "bottom_nav": tabs["bottom_nav"],
+        # Each phone tab's own "more on this tab" tile list -- see
+        # apps.core.navigation.tab_context. Keyed "home" / "students" / "payments".
+        "tab_tiles": tabs["tab_tiles"],
         # Where a phone header's back arrow goes when a page names nowhere better.
         "home_href": reverse(home_url_name(role)) if role else "/",
         "tenant": context,

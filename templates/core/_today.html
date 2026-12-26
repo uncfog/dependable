@@ -1,0 +1,33 @@
+{% load money %}
+{% comment %}
+"Today" on the phone home (core.views.today_payments): what came in today, newest
+first -- the prototype's own name and spot for this, right where the laptop's
+wider "Who still owes" card sits (core/_who_owes.html, still there from lg up,
+where there is room for both). Browsing who owes what is a Students job now, not
+Home's.
+
+Same rows as core/_recent_payments.html's feed, minus the date (today, every
+row) and the status pill (void is already excluded) -- just who, their class,
+and how much.
+{% endcomment %}
+{% if "view_payments" in capabilities %}
+  <section class="card p-4" aria-labelledby="today-heading">
+    <h2 id="today-heading" class="section-label">Today</h2>
+    {% if today_payments %}
+      <div class="mt-1 divide-y divide-ink-200">
+        {% for payment in today_payments %}
+          <a class="list-row" href="{{ payment.get_absolute_url }}">
+            <span class="avatar avatar-sm bg-mint-soft" aria-hidden="true">{{ payment.student.first_name|first|upper }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="row-title block truncate">{{ payment.student.full_name }}</span>
+              <span class="row-meta">{{ payment.student.school_class.display_name }}</span>
+            </span>
+            <span class="numeric font-extrabold tone-text-paid">{{ payment.amount|naira }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="mt-3 row-meta">Nothing recorded today yet.</p>
+    {% endif %}
+  </section>
+{% endif %}

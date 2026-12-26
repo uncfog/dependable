@@ -485,7 +485,10 @@ class PhoneLayoutTests(BrowserTestCase):
 
         self.assertTrue(page.locator(".bottom-nav").is_visible())
         self.assertEqual(page.locator("#mobile-nav-open").count(), 0)
-        page.locator('.bottom-nav a[href="/me/"]').click()
+        # Me is a "More" tile on the Home tab now, not its own bar button.
+        page.locator('.bottom-nav a[data-tour="tab-home"]').click()
+        page.wait_for_load_state("load")
+        page.locator('a.service-tile[href="/me/"]').click()
         page.wait_for_url("**/me/")
         page.locator('main a[href="/services/"]').first.click()
         page.wait_for_url("**/services/")

@@ -430,7 +430,7 @@ class TeacherTests(ResultsTestCase):
         labels = {i.label for s in sections for i in s.items}
         for office in ("Students", "Payments", "Fee Structures", "Classes", "Reports", "Staff"):
             self.assertNotIn(office, labels)
-        self.assertEqual([i.label for i in bottom_nav_for(Role.TEACHER, sections)], ["Home", "Me"])
+        self.assertEqual([i.label for i in bottom_nav_for(Role.TEACHER, sections)], ["Home"])
 
     def test_lands_on_their_classes_and_sees_only_those(self):
         from apps.core.navigation import home_url_for

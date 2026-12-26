@@ -1,11 +1,14 @@
 {% load money %}
 {% comment %}
 The home screen on a phone. On top, the navy term card. For the people who take
-money, the task cards (payments to check, parent reports waiting), then Record a
-payment, then "Who still owes" with a search and Owing / Paid / All. An owner gets
-what waits to be checked and recent activity instead of the task cards, unless
-they record payments themselves. No navigation tiles here (the owner's decision):
-the bottom bar and Me reach every page.
+money, the task cards (payments to check, parent reports waiting), then "Today"
+(core/_today.html) and Record a payment, floating above the tab bar. An owner
+gets what waits to be checked and recent activity instead of the task cards,
+unless they record payments themselves. "Who still owes" (its search and
+Owing / Paid / All) stays a laptop-only card, where core/_wide_home.html has
+room for it beside this same "Today"; browsing balances on a phone is a
+Students job. No navigation tiles here (the owner's decision): the bottom bar
+and Me reach every page.
 Hidden from lg up, where the band, the status tiles and core/_wide_home.html show the same.
 
 The lists read scoped managers: nobody else's school or campus appears.
@@ -21,14 +24,36 @@ The lists read scoped managers: nobody else's school or campus appears.
         </div>
       </div>
       <p class="sc-dhead-kicker">You see the whole term{% if term_session %} &middot; {{ term_session }} session{% endif %}</p>
-      <p class="sc-big">{{ collected_total|naira }}</p>
-      <p style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
+
+      {% comment %}
+      Two ways to show the same collected-percent: a bar below the amount on
+      Android, a ring beside it on iPhone (app.css's "[data-platform]" rules
+      show one and hide the other -- see "Platform chrome"). Same numbers
+      either way: `collected_percent` drives both.
+      {% endcomment %}
+      <div class="sc-ring-row">
+        <div class="sc-ring" style="--pct:{{ collected_percent|floatformat:0 }}">
+          <span class="sc-ring-hole"><b>{{ collected_percent|floatformat:"-1" }}%</b></span>
+        </div>
+        <div>
+          <small class="sc-ring-label">Collected</small>
+          <p class="sc-big">{{ collected_total|naira }}</p>
+        </div>
+      </div>
+
+      <p class="sc-big sc-bar-amount">{{ collected_total|naira }}</p>
+      <p class="sc-bar-caption" style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
       <div class="sc-bar" role="img" aria-label="{{ collected_percent|floatformat:"-1" }}% of expected fees collected"><i style="width:{{ collected_percent|stringformat:"s" }}%"></i></div>
+      {% comment %}
+      "Still owed" was an amount; the prototype's own second stat here is a
+      head count instead -- `owing_count`, the same figure Students and
+      Reports already call "N owing" (apps/students/overview.py).
+      {% endcomment %}
       <div class="sc-duo">
-        <div><small>Still owed</small><b>{{ outstanding_total|naira }}</b></div>
+        <div><small>Owing</small><b>{{ owing_count }}</b></div>
         <div><small>Collected</small><b>{{ collected_percent|floatformat:"-1" }}%</b></div>
       </div>
-      {% if pending_count %}<p class="sc-dhead-kicker"><a href="{% url 'payments:pending' %}" style="color:inherit;text-decoration:underline">{{ pending_count }} payment{{ pending_count|pluralize }} waiting to be checked</a></p>{% endif %}
+      {% if approvals_count %}<p class="sc-dhead-kicker"><a href="{% url 'core:approvals' %}" style="color:inherit;text-decoration:underline">{{ approvals_count }} thing{{ approvals_count|pluralize }} waiting for your approval</a></p>{% endif %}
     </section>
 
 
@@ -50,13 +75,6 @@ The lists read scoped managers: nobody else's school or campus appears.
       </div>
     {% endif %}
 
-    {% if quick_record_href or pos_charge_href %}
-      <div class="grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
-        {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Record a payment</a>{% endif %}
-        {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}
-      </div>
-    {% endif %}
-
     {% if owner_home %}
       {% url 'payments:pending' as pending_url %}
       <section class="card p-4" aria-label="Waiting to be checked" data-tour="waiting">
@@ -67,9 +85,35 @@ The lists read scoped managers: nobody else's school or campus appears.
       </section>
     {% endif %}
 
-    {% include "core/_who_owes.html" with anchor="who-owes" %}
+    {% comment %}
+    The prototype's own spot for "who still owes": Students, not Home. Here,
+    right after the term card, Home shows "Today" instead -- same place the
+    laptop's "Recent activity" or "Recent payments" sits in the right column
+    of core/_wide_home.html, which keeps "Who still owes" on the left, where
+    there's room for both.
+    {% endcomment %}
+    {% include "core/_today.html" %}
 
     {% include "core/_activity.html" with anchor="activity" %}
+
+    {% if quick_record_href or pos_charge_href %}
+      {% comment %}
+      Android's entry to Record a payment: a floating pill hanging just above
+      the docked tab bar (app.css fixes .record-actions-row there). It's
+      fixed, so its place in the markup doesn't matter to where it draws --
+      it's kept down here, by the spacer that reserves its height, so nothing
+      above reads as a gap left behind for a button that isn't inline any
+      more. iPhone's entry is the "+" by the header instead
+      (partials/_ios_record_fab.html, in page_actions) -- both of these rows
+      are CSS-hidden there.
+      {% endcomment %}
+      <div class="record-actions-spacer" aria-hidden="true"></div>
+      <div class="record-actions-row grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
+        {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Record a payment</a>{% endif %}
+        {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}
+      </div>
+    {% endif %}
   {% endif %}
 
+  {% include "partials/_tab_tiles.html" with tiles=tab_tiles.home heading="More" %}
 </div>

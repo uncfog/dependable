@@ -82,6 +82,24 @@ def may_manage(request) -> bool:
     return has_capability(request.user, Capability.MANAGE_RESULTS)
 
 
+def ready_to_publish(request) -> list:
+    """Classes whose results are complete and waiting on a publish decision --
+    the same rows, the same "ready" state and the same current-term pairing as
+    :class:`ResultsIndexView`, just filtered down to that one state.
+
+    Read by ``core.views.pending_approvals`` for the phone home's combined
+    approvals count and list; nothing here is a second way to publish --
+    that stays the class screen's own "publish" action, above.
+    """
+    if not has_capability(request.user, Capability.MANAGE_RESULTS):
+        return []
+    access = Access(request.user)
+    classes = access.classes(Class.objects.filter(is_active=True).select_related("branch"))
+    current = {t.branch_id: t for t in Term.objects.filter(is_current=True)}
+    pairs = [(k, current[k.branch_id]) for k in classes if k.branch_id in current]
+    return [row for row in cards.overview(pairs) if row.state == "ready"]
+
+
 # ===========================================================================
 # Results: every class
 # ===========================================================================

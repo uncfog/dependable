@@ -190,17 +190,17 @@
     },
     {
       roles: SCHOOL,
-      element: 'tab-fees',
+      element: 'tab-payments',
       side: 'top',
       title: 'Who still owes',
-      text: 'Tap Fees to see every class and who still owes in it.'
+      text: 'Tap Payments to record one, see what came in, and check every class\u2019s fees.'
     },
     {
       roles: ALL,
-      element: 'tab-me',
+      element: 'tab-home',
       side: 'top',
       title: 'Settings and help',
-      text: 'Tap Me for your school account, fee structures, help, and this tour again.'
+      text: 'More on Home: your school account, staff, fee structures, help, and this tour again.'
     },
     {
       roles: ALL,
