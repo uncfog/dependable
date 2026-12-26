@@ -3851,15 +3851,25 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
      the "+" by the header instead (.ios-record-fab, page_actions on each
      dashboard), so both of these are hidden there. Same href, same capability
      gate, both -- partials/_ios_record_fab.html is a second link, not a
-     second view. */
-  .record-actions-spacer { height: 4.75rem; }
+     second view.
+     Sized and placed after the reference: a pill that hugs its own label
+     (not a full-width bar) and floats right, clear of the tab bar below it --
+     not stretched edge to edge like the inline row it replaces. */
+  .record-actions-spacer { height: 5.5rem; }
   .record-actions-row {
     position: fixed;
     left: 0.875rem;
     right: 0.875rem;
-    bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 0.75rem);
     z-index: 25;
     margin: 0;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .record-actions-row .btn-full {
+    width: auto;
+    padding-inline: 1.5rem;
+    box-shadow: var(--shadow-panel);
   }
   html[data-platform="ios"] .record-actions-row,
   html[data-platform="ios"] .record-actions-spacer { display: none; }
