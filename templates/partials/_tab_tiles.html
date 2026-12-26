@@ -1,0 +1,24 @@
+{% comment %}
+"More on this tab": every other sidebar page that belongs on this phone tab,
+as a tile grid -- the same pattern as the Menu (core/services.html), but split
+across Home, Students and Payments instead of one long list. Pass `tiles` (a
+list of ResolvedItem, from `tab_tiles.home` / `.students` / `.payments`) and a
+`heading`. Phone only: the desktop sidebar already shows every one of these.
+
+Nothing here decides access -- `tiles` already went through nav_for's role,
+capability and module gates (apps.core.navigation.tab_buckets), so a page this
+account may not open is simply not in the list.
+{% endcomment %}
+{% if tiles %}
+  <section class="lg:hidden" aria-labelledby="tab-tiles-{{ heading|slugify }}">
+    <h2 id="tab-tiles-{{ heading|slugify }}" class="section-label">{{ heading }}</h2>
+    <div class="service-card service-card-wide">
+      {% for tile in tiles %}
+        <a href="{{ tile.href }}" class="service-tile">
+          <span class="service-icon">{% include "partials/_icon.html" with paths=tile.icon_paths %}</span>
+          <span>{{ tile.label }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

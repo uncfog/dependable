@@ -3747,6 +3747,121 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
   box-shadow: none;
 }
 
+/* --- Platform chrome: Android vs iPhone --------------------------------- *
+ * Same tokens, same markup, same data -- `data-platform` on <html> (set from
+ * the request's User-Agent, apps/core/device.py) only changes how the shell's
+ * frame is drawn. "other" (desktop, or anything we don't recognise) keeps the
+ * bar and cards exactly as above: the rules below only ever add to it.
+ *
+ * Android keeps the bar above as-is: docked to the edge, square corners, a
+ * filled pill marking the current tab -- already Material's own idiom. iOS
+ * gets a detached, fully rounded capsule (the system's own floating tab bar),
+ * rounder cards throughout, and its tile grids read as grouped list rows
+ * instead of an icon grid, which is how an iOS settings or list screen reads.
+ */
+/* Scoped to phone widths, like every other phone-only rule in this section --
+ * an iPad or Mac that somehow carries data-platform="ios" (SKILL.md's note on
+ * iPadOS's default desktop UA) still gets the ordinary desktop shell above. */
+@media (max-width: 1023.98px) {
+  html[data-platform="ios"] .bottom-nav {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--color-ink-200);
+    border-radius: 1.75rem;
+    box-shadow: 0 10px 28px rgb(18 32 58 / 0.14);
+  }
+  html[data-platform="ios"] .no-bottom-nav #main { padding-bottom: 7.5rem; }
+  html[data-platform="ios"] .card,
+  html[data-platform="ios"] .list-card,
+  html[data-platform="ios"] .page-hero,
+  html[data-platform="ios"] .hero-card,
+  html[data-platform="ios"] .service-card,
+  html[data-platform="ios"] .family-card { border-radius: 26px; }
+  html[data-platform="ios"] .app-title { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.01em; }
+  /* iOS tile grid: one column of rows (icon, label, chevron) instead of the
+     icon grid -- the same tiles Android shows, read as a grouped list. */
+  html[data-platform="ios"] .service-card,
+  html[data-platform="ios"] .service-card.service-card-wide {
+    display: block;
+    padding: 0.25rem 0;
+  }
+  html[data-platform="ios"] .service-tile {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.875rem;
+    padding: 0.75rem 1rem;
+    min-height: 3.25rem;
+    text-align: left;
+    border-top: 1px solid var(--color-ink-200);
+  }
+  html[data-platform="ios"] .service-tile:first-child { border-top: 0; }
+  html[data-platform="ios"] .service-icon { width: 2.25rem; height: 2.25rem; border-radius: 10px; flex: none; }
+  html[data-platform="ios"] .service-tile::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-right: 2px solid var(--color-ink-200);
+    border-bottom: 2px solid var(--color-ink-200);
+    transform: rotate(-45deg);
+    flex: none;
+  }
+
+  /* Collection progress: Android keeps the bar under the amount (sc-bar,
+     sc-bar-amount, sc-bar-caption, above); iOS reads it as a ring beside the
+     amount instead (sc-ring-row). Same `collected_percent` either way --
+     see core/_phone_home.html. */
+  .sc-ring-row { display: none; }
+  html[data-platform="ios"] .sc-ring-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  html[data-platform="ios"] .sc-bar-amount,
+  html[data-platform="ios"] .sc-bar-caption,
+  html[data-platform="ios"] .sc-home-head > .sc-bar { display: none; }
+  .sc-ring {
+    --pct: 0;
+    width: 64px;
+    height: 64px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--c-green-light) calc(var(--pct) * 1%), rgb(255 255 255 / 0.15) 0);
+  }
+  .sc-ring-hole {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--sc-navy);
+  }
+  .sc-ring-hole b { font-size: 13px; font-weight: 800; }
+  .sc-ring-label { display: block; color: rgb(255 255 255 / 0.7); font-size: 12.5px; }
+
+  /* Record a payment: Android's is the full-width pill inline in the scroll
+     (.record-actions-row, core/_phone_home.html); iOS's is the "+" by the
+     header instead (.ios-record-fab, page_actions on each dashboard), so the
+     inline row is redundant there. Same href, same capability gate, both --
+     partials/_ios_record_fab.html is a second link, not a second view. */
+  html[data-platform="ios"] .record-actions-row { display: none; }
+  .ios-record-fab { display: none; }
+  html[data-platform="ios"] .ios-record-fab {
+    display: grid;
+    place-items: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 50%;
+    flex: none;
+    background-color: var(--color-mint);
+    color: var(--color-on-mint);
+  }
+}
+
 /* --- Home: greeting ------------------------------------------------------- */
 .greeting { display: flex; min-width: 0; flex: 1 1 0; align-items: center; gap: 0.75rem; }
 .avatar {

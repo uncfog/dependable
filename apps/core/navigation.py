@@ -474,122 +474,148 @@ def nav_for(
     return sections
 
 
-#: Sentinel url_name for the bar's last item: the account's own page ("Me"),
-#: which every signed-in role has and the sidebar does not list.
-ME = "__me__"
-#: The phone bar's Fees: Fees by class, the school's fees at a glance (the owner's
-#: decision, 18 Dec). It is a view of the report, so it rides on the report's
-#: sidebar entry. Fee structures moved to Me.
-FEES = "__fees_by_class__"
-
-#: URL names that light up "Me" in the bar: the page itself and the Menu,
-#: which is reached from it and from the home grid's More tile.
+#: URL names that light up "Me" in the bar's Home tile list: the page itself and
+#: the Menu, which is reached from it and from the home grid's More tile.
 ME_URL_NAMES = ("core:me", "core:services")
 
-#: What goes in the bar at the bottom of a phone screen, per role, in order: the
-#: screens that role opens every day, and Me last. Everything else is a tile in
-#: the Menu and a row in the sidebar.
-#:
-#: Record a payment is not in the bar: it is the one action on the home screen's
-#: hero card, as the redesign draws it.
-BOTTOM_NAV: dict[str, tuple[str, ...]] = {
-    Role.PLATFORM_OWNER: (
-        HOME, "core:platform_schools", "staff:list", "students:student_list", ME,
-    ),
-    Role.SCHOOL_OWNER: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
-    ),
-    Role.PRINCIPAL: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
-    ),
-    Role.BURSAR: (
-        HOME, "students:student_list", FEES, "reports:index", ME,
-    ),
-    Role.TEACHER: (HOME, ME),
+#: The three phone tabs. Every feature lives in one of these -- there is no
+#: fourth tab and no side menu on a phone (the owner's decision, 26 Dec).
+TAB_HOME = "home"
+TAB_STUDENTS = "students"
+TAB_PAYMENTS = "payments"
+TAB_ORDER: tuple[str, ...] = (TAB_HOME, TAB_STUDENTS, TAB_PAYMENTS)
+TAB_LABELS: dict[str, str] = {TAB_HOME: "Home", TAB_STUDENTS: "Students", TAB_PAYMENTS: "Payments"}
+TAB_ICONS: dict[str, str] = {TAB_HOME: "home", TAB_STUDENTS: "students", TAB_PAYMENTS: "money"}
+#: A tab's own hub page -- what its bar button opens, and whose row is left out
+#: of that tab's "more" tile list below (the page IS that row).
+TAB_HUB_URL_NAME: dict[str, str] = {
+    TAB_STUDENTS: "students:student_list",
+    TAB_PAYMENTS: "payments:index",
 }
 
-#: The bar's short names, keyed by URL name. The sidebar's labels are written
-#: for a wide column; the bar has a fifth of a phone for each.
-BOTTOM_LABELS: dict[str, str] = {
-    "students:student_list": "Students",
-    "fees:structure_list": "Fees",
-    "reports:index": "Reports",
-    "core:platform_schools": "Schools",
+#: Every :data:`NAVIGATION` section's default tab. A school's own pipeline and
+#: setup, and the platform's equivalents, read as "things to look after" -- Home.
+#: Class and academic records, and the admissions funnel, are about *students* --
+#: Students. Money, in every shape, is Payments.
+SECTION_TAB: dict[str, str] = {
+    "Overview": TAB_HOME,
+    "Platform": TAB_HOME,
+    "School": TAB_HOME,
+    "Academics": TAB_STUDENTS,
+    "Finance": TAB_PAYMENTS,
+    "Admissions": TAB_STUDENTS,
+    "Communication": TAB_HOME,
+    "Settings": TAB_HOME,
+}
+
+#: Items that move to a different tab than their section's default, keyed by
+#: label (unique across the menu). Reports and Fees by class are a view of the
+#: money; Students, Families, Import records and Records to type in are rosters;
+#: the parent app is a school's own setup, not a payment screen.
+ITEM_TAB_OVERRIDE: dict[str, str] = {
+    "Reports": TAB_PAYMENTS,
+    "Plans & billing": TAB_PAYMENTS,
+    "Students": TAB_STUDENTS,
+    "Families": TAB_STUDENTS,
+    "Import records": TAB_STUDENTS,
+    "Records to type in": TAB_STUDENTS,
+    "Parent app": TAB_HOME,
 }
 
 
-def _me_item(current_path: str) -> ResolvedItem | None:
+def _safe_reverse(url_name: str) -> str | None:
     try:
-        href = reverse("core:me")
-        others = [reverse(name) for name in ME_URL_NAMES]
+        return reverse(url_name)
     except NoReverseMatch:
         return None
+
+
+def _tab_for(item: ResolvedItem, section_label: str) -> str:
+    return ITEM_TAB_OVERRIDE.get(item.label, SECTION_TAB.get(section_label, TAB_HOME))
+
+
+def _me_tile(current_path: str) -> ResolvedItem | None:
+    """Everything a phone-only account still needs that has no row of its own in
+    :data:`NAVIGATION`: two-step sign-in, the school's bank account, the owner's
+    pass and tier plans. Rather than rebuild those here, Me already aggregates
+    them (apps/core/account_views.py), so Home's tile list keeps one door to it."""
+    href = _safe_reverse("core:me")
+    if href is None:
+        return None
+    others = [h for h in (_safe_reverse(name) for name in ME_URL_NAMES) if h]
     return ResolvedItem(
-        label="Me",
-        href=href,
-        icon_paths=ICONS["person"],
+        label="Me", href=href, icon_paths=ICONS["person"],
         active=any(current_path.startswith(h) for h in others),
     )
+
+
+def tab_buckets(sections: list[ResolvedSection], current_path: str = "") -> dict[str, list[ResolvedItem]]:
+    """Every available sidebar entry, sorted into the three phone tabs.
+
+    Shared by the bottom bar and by each tab's own "More" tile list, so a page
+    the sidebar offers is never missing from a tab, and the two can never drift
+    apart the way two independently-kept lists would.
+    """
+    buckets: dict[str, list[ResolvedItem]] = {tab: [] for tab in TAB_ORDER}
+    for section in sections:
+        for item in section.items:
+            if item.available:
+                buckets[_tab_for(item, section.label)].append(item)
+    me = _me_tile(current_path)
+    if me is not None:
+        buckets[TAB_HOME].append(me)
+    return buckets
+
+
+def _tab_bar_item(tab: str, items: list[ResolvedItem], home_href: str, current_path: str) -> ResolvedItem:
+    if tab == TAB_HOME:
+        href = home_href
+    else:
+        canonical = _safe_reverse(TAB_HUB_URL_NAME[tab])
+        match = next((i for i in items if i.href == canonical), None)
+        href = match.href if match is not None else (items[0].href if items else "#")
+    active = (href != "#" and bool(current_path) and current_path.startswith(href)) or any(
+        i.active for i in items
+    )
+    if href == "/":
+        active = current_path == "/"
+    return ResolvedItem(label=TAB_LABELS[tab], href=href, icon_paths=ICONS.get(TAB_ICONS[tab], []), active=active)
+
+
+def tab_context(
+    role: str | None, sections: list[ResolvedSection], current_path: str = ""
+) -> dict[str, object]:
+    """Everything a phone shell needs: the bar itself (``bottom_nav``), and each
+    tab's own "more on this tab" tile list (``tab_tiles``), its bar destination's
+    row left out since that page already IS the tab.
+
+    A tab with nothing in it (Students and Payments, for a teacher, who has
+    neither) is simply not offered -- Home always is, since every role lands
+    somewhere and Account settings lives there for everyone.
+    """
+    empty = {tab: [] for tab in TAB_ORDER}
+    if not role:
+        return {"bottom_nav": [], "tab_tiles": empty}
+    buckets = tab_buckets(sections, current_path)
+    home_href = _safe_reverse(home_url_name(role)) or "#"
+    bar: list[ResolvedItem] = []
+    tiles: dict[str, list[ResolvedItem]] = dict(empty)
+    for tab in TAB_ORDER:
+        items = buckets[tab]
+        if not items and tab != TAB_HOME:
+            continue
+        bar_item = _tab_bar_item(tab, items, home_href, current_path)
+        bar.append(bar_item)
+        tiles[tab] = [i for i in items if i.href != bar_item.href]
+    return {"bottom_nav": bar, "tab_tiles": tiles}
 
 
 def bottom_nav_for(
     role: str | None, sections: list[ResolvedSection], current_path: str = ""
 ) -> list[ResolvedItem]:
-    """The phone bar's entries, taken from what :func:`nav_for` already allowed.
-
-    Looked up in the resolved menu rather than resolved again, so a shortcut passes
-    the same role, capability and module gates and keeps the sidebar's highlighting.
-    An entry this account did not get is simply left out. The first entry is always
-    called Home, and Me is added for every role.
-    """
-    if not role:
-        return []
-    by_href = {item.href: item for section in sections for item in section.items}
-    me = _me_item(current_path)
-    found = []
-    for url_name in BOTTOM_NAV.get(role, ()):
-        if url_name == ME:
-            if me is not None:
-                found.append(me)
-            continue
-        if url_name == FEES:
-            fees = _fees_item(by_href, current_path)
-            if fees is not None:
-                found.append(fees)
-            continue
-        name = home_url_name(role) if url_name == HOME else url_name
-        try:
-            item = by_href.get(reverse(name))
-        except NoReverseMatch:
-            item = None
-        if item is None:
-            continue
-        label = "Home" if url_name == HOME else BOTTOM_LABELS.get(url_name, item.label)
-        if me is not None and me.active and item.active:
-            item = dataclasses.replace(item, active=False)
-        found.append(dataclasses.replace(item, label=label))
-    if any(item.active and item.label == "Fees" for item in found):
-        # Fees by class lives under /reports/, so Reports matched too.
-        found = [
-            dataclasses.replace(item, active=False) if item.label == "Reports" else item
-            for item in found
-        ]
-    return found
-
-
-def _fees_item(by_href: dict, current_path: str) -> ResolvedItem | None:
-    """Fees by class, offered wherever the sidebar offers the report."""
-    try:
-        report = by_href.get(reverse("reports:index"))
-        href = reverse("reports:by_class")
-    except NoReverseMatch:
-        return None
-    if report is None:
-        return None
-    return dataclasses.replace(
-        report, label="Fees", href=href, icon_paths=ICONS["money"], tour="",
-        active=bool(current_path) and current_path.startswith(href),
-    )
+    """The phone bar's buttons: Home, and Students and Payments wherever this
+    account has anything in them. See :func:`tab_context`, which this wraps."""
+    return tab_context(role, sections, current_path)["bottom_nav"]
 
 
 def _keep_only_the_closest_match(sections: list[ResolvedSection]) -> None:

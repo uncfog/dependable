@@ -37,9 +37,9 @@ class StudentsHubTests(PaymentsTestCase):
         self.assertNotIn("class_list", response.context)
         self.assertNotContains(response, "?tab=")
         self.assertNotContains(response, "View all")
-        # The desktop table keeps its Fee collection row, and the bottom bar's Fees
-        # opens Fees by class; the phone hub adds no link of its own.
-        self.assertEqual(response.content.decode().count(reverse("reports:by_class")), 2)
+        # The desktop table keeps its Fee collection row; the phone hub adds no
+        # link of its own (Fees by class is a Payments-tab tile, not here).
+        self.assertEqual(response.content.decode().count(reverse("reports:by_class")), 1)
 
     def test_the_hub_offers_add_bulk_import_and_promote(self):
         self.client.force_login(self.owner)

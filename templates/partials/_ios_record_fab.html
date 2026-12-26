@@ -1,0 +1,15 @@
+{% comment %}
+The iPhone home's own entry to Record a payment: a small circular "+" by the
+header, in place of the full-width pill the phone home card uses on Android.
+`.ios-record-fab` is display:none by default and shown only for data-platform
+"ios" below `lg` (app.css's "Platform chrome" section, unlayered -- it beats
+the Tailwind utilities here, same as .bottom-nav's own show/hide). Same URL,
+same capability gate as the desktop "Record a payment" button in this same
+page_actions block; this is a second link to it, not a second view.
+{% endcomment %}
+<a href="{% url 'payments:record' %}" class="ios-record-fab ms-auto" data-tour="record-phone-ios"
+   aria-label="Record a payment">
+  <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+  </svg>
+</a>

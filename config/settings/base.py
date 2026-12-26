@@ -181,6 +181,9 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.tenancy",
                 "apps.core.pwa.pwa_context",
+                # "android" / "ios" / "other", for the phone shell's styling only
+                # -- see apps/core/device.py. Never gates a feature.
+                "apps.core.device.device_platform",
                 "apps.notifications.context_processors.unread_notifications",
                 # The product's own name, on signed-out pages too -- which is
                 # where it matters most.

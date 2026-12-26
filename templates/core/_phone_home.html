@@ -21,8 +21,25 @@ The lists read scoped managers: nobody else's school or campus appears.
         </div>
       </div>
       <p class="sc-dhead-kicker">You see the whole term{% if term_session %} &middot; {{ term_session }} session{% endif %}</p>
-      <p class="sc-big">{{ collected_total|naira }}</p>
-      <p style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
+
+      {% comment %}
+      Two ways to show the same collected-percent: a bar below the amount on
+      Android, a ring beside it on iPhone (app.css's "[data-platform]" rules
+      show one and hide the other -- see "Platform chrome"). Same numbers
+      either way: `collected_percent` drives both.
+      {% endcomment %}
+      <div class="sc-ring-row">
+        <div class="sc-ring" style="--pct:{{ collected_percent|floatformat:0 }}">
+          <span class="sc-ring-hole"><b>{{ collected_percent|floatformat:"-1" }}%</b></span>
+        </div>
+        <div>
+          <small class="sc-ring-label">Collected</small>
+          <p class="sc-big">{{ collected_total|naira }}</p>
+        </div>
+      </div>
+
+      <p class="sc-big sc-bar-amount">{{ collected_total|naira }}</p>
+      <p class="sc-bar-caption" style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
       <div class="sc-bar" role="img" aria-label="{{ collected_percent|floatformat:"-1" }}% of expected fees collected"><i style="width:{{ collected_percent|stringformat:"s" }}%"></i></div>
       <div class="sc-duo">
         <div><small>Still owed</small><b>{{ outstanding_total|naira }}</b></div>
@@ -51,7 +68,12 @@ The lists read scoped managers: nobody else's school or campus appears.
     {% endif %}
 
     {% if quick_record_href or pos_charge_href %}
-      <div class="grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
+      {% comment %}
+      Android's entry to Record a payment: full-width, inline in the scroll.
+      iPhone's is the "+" by the header instead (partials/_ios_record_fab.html,
+      in page_actions) -- this whole row is CSS-hidden there.
+      {% endcomment %}
+      <div class="record-actions-row grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
         {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Record a payment</a>{% endif %}
         {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}
       </div>
@@ -72,4 +94,5 @@ The lists read scoped managers: nobody else's school or campus appears.
     {% include "core/_activity.html" with anchor="activity" %}
   {% endif %}
 
+  {% include "partials/_tab_tiles.html" with tiles=tab_tiles.home heading="More" %}
 </div>

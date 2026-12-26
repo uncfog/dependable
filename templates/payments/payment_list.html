@@ -214,6 +214,8 @@
       {% endif %}
     </div>
   {% endif %}
+
+  {% include "partials/_tab_tiles.html" with tiles=tab_tiles.payments heading="More" %}
 {% endblock %}
 
 {% block extra_body %}

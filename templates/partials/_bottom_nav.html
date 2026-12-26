@@ -1,8 +1,13 @@
 {% comment %}
-The tab bar docked to the bottom of a phone screen: the screens this role opens
-every day, then Me. The entries come from navigation.bottom_nav_for, so they pass the
-sidebar's own gates. The current one is a filled pill. Gone from the sidebar's
-breakpoint up. There is no side menu on a phone: Me leads to the Menu.
+The three-tab bar docked to the bottom of a phone screen: Home, Students,
+Payments -- only the ones this account has anything in (a teacher, who has
+neither Students nor Payments, gets Home alone). The entries come from
+navigation.tab_context, so they pass the sidebar's own gates. The current one
+is a filled pill on Android, a filled capsule with a label on iOS (see
+app.css's "[data-platform]" rules) -- the same data, drawn in each platform's
+own idiom. There is no side menu or fourth tab: every other feature is a
+section (a tile) on one of these three tabs' own pages -- see
+partials/_tab_tiles.html.
 {% endcomment %}
 <nav class="bottom-nav lg:hidden" aria-label="Quick links" data-tour="bottom-nav">
   {% for item in bottom_nav %}
