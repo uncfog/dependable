@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% comment %}
+Approvals (core.views.ApprovalsView): the two things waiting on an owner, a
+principal or a branch manager -- a class a teacher finished marking, and a
+payment a parent reported. The Home chip that names `approvals_count` opens
+this page; each row here still opens the one real screen for acting on it, so
+there is exactly one way to publish a class and one way to confirm a payment.
+{% endcomment %}
+{% block page_subtitle %}
+  <p class="truncate text-sm text-ink-600">{{ approvals_count }} waiting for you</p>
+{% endblock %}
+{% block content %}
+  <div class="space-y-2.5">
+    {% if results_ready %}
+      <a class="task-card" href="{% url 'results:index' %}">
+        <span class="tile-icon" aria-hidden="true">
+          <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title block">Results ready to publish</span>
+          <span class="row-meta">
+            {% for row in results_ready|slice:":3" %}{{ row.klass.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if results_ready|length > 3 %} and {{ results_ready|length|add:"-3" }} more{% endif %}
+          </span>
+        </span>
+        <span class="numeric font-extrabold text-ink-900">{{ results_ready|length }}</span>
+      </a>
+    {% endif %}
+
+    {% if parent_reports_count %}
+      <a class="task-card" href="{% url 'payments:pending' %}?from=parents">
+        <span class="tile-icon" aria-hidden="true">
+          <svg class="size-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="row-title block">Payments parents reported</span>
+          <span class="row-meta">Waiting to be found in the bank</span>
+        </span>
+        <span class="numeric font-extrabold text-ink-900">{{ parent_reports_count }}</span>
+      </a>
+    {% endif %}
+
+    {% if not results_ready and not parent_reports_count %}
+      <p class="card p-4 row-meta">Nothing waiting for you right now.</p>
+    {% endif %}
+  </div>
+{% endblock %}

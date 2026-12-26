@@ -44,11 +44,16 @@ The lists read scoped managers: nobody else's school or campus appears.
       <p class="sc-big sc-bar-amount">{{ collected_total|naira }}</p>
       <p class="sc-bar-caption" style="opacity:.75;font-size:14px">collected of {{ expected_total|naira }}</p>
       <div class="sc-bar" role="img" aria-label="{{ collected_percent|floatformat:"-1" }}% of expected fees collected"><i style="width:{{ collected_percent|stringformat:"s" }}%"></i></div>
+      {% comment %}
+      "Still owed" was an amount; the prototype's own second stat here is a
+      head count instead -- `owing_count`, the same figure Students and
+      Reports already call "N owing" (apps/students/overview.py).
+      {% endcomment %}
       <div class="sc-duo">
-        <div><small>Still owed</small><b>{{ outstanding_total|naira }}</b></div>
+        <div><small>Owing</small><b>{{ owing_count }}</b></div>
         <div><small>Collected</small><b>{{ collected_percent|floatformat:"-1" }}%</b></div>
       </div>
-      {% if pending_count %}<p class="sc-dhead-kicker"><a href="{% url 'payments:pending' %}" style="color:inherit;text-decoration:underline">{{ pending_count }} payment{{ pending_count|pluralize }} waiting to be checked</a></p>{% endif %}
+      {% if approvals_count %}<p class="sc-dhead-kicker"><a href="{% url 'core:approvals' %}" style="color:inherit;text-decoration:underline">{{ approvals_count }} thing{{ approvals_count|pluralize }} waiting for your approval</a></p>{% endif %}
     </section>
 
 

@@ -132,6 +132,9 @@ PRIVATE_PATHS: tuple[str, ...] = (
     "/school/",
     "/branch/",
     "/finance/",
+    # What an owner, principal or branch manager can approve: a class ready
+    # to publish, a payment a parent reported. Signed-in staff only.
+    "/approvals/",
     "/welcome/",
     "/settings/",
     # The signed-in phone pages: the account's own, and the Menu.

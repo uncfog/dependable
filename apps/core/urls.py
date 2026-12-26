@@ -66,6 +66,9 @@ urlpatterns = [
     path("school/", views.SchoolDashboardView.as_view(), name="school_dashboard"),
     path("branch/", views.BranchDashboardView.as_view(), name="branch_dashboard"),
     path("finance/", views.BursarDashboardView.as_view(), name="bursar_dashboard"),
+    # Both of the things waiting on an owner, principal or branch manager:
+    # a teacher's finished marking, and a parent's reported payment.
+    path("approvals/", views.ApprovalsView.as_view(), name="approvals"),
 
     path("welcome/", views.OnboardingView.as_view(), name="onboarding"),
     # Where parents pay: sign-up's step 4, and the school account under Me after.

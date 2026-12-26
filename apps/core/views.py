@@ -1029,6 +1029,38 @@ def today_payments(request) -> list:
     )
 
 
+def pending_approvals(request, capabilities) -> dict:
+    """What an owner, principal or branch manager can approve right now: a
+    class a teacher finished marking (apps.results) and a payment a parent
+    reported, still waiting to be found in the bank (apps.payments) -- the
+    prototype's "Receipts" button, grown to cover both.
+
+    Read by `phone_home` for the Home chip's count and by `ApprovalsView` for
+    the two lists. Neither list is a second way to act: publishing is still
+    the class's own screen, and confirming a payment is still the pending
+    queue -- this only decides what shows here and how many.
+    """
+    results_ready = []
+    if "manage_results" in capabilities:
+        from apps.results.views import ready_to_publish
+
+        results_ready = ready_to_publish(request)
+
+    parent_reports_count = 0
+    if "view_payments" in capabilities:
+        from apps.payments.models import Payment, PaymentSource, PaymentStatus
+
+        parent_reports_count = Payment.objects.filter(
+            status=PaymentStatus.PENDING, source=PaymentSource.PARENT
+        ).count()
+
+    return {
+        "results_ready": results_ready,
+        "parent_reports_count": parent_reports_count,
+        "approvals_count": len(results_ready) + parent_reports_count,
+    }
+
+
 #: How many receipts the owner's "Waiting for you" list names. The full count is in
 #: the header; this is the few a reader can act on without opening the queue.
 WAITING_RECEIPTS_LIMIT = 3
@@ -1108,6 +1140,7 @@ def phone_home(request, status=None) -> dict:
         # Charge on POS shows only once card payments through SchoolCord exist.
         "pos_charge_href": None,
         "today_payments": today_payments(request),
+        **pending_approvals(request, capabilities),
         **who_owes(request, capabilities),
         **term_heading(),
         **home_for_role(request, capabilities),
@@ -1712,6 +1745,35 @@ def onboarding_steps(request) -> list[dict]:
             "noun_plural": "colleagues",
         },
     ]
+
+
+class ApprovalsView(LoginRequiredMixin, TemplateView):
+    """Where an owner, principal or branch manager comes to accept what two
+    other people have put in front of them: a class a teacher finished
+    marking, and a payment a parent reported. The Home chip that names a
+    count (`pending_approvals`, above) opens this; each row here still opens
+    the one real screen for acting on it -- the class's own publish action,
+    or the pending-receipts queue -- so there is exactly one way to do either.
+    """
+
+    template_name = "core/approvals.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not (
+            has_capability(request.user, Capability.MANAGE_RESULTS)
+            or has_capability(request.user, Capability.VIEW_PAYMENTS)
+        ):
+            raise PermissionDenied("Your role does not allow approvals.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        from .context_processors import tenancy
+
+        context = super().get_context_data(**kwargs)
+        capabilities = tenancy(self.request)["capabilities"]
+        context.update(pending_approvals(self.request, capabilities))
+        context["page_title"] = "Approvals"
+        return context
 
 
 class SchoolSettingsView(CapabilityRequiredMixin, UpdateView):
