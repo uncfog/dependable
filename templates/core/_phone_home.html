@@ -69,10 +69,14 @@ The lists read scoped managers: nobody else's school or campus appears.
 
     {% if quick_record_href or pos_charge_href %}
       {% comment %}
-      Android's entry to Record a payment: full-width, inline in the scroll.
-      iPhone's is the "+" by the header instead (partials/_ios_record_fab.html,
-      in page_actions) -- this whole row is CSS-hidden there.
+      Android's entry to Record a payment: a floating pill hanging just above
+      the docked tab bar (app.css fixes .record-actions-row there; the
+      adjacent .record-actions-spacer holds its place in the normal scroll so
+      nothing on the page runs under it). iPhone's is the "+" by the header
+      instead (partials/_ios_record_fab.html, in page_actions) -- both of
+      these rows are CSS-hidden there.
       {% endcomment %}
+      <div class="record-actions-spacer" aria-hidden="true"></div>
       <div class="record-actions-row grid gap-2.5 {% if quick_record_href and pos_charge_href %}grid-cols-2{% endif %}">
         {% if quick_record_href %}<a class="btn btn-record btn-full" href="{{ quick_record_href }}" data-tour="record-phone">{% if school_locked %}{% include "partials/_lock_glyph.html" with cls="size-4" %} {% endif %}Record a payment</a>{% endif %}
         {% if pos_charge_href %}<a class="btn btn-secondary btn-full" href="{{ pos_charge_href }}">Charge on POS</a>{% endif %}

@@ -3843,12 +3843,26 @@ body:has(.no-bottom-nav) .bottom-nav { display: none; }
   .sc-ring-hole b { font-size: 13px; font-weight: 800; }
   .sc-ring-label { display: block; color: rgb(255 255 255 / 0.7); font-size: 12.5px; }
 
-  /* Record a payment: Android's is the full-width pill inline in the scroll
-     (.record-actions-row, core/_phone_home.html); iOS's is the "+" by the
-     header instead (.ios-record-fab, page_actions on each dashboard), so the
-     inline row is redundant there. Same href, same capability gate, both --
-     partials/_ios_record_fab.html is a second link, not a second view. */
-  html[data-platform="ios"] .record-actions-row { display: none; }
+  /* Record a payment: Android's hangs as a floating pill just above the
+     docked tab bar (.record-actions-row, core/_phone_home.html) -- fixed, so
+     it stays in reach while the page scrolls under it; .record-actions-spacer
+     is the same element's ordinary height, left behind in the normal flow so
+     nothing the page draws there runs under the floating one. iOS's entry is
+     the "+" by the header instead (.ios-record-fab, page_actions on each
+     dashboard), so both of these are hidden there. Same href, same capability
+     gate, both -- partials/_ios_record_fab.html is a second link, not a
+     second view. */
+  .record-actions-spacer { height: 4.75rem; }
+  .record-actions-row {
+    position: fixed;
+    left: 0.875rem;
+    right: 0.875rem;
+    bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    z-index: 25;
+    margin: 0;
+  }
+  html[data-platform="ios"] .record-actions-row,
+  html[data-platform="ios"] .record-actions-spacer { display: none; }
   .ios-record-fab { display: none; }
   html[data-platform="ios"] .ios-record-fab {
     display: grid;
